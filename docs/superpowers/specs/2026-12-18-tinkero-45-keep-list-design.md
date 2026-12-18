@@ -78,7 +78,7 @@ Decided: Fedora's apps stay. Tinkero changes no default browser, mail app or fil
 
 ### 3.4 The target laptop, and why local models wait
 
-Target: Diego's Dell XPS 15 9520. i9-12900HK, 32 GB of RAM, Intel Iris Xe graphics on the `i915` driver, and an NVIDIA RTX 3050 Ti with 4 GB. It runs Fedora 43 today and is the daily machine.
+Target: Diego's Dell XPS 15 9520. i9-12900HK, 32 GB of RAM, Intel Iris Xe graphics on the `i915` driver, and an NVIDIA RTX 3050 Ti with 4 GB. It runs Fedora 43 today and is the daily machine. It will not be upgraded in place: it is reinstalled with Fedora 45 at stage 5.
 
 Omarchy's model engine will not offer this laptop a text model:
 
@@ -188,7 +188,7 @@ Each stage gets its own plan, written when the one before it is done.
 | **2. Desktop** | `desktop/`, trimmed and branded, with the checks | Checks pass on the real tree; the RPM builds in CI |
 | **3. Session** | Provisioning, GNOME protection, lock, `install.sh` | The VM check passes, GNOME comparison included |
 | **4. Agent** | Agents, accounts, console | Agent acceptance below passes |
-| **5. Laptop** | The XPS is backed up, upgraded to Fedora 45, and Tinkero is used for two weeks with GNOME still there to fall back to | Desktop acceptance below passes; the problems found are fixed or filed |
+| **5. Laptop** | The XPS is wiped and gets a clean Fedora 45 Workstation install (decided), then Tinkero on top, used for two weeks with GNOME still there to fall back to. Before the wipe: a full backup, checked by restoring from it, and a written list of what to put back. After it: RPM Fusion's NVIDIA driver and voxtype's own RPM are installed as host setup, before Tinkero | Desktop acceptance below passes; the problems found are fixed or filed |
 | **6. Upkeep** | Qt and Fedora watch, the monthly fix report, the release archive for rollback, a small `tinkero-status` | A Qt change is reported before a user meets it |
 
 Stage 0 is first because it tests the riskiest assumption cheaply. Stage 6 is last because upkeep tools are worth building only for something in daily use. During stage 5 Qt updates are watched by hand.
@@ -225,6 +225,7 @@ Once this is approved, and only with Diego's go-ahead:
 | A security fix upstream goes unnoticed | The monthly report in section 6 |
 | Drift makes later imports hard | Expected; step 3 of section 6 allows "write our own" |
 | Fedora moves Qt and the shell stops | Exact RPM pins hold the update back; stage 6 adds the watch |
+| The wipe loses something | No wipe without a backup that has been restored from once, and Diego's explicit go on the day |
 | The laptop is the daily machine | Everything before stage 5 happens in a VM. Stage 5 starts only after the GNOME comparison passes |
 | The NVIDIA chip upsets Hyprland | First tested in stage 5; the host guide documents the workaround, or the session is pinned to the Intel chip |
 
