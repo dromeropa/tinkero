@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Floats on purpose: CI should notice when Fedora's ShellCheck, rpmlint or rpm change.
-    container: fedora:44
+    container: fedora:45
     steps:
       - name: Tools
         run: dnf -y install git-core curl diffutils findutils ShellCheck rpmlint rpm-build rpmdevtools make nodejs python3 python3-fonttools ImageMagick cpio
@@ -53,11 +53,11 @@ jobs:
           mkdir -p "$PWD/.cache/srpm-glaze"
           make -f .copr/Makefile srpm spec=distro/fedora/specs/glaze.spec outdir="$PWD/.cache/srpm-glaze"
           ls -l .cache/srpm-glaze/*.src.rpm
-      - name: A vendored (Rust) package SRPM builds the way COPR builds it (ttfx)
+      - name: A vendored (Rust) package SRPM builds the way COPR builds it
         run: |
-          mkdir -p "$PWD/.cache/srpm-ttfx"
-          make -f .copr/Makefile srpm spec=distro/fedora/specs/ttfx.spec outdir="$PWD/.cache/srpm-ttfx"
-          ls -l .cache/srpm-ttfx/*.src.rpm
+          mkdir -p "$PWD/.cache/srpm-picker"
+          make -f .copr/Makefile srpm spec=distro/fedora/specs/hyprland-preview-share-picker.spec outdir="$PWD/.cache/srpm-picker"
+          ls -l .cache/srpm-picker/*.src.rpm
       - name: The Quickshell patch applies to the pinned tarball (issue #46)
         run: |
           mkdir -p "$PWD/.cache/srpm-quickshell" "$PWD/.cache/rpmbuild-quickshell"

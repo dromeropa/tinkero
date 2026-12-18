@@ -1,6 +1,6 @@
 name: copr-build
 # Register and build packages of the Tinkero package set on COPR, in dependency
-# order, one at a time. Manual only: builds cost COPR time and publish to the repo.
+# order, one at a time, for Fedora 45 only (build/tinkero-copr names the chroot). Manual only: builds cost COPR time and publish to the repo.
 on:
   # GitHub only lists a workflow for `gh workflow run` once some event has run it
   # on a branch; until this file is on master, a push that touches it registers it.
@@ -30,7 +30,7 @@ jobs:
   copr:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    container: fedora:44
+    container: fedora:45
     timeout-minutes: 360
     steps:
       - name: Tools

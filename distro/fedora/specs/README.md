@@ -31,6 +31,15 @@ added `omasnap`, and dropped `tensaku` (replaced by omasnap), `ttfx` (nothing ke
 - `macros.hyprland`, `herdr-libvt-only.patch`, `quickshell-pam-acct-mgmt.patch`: local
   sources three specs need.
 
+## Where builds go
+
+`build/tinkero-copr` sends every build to `fedora-45-x86_64` and registers every package with
+Fedora 44 denied, so the 4.0.4 packages there are never rebuilt. The chroot has to exist in the
+project first. `--chroot` replaces the project's whole list, so name both; leaving 44 out would
+disable it:
+
+    copr-cli modify dromero/tinkero --chroot fedora-44-x86_64 --chroot fedora-45-x86_64
+
 ## Bumping a package
 
 1. Change `Version:` (and any pinned commit macro) in the spec; add a changelog entry.
