@@ -1,6 +1,6 @@
 # Tinkero 45: a desktop made of what we choose
 
-**Status:** draft for approval, 2026-12-18. Nothing here is built until Diego approves it.
+**Status:** draft for approval, 2026-12-18, revised the same day after an independent review (section 12). Nothing here is built until Diego approves it.
 **Replaces, once approved:** in `2026-09-17-tinkero-design.md`, the parts that make Tinkero a patched copy of a pinned Omarchy tag (4.2 to 4.5, 4.12, 4.13's build-time machinery) and the Fedora 44 target. Everything that document says about the host (4.6 to 4.9, section 5) stays binding unless this one says otherwise.
 **How to read it:** "Decided" means Diego said so in the 2026-12-18 discussion. "Call" means the writer filled it in and gives the reason; correct any of them.
 
@@ -52,15 +52,15 @@ Decided: A, starting from v4.6.1, on Fedora 45, abandoning the 4.0 base.
 
 **Bar and panels** (decided: Diego singled out the richer panels on the right)
 - Left: menu, workspaces. Centre: indicators, clock. Right: tray, keyboard layout, agents, Bluetooth, audio, network, displays, power.
-- Network panel, with the sign-in button for hotel and airport Wi-Fi.
+- Network panel, with the sign-in button for hotel and airport Wi-Fi. Sign-in opens in the default browser; upstream's floating window needs a Chromium browser. Its DNS switcher is left out, because it changes the host's network for GNOME too.
 - Display panel, with the monitor map and settings remembered per physical monitor.
-- Power panel, with battery history. The charge limit is included only where it works without a new privileged service, sudoers entry or polkit rule.
+- Power panel, with battery history. The charge limit goes through UPower and needs no new privilege.
 
 **Agent**
 - Default agent on a key, and the drop-down console on `Super + ~`.
 - Agents panel: usage for the supported providers, and several logins per agent (call: kept, because the panel is built around accounts).
-- Local models: pick one in the panel, run it on this machine in rootless Podman. Text models only (call: image, video and music models exist to serve apps we do not ship).
-- Skills: `omarchy`, `omarchy-diagnose-crash`, `omarchy-make-plugin`, `omarchy-make-theme`, `omarchy-make-app`, plus Tinkero's `host.md`.
+- Local models: pick one in the panel, run it on this machine in rootless Podman. Text models only (call: image, video and music models exist to serve apps we do not ship), on AMD and Intel graphics (call: NVIDIA is not supported by Tinkero, and upstream's text models have no CPU-only runtime). They run through the `pi` agent, so `pi` installing through mise is a requirement, not an option. They stop when the Tinkero session ends.
+- Skills: `omarchy`, `omarchy-diagnose-crash`, `omarchy-make-plugin`, `omarchy-make-theme`, plus Tinkero's `host.md`. **Open, Diego's:** `omarchy-make-app` was on the agreed list, but it teaches building Qt apps as Arch packages. Proposed: leave it out of the first version and write a Fedora one later.
 - herdr, tmux, and dictation through voxtype, as today.
 
 **Rest of the shell**
@@ -68,11 +68,11 @@ Decided: A, starting from v4.6.1, on Fedora 45, abandoning the 4.0 base.
 
 ### 3.2 Left out
 
-Dock, titlebars, icon sets, video backgrounds and theme intros; language packs other than English; Elsewhen, weather, Tailscale, Dropbox, camera, Shure and speed-test panels; sharing models between machines; gaming, web apps, Omarchy's own apps, Secure Boot, boot splash, regions, kernels, snapshots, migrations and Omarchy's updater. Each can come back through section 6.
+Dock, titlebars, icon sets, video backgrounds and theme intros; language packs other than English; Elsewhen, weather, Tailscale, Dropbox, camera, Shure and speed-test panels; sharing models between machines; the DNS switcher; theme colours pushed into Chromium browsers; gaming, web apps, Omarchy's own apps, Secure Boot, boot splash, regions, kernels, snapshots, migrations and Omarchy's updater. Each can come back through section 6.
 
 ### 3.3 Default apps
 
-Decided: Fedora's apps stay. Tinkero changes no default browser, mail app or file association. File manager is GNOME Files; browser and editor keys open the user's defaults. The master spec's `Recommends` on `imv` and `mpv` is dropped, with any launcher seeded for them.
+Decided: Fedora's apps stay. Tinkero changes no default browser, mail app or file association. File manager is GNOME Files; browser and editor keys open the user's defaults. The master spec's `Recommends` on `imv` and `mpv` was never implemented in the spec file; its table row goes, with the `imv` icon and launcher.
 
 ## 4. How the source is held
 
@@ -88,7 +88,7 @@ Rejected: keeping a download plus a keep list and patches. Every local change wo
 - **Branding** stays as decided: nothing on screen says Omarchy. The edits are made once, in the files.
 - **Licence.** Omarchy is MIT; its licence text and attribution ship as today.
 
-**Size.** Following references from the shell and keybindings, with most of the excluded parts removed, reaches about 223 commands, of which 3 name Arch tools (`omarchy-agent-account-add` only in comments, `omarchy-models`, `omarchy-remove-launcher-entry`). This is an estimate from a text search and leaves out what the trimmed menu reaches. It is a guide, not a target.
+**Size.** Following references from the shell and keybindings, with most of the excluded parts removed, reaches about 223 commands, of which 3 name Arch tools. The skills and the trimmed menu reach a few more (`omarchy-debug`, for one). It is an estimate from a text search: a guide, not a target.
 
 **Cut points.** Some kept files call things we exclude. Each call is removed or replaced in the kept file, never satisfied by importing more. The known ones:
 
@@ -101,6 +101,11 @@ Rejected: keeping a download plus a keep list and patches. Every local change wo
 | `omarchy-theme-set-splash`, `omarchy-drive-automount`, region, Docker, passwordless sudo and login, browser prewarm | removed |
 | `omarchy-setup-security-fingerprint*` | Tinkero's authselect version, in a terminal. The new full-screen panel is not imported |
 | `omarchy-setup-security-sshd` from models | removed with model sharing |
+| `pacman -S podman crun` in `omarchy-models` | removed; `podman` and `crun` become RPM requirements |
+| `omarchy-launch-webapp` from the Wi-Fi sign-in | the default browser |
+| `omarchy-dns` from the network panel | removed |
+| `omarchy-theme-set-browser` from theme switching | removed; it writes a system-wide browser policy as root, which GNOME would see |
+| `omarchy-launch-versions` from the app library | removed |
 | `/etc/pam.d` writes in `omarchy-apply-lock` | Tinkero's `tinkero-pam-sync`, as today |
 
 **Menu.** The menu file is trimmed by hand to rows that work, and edited like any other file.
@@ -119,9 +124,12 @@ Fedora 45 has Qt 6.12.1. Its Quickshell is too old, and it has no Hyprland, so T
 | Others in `distro/fedora/specs/` | rebuilt for 45 | drop any the new set does not need, or that Fedora 45 now ships |
 
 - **Upstream's extra patches.** Omarchy carries nine patches on Hyprland and three on Quickshell. Call: start with none of them, and add one only when a chosen feature fails without it, with the reason in the spec file. The shell already checks for at least two of these features before using them.
+- **The one to watch.** `shell/shell.qml` starts with `//@ pragma OmarchyLoadPatch`, which switches on upstream's `load_qtquick_611.patch` in Quickshell. Stock Quickshell only warns about the line, but the patch changes how QML files are loaded on recent Qt, so parts of the shell may not load without it. `Bar.qml` also expects one of the Hyprland patches. Stage 0 tests both unpatched first; carrying either patch is acceptable if the test shows it is needed.
+- **Local model files and SELinux.** Fedora lets containers use AMD and Intel graphics by default (`container_use_dri_devices` is on), so no boolean changes. The engine mounts model files from the home directory without an SELinux label, which enforcing mode is expected to deny. Our package adds the relabel option to those mounts. That is a file label, not a policy change.
+- **Licences.** `omarchy-local-ai` and `omarchy-themes-backgrounds` are both MIT. The per-image review still applies: a licence file does not clear third-party marks in a picture.
 - **Version.** Call: Tinkero gets its own version, `45.0`, then `45.1` and so on: the Fedora release it targets, then a counter. It sorts above 4.0.4.
 - **Pins.** As now, the RPM requires the exact Quickshell build and the matching Hyprland minor version. `upstream.lock` becomes `versions.lock`, with no Omarchy tag in it.
-- **COPR.** Same project, new `fedora-45-x86_64` chroot. The Fedora 44 builds are left alone and not rebuilt. Publishing still needs an approved issue.
+- **COPR.** Same project, new `fedora-45-x86_64` chroot. The build script and workflow select no chroot today, so adding one would send every build to both. Builds therefore name `fedora-45-x86_64` explicitly, and the packages are limited to it. The existing Fedora 44 builds are left alone and not rebuilt. Publishing still needs an approved issue.
 
 **The cost that remains.** Quickshell uses private Qt interfaces, so a Qt minor update in Fedora can require a rebuild. That and Hyprland security fixes are the real upkeep.
 
@@ -138,11 +146,13 @@ Fedora 45 has Qt 6.12.1. Its Quickshell is too old, and it has no Hyprland, so T
 
 | Piece | Change |
 |---|---|
-| COPR scripts and workflow | Fedora 45 chroot |
+| COPR scripts and workflow | explicit Fedora 45 chroot; the workflow's `fedora:44` container moves to 45 |
 | `tinkero-provision` and hash-tracked seeding | new file list; the agent steps no longer call the removed `install/user/mise.sh` |
 | GNOME protection (separate dconf database, units without `[Install]`) | applied to the new units |
 | Lock PAM files, `tinkero-pam-sync`, fingerprint commands | retested against the new lock plugin; the PAM service names are unchanged |
 | `host.md`, branding mark, icon font | kept |
+| Behaviour of patches 0001 to 0014 | remade as direct edits. The stage 2 plan lists all fourteen by name, each carried or dropped with a reason |
+| `CLAUDE.md`, `docs/guides/workflow.md` | rewritten where they describe the removed machinery |
 | `install.sh` | pins Fedora 45 |
 | `build/assemble` | becomes a plain install step |
 | `patches/`, `build/drop.list`, `distro/fedora/replacements*`, `menu/overrides.jsonc`, `branding/strings.tsv` and their tools | removed once `desktop/` replaces them |
@@ -152,6 +162,7 @@ Fedora 45 has Qt 6.12.1. Its Quickshell is too old, and it has no Hyprland, so T
 **Checks:**
 - *No Arch tools*, *name map*, *single copy*, *session units* and *branding* stay, pointed at `desktop/`. The Arch allowlist starts again from the new set and then only shrinks.
 - *Dropped references* becomes *missing references*: a held file may not call a command that exists at v4.6.1 and is not held. A checked-in list of v4.6.1's command names makes this precise.
+- *Branding* also covers the English text files in `default/i18n/en`, where upstream now keeps most on-screen strings. The other languages are not imported.
 - New: every `origin.tsv` row names an existing file.
 
 ## 8. Stages
@@ -160,7 +171,7 @@ Each stage gets its own plan, written when the one before it is done.
 
 | Stage | Delivers | Done when |
 |---|---|---|
-| **0. Spike** | Throwaway, in a Fedora 45 VM with local builds: Hyprland 0.57.2, Quickshell, and a roughly trimmed shell | The session starts from GDM; bar, network and display panels work; the lock takes a password under SELinux enforcing; one small local model answers. Findings are written down. If the shell needs far more of Omarchy than section 4 expects, stop and come back to this design |
+| **0. Spike** | Throwaway, in a Fedora 45 VM with local builds: Hyprland 0.57.2, Quickshell, and a roughly trimmed shell | The session starts from GDM; bar, network and display panels work; the lock takes a password under SELinux enforcing; one small text model, opened through `pi` installed by mise, answers with zero SELinux denials; and the shell's need for upstream's Quickshell and Hyprland patches is known. The model test needs a real AMD or Intel GPU, so it runs on hardware, outside the VM if necessary. Findings are written down. If the shell needs far more of Omarchy than section 4 expects, stop and come back to this design |
 | **1. Packages** | The set builds for Fedora 45 in COPR | `dnf install --assumeno` resolves on a clean Fedora 45 |
 | **2. Desktop** | `desktop/`, trimmed and branded, with the checks | Checks pass on the real tree; the RPM builds in CI |
 | **3. Session** | Provisioning, GNOME protection, lock, `install.sh` | The VM check passes, GNOME comparison included |
@@ -202,10 +213,14 @@ Once this is approved, and only with Diego's go-ahead:
 | A security fix upstream goes unnoticed | The monthly report in section 6 |
 | Drift makes later imports hard | Expected; step 3 of section 6 allows "write our own" |
 | Fedora moves Qt and the shell stops | Exact RPM pins hold the update back; stage 6 adds the watch |
-| Local models do not fit the laptop | The panel offers only what fits; no model is required for the rest |
+| Local models do not fit the laptop | The panel offers only what fits; no model is required for the rest. **Open, Diego's:** which laptop, with what graphics and memory |
 
 The master spec's budget (four hours a month for the packager) and its exit rule still apply. They were a proposal; approving this design confirms them.
 
 ## 11. Left to the builder
 
 The exact file list and how menu rows are grouped; the form of the trimmed CI; how the stage 0 VM is built; which mise sources serve which agents; which small model is used for the spike; and the replacement tests for the removed machinery.
+
+## 12. Review
+
+Reviewed on 2026-12-18 by an independent agent against the repository and the v4.6.1 tree. It raised ten problems and six questions. All ten problems are addressed above, after checking its suspicions at the source: the pragma is a warning on stock Quickshell and not a refusal to start, both extra projects are MIT, and models already stop with the session. Two questions are left for Diego, marked **Open** in sections 3.1 and 10.
