@@ -1,7 +1,7 @@
 # Tinkero 45: a desktop made of what we choose
 
 **Status:** approved by Diego, 2026-12-18, after an independent review (section 12). Corrected on 2026-12-19 where stage 0 proved it wrong; each change points to `docs/research/tinkero-45-stage-0-findings.md` ("findings").
-**Replaces:** in `2026-09-17-tinkero-design.md`, the parts that make Tinkero a patched copy of a pinned Omarchy tag (4.2 to 4.5, 4.12, 4.13's build-time machinery) and the Fedora 44 target. Everything that document says about the host (4.6 to 4.9, section 5) stays binding unless this one says otherwise.
+**Replaces:** in `2026-09-17-tinkero-design.md`, the parts that make Tinkero a patched copy of a pinned Omarchy tag (4.2 to 4.5, 4.12, 4.13's build-time machinery), the Fedora 44 target, and the package names in its 4.1 and 6 where section 5 here differs. Everything that document says about the host (4.6 to 4.9, section 5) stays binding unless this one says otherwise.
 **How to read it:** "Decided" means Diego said so in the 2026-12-18 discussion. "Call" means the writer filled it in and gives the reason; correct any of them.
 
 ## 1. Intent
@@ -103,7 +103,7 @@ Rejected: keeping a download plus a keep list and patches. Every local change wo
 - **Branding** stays as decided: nothing on screen says Omarchy. The edits are made once, in the files.
 - **Licence.** Omarchy is MIT; its licence text and attribution ship as today.
 
-**Size.** Stage 0 ran with 280 commands. The first estimate here was 223, from a text search that missed names built at run time, such as the 23 `omarchy-agent-usage-*` (findings, item 3). It is a guide, not a target.
+**Size.** About 292 commands, the trimmed menu included (findings, "The count"). The first estimate here was 223, from a text search that missed the menu and names built at run time. It is a ceiling: stage 2 trims from there.
 
 **Cut points.** Some kept files call things we exclude. Each call is removed or replaced in the kept file, never satisfied by importing more. The known ones:
 
@@ -136,7 +136,7 @@ Fedora 45 has Qt 6.12.1. Its Quickshell is too old, and it has no Hyprland, so T
 | Package | Target | Note |
 |---|---|---|
 | Hyprland | 0.57.2 | upstream's current version, with the libraries it needs |
-| Quickshell | commit `2b4501a282689792b62e94f3fb30d8f512324fe6` | Tinkero's PAM patch passes a dry run against it |
+| Quickshell | commit `2b4501a282689792b62e94f3fb30d8f512324fe6` | Tinkero's PAM patch applies to it unchanged |
 | omasnap | 1.27.0 | new: what v4.6.1 takes screenshots with. `tensaku` is dropped |
 | Others in `distro/fedora/specs/` | rebuilt for 45 | drop any the new set does not need, or that Fedora 45 now ships |
 

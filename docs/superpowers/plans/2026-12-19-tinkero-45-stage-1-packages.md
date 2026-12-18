@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-18-tinkero-45-keep-list-design.md`, section 5 and the stage 1 row of section 8. Facts come from `docs/research/tinkero-45-stage-0-findings.md`.
 
-**Approval:** Diego described and approved this scope on 2026-12-18 for unattended work, locally only.
+**Approval:** The scope was described to Diego on 2026-12-18, who said to start it overnight if stage 0 passed, locally only. Diego has not read this plan yet.
 
 ## Global constraints
 

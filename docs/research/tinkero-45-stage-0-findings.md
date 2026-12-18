@@ -1,7 +1,7 @@
 # Tinkero 45, stage 0: findings
 
 **Date:** 2026-12-19. **Plan:** `docs/superpowers/plans/2026-12-18-tinkero-45-stage-0-spike.md`.
-**Result: go.** None of the stop conditions was met. One check missed its limit (the shell's recovery time) and one panel could not be tested in a VM (power).
+**Result: go.** None of the stop conditions was met. One check missed its limit (the shell's recovery time), one panel could not be tested in a VM (power), and the command count is close to its limit (292 of 300). An independent review on the same day corrected this document.
 
 Everything here was measured in one Fedora 45 Workstation VM (4 virtual CPUs, 8 GB, virtio graphics, SELinux enforcing, Secure Boot on) with RPMs built locally in `fedora:45` containers. Nothing was published. A VM says nothing about the NVIDIA card, real monitors, Wi-Fi, Bluetooth or suspend; those wait for stage 5.
 
@@ -10,13 +10,13 @@ Everything here was measured in one Fedora 45 Workstation VM (4 virtual CPUs, 8 
 | | Question | Result | Evidence |
 |---|---|---|---|
 | Q1 | Does the session start from GDM? | **Pass.** First attempt; `hyprctl configerrors` is empty | `q1-desktop.png`, `q1.txt` |
-| Q2 | Does the shell load on an unpatched Quickshell? | **Pass.** It logs one warning for the unknown `OmarchyLoadPatch` pragma and loads every listed plugin. 230 key bindings | `q2.txt` |
+| Q2 | Does the shell load on an unpatched Quickshell? | **Pass.** It warns about the unknown `OmarchyLoadPatch` pragma and loads. The agents panel failed at first because it borrowed files from the Tailscale panel, and loads since that was cut. The remaining warnings are cosmetic or about missing hardware. 233 key bindings | `q2.txt` (first run), `q2-final.txt` |
 | Q3 | Do the panels open? | **Pass** for network, Bluetooth (empty: no adapter), audio, displays, agents and clock. **Not answered** for power, which hides without a battery | `q3-all.png`, `q3.txt` |
 | Q4 | Several monitors? | **Pass**, with a virtual second output. Each monitor has its own ten workspaces. A scale of 1.25 was saved, the output removed and added again: scale, position, workspace and the window on it all came back | `q4.txt` |
 | Q5 | Does the lock take a password under SELinux enforcing? | **Pass.** Fresh boot: wrong password refused and counted, right one accepted, count cleared, no SELinux denials | `q5-all.png`, `q5.txt` |
 | Q6 | Does the dictation bubble float? | **Pass.** It is an overlay layer named `voxtype-osd`; no window moved or changed size. Synthetic speech was typed into the focused terminal | `q6/mid.png`, `q6-frames.png`, `q6.txt` |
 | Q7 | Does the console drop down on `Super + ~`? | **Pass.** It drops over the current workspace and goes away again. On first use, with no default agent set, it offers the agent picker; a window moved into it sits in the centred panel. Not tested with a real agent: none was installed | `q7.png`, `q7-window.png`, `q7.txt` |
-| Q8 | What does it call that we do not hold? | 280 commands held, under the limit of 300. The remaining calls are listed under "Cut points" | `q8.txt` |
+| Q8 | What does it call that we do not hold? | **292 commands, against a limit of 300.** See "The count" | `q8.txt`, `needed.txt`, `excluded.txt` |
 
 Evidence files are in `~/scratch/tinkero-stage0/evidence/` on the machine that ran the spike. They are not in the repository.
 
@@ -27,7 +27,7 @@ Evidence files are in `~/scratch/tinkero-stage0/evidence/` on the machine that r
 | Check | Result |
 |---|---|
 | Lock after being left idle | **Pass.** Locked by itself at 300 s, the configured value, with the display off; the password opened it |
-| GNOME login after a Tinkero session | **Pass.** No `omarchy`, `quickshell`, `hypr` or `voxtype` process, no environment variable left behind, GNOME's theme and fonts unchanged. uwsm's own `fumon.service` does run in GNOME: Fedora's uwsm preset enables it |
+| GNOME login after a Tinkero session | **Pass.** No `omarchy`, `quickshell`, `hypr` or `voxtype` process, no environment variable left behind, GNOME's theme and fonts unchanged. One exception, and it is ours: Tinkero's `uwsm` package enabled `fumon.service`, a unit failure monitor, in GNOME too. Stage 1 builds uwsm without it |
 | Shell crashes, bar back within 10 s | **Missed:** 14.8 s and 11.8 s. It does come back by itself every time. In the timed run 7.2 s went to Fedora writing the crash report, during which the old process still exists, and 4.6 s to the shell starting |
 | Login with no network | **Pass.** Bar up as usual, network panel opens and shows the state |
 | Dictation bubble over a full-screen window | **Pass** |
@@ -36,19 +36,33 @@ Speech dictated while the screen is locked is typed into the password field, as 
 
 ## Patches from upstream
 
-**None are needed**, on Hyprland or Quickshell. Tinkero's own PAM patch on Quickshell stays. The pragma line can be deleted from `shell.qml` in stage 2, which removes the warning.
+**None was needed for anything tried here**, on Hyprland or Quickshell. The design noted that `Bar.qml` expects one of the Hyprland patches; the bar works without it. Tinkero's own PAM patch on Quickshell stays. The pragma line can be deleted from `shell.qml` in stage 2, which removes the warning.
 
 ## Found along the way
 
 1. **Fedora 45 has a new keyring, and Tinkero's package breaks it.** Fedora replaced `gnome-keyring` with `oo7`. `tinkero.spec.in` still requires `gnome-keyring`; installing it takes over the secrets service on the bus, and Fedora's `oo7-daemon` then fails in GNOME as well. This breaks the rule that GNOME must not change. Two changes fix it, and both were tested: drop the requirement, and have our session start `oo7-daemon.service`, which GNOME does through its own target. With both, a password saved in GNOME reads back in Tinkero and the other way round.
 2. **Screenshots moved to a new tool.** v4.6.1 calls `omasnap` (MIT, C++ and Qt 6) and never calls `tensaku`. A package was written for it and works. It replaces `tensaku`.
-3. **Text search undercounts commands.** The design's estimate of 223 is too low. Names built at run time do not show up: 23 `omarchy-agent-usage-*`, the plugin commands, the dictation ones. 280 is the count that ran. Some of those go in stage 2 (`omarchy-models*`, `omarchy-dns`).
+3. **Text search undercounts commands.** The design's estimate of 223 is too low. Names built at run time do not show up: 23 `omarchy-agent-usage-*`, the plugin commands, the dictation ones. See "The count".
 4. **Replacing files under a running session reloads Hyprland at once**, and a half-replaced tree shows Hyprland's emergency banner. RPM replaces files one by one, so an upgrade while logged in can show it briefly. Stage 3 needs to look at this.
 5. **Installing an agent from the panel fails**, as expected: it uses pacman packages. The design already replaces it with mise.
 
+6. **A theme switch takes 8.5 s** in the VM, and two agents icons (`more-providers.svg`, `more-subscriptions.svg`) are missing upstream as well.
+
+## The count
+
+The spike ran with 280 of upstream's commands held, but that list was made without following the menu's actions. Counted again with the menu:
+
+| | Commands |
+|---|---|
+| Held in the spike, less those the cut points remove | 272 |
+| With everything the 191 menu rows left after the design's exclusions call | 318 |
+| Less 26 that belong to something the design leaves out: dock, icon sets, games, web apps, OpenClaw, Apple and ARM hardware, local models, language packs, weather, the Omarchy manual and Discord, theme intros, update channels | **292** |
+
+So the shell does not need far more of Omarchy than the design expects, but the margin is 8. The 292 still include rows Diego never asked for (git setup, host name, crash capture, QR capture) and 21 usage readers for agent providers. Stage 2 trims from there; it should not grow.
+
 ## Cut points
 
-Calls that reached a stand-in, and what becomes of them. None needs another import.
+Calls that reached a stand-in, and what becomes of them. The exception is `omarchy-toggle-idle`, behind the menu's Stay Awake row, which is imported.
 
 | Called by | Command | Becomes |
 |---|---|---|
@@ -58,12 +72,12 @@ Calls that reached a stand-in, and what becomes of them. None needs another impo
 | Agents panel | a Tailscale icon, and list reordering helpers from Elsewhen | icon removed; the helpers copied into the agents plugin |
 | `env.d` | `omarchy-hibernation-encrypted`, `omarchy-hw-amd-gfx6-8` | removed |
 | Autostart | `omarchy-drive-automount`, `omarchy-provision-next-boot` | removed |
-| `omarchy-theme-set` | `omarchy-theme-set-splash`, `omarchy-theme-set-browser` | removed; today a theme change shows "Theme not applied everywhere" because of them |
+| `omarchy-theme-set` | `omarchy-theme-set-splash` (stand-in), `omarchy-theme-set-browser` (held, and fails) | removed; today a theme change shows "Theme not applied everywhere" because of them |
 | `omarchy-install-ai-cli` | `omarchy-pkg-add-curated` | Tinkero's version through mise |
 
 ## Package changes for stage 1
 
-The changes were made and built in a scratch copy of `distro/fedora/specs/`.
+The changes were made in a scratch copy of `distro/fedora/specs/`, and the fifteen packages the session needs were built from it. hyprpicker, hyprsunset, herdr, gpu-screen-recorder and hyprland-preview-share-picker were not built on Fedora 45 in the spike; mise and the Nerd Font came from the Fedora 44 COPR. Stage 1 builds all of them.
 
 | Package | From | To | Other changes |
 |---|---|---|---|
@@ -79,7 +93,7 @@ The changes were made and built in a scratch copy of `distro/fedora/specs/`.
 | omasnap | none | 1.27.0 | new |
 | tensaku, voxtype | | | dropped |
 
-glaze, hyprwayland-scanner, hyprlang, hyprwire, hyprland-guiutils and uwsm built unchanged. Every other Fedora package `tinkero.spec.in` requires exists in Fedora 45.
+glaze, hyprwayland-scanner, hyprlang, hyprwire, hyprland-guiutils and uwsm built unchanged; uwsm then lost fumon. Every other Fedora package `tinkero.spec.in` requires exists in Fedora 45.
 
 ## For stage 5 to test on the laptop
 
