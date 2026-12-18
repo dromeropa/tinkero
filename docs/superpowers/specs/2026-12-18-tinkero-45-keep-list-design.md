@@ -1,0 +1,211 @@
+# Tinkero 45: a desktop made of what we choose
+
+**Status:** draft for approval, 2026-12-18. Nothing here is built until Diego approves it.
+**Replaces, once approved:** in `2026-09-17-tinkero-design.md`, the parts that make Tinkero a patched copy of a pinned Omarchy tag (4.2 to 4.5, 4.12, 4.13's build-time machinery) and the Fedora 44 target. Everything that document says about the host (4.6 to 4.9, section 5) stays binding unless this one says otherwise.
+**How to read it:** "Decided" means Diego said so in the 2026-12-18 discussion. "Call" means the writer filled it in and gives the reason; correct any of them.
+
+## 1. Intent
+
+Diego runs Fedora and wants to keep it. Tinkero adds the three things Omarchy does well: tiling with its keybindings and workflow, a shell whose widgets and panels Diego can build, and an agent built into the desktop. The hard limit is low maintenance.
+
+Until now Tinkero took a whole Omarchy release and removed the Arch parts. A trial against v4.6.1 on 2026-12-18 showed what that costs: 2 of 14 patches applied, 5 of 7 gates failed, and upstream had grown from 444 to 689 commands in three months. Most of that growth is in areas Tinkero excludes.
+
+So the direction turns around. Tinkero holds the parts Diego chose, owns them, and grows one feature at a time. Diego uses Omarchy on a work laptop and will spot features there.
+
+### Goals
+
+1. A daily-usable desktop on Fedora 45 with the feature set in section 3.
+2. A new Omarchy release creates no work unless Diego wants something from it.
+3. Adding one Omarchy feature later is a small, repeatable job.
+4. Per machine, upkeep is `dnf upgrade` and `mise up`.
+
+### Non-goals
+
+- Following Omarchy releases, or matching the work laptop.
+- Fedora 44, or an upgrade path from Tinkero 4.0.4. It has only run in test VMs (call: no migration code is written).
+- Everything in the master spec's section 3: no ISO, no boot or login changes, no app catalogue, x86_64 only, NVIDIA documented and not supported.
+
+### It has failed if
+
+- it needs attention every time Omarchy releases;
+- GNOME on the same machine behaves differently because Tinkero is installed;
+- adding a feature means importing half of Omarchy.
+
+## 2. Approaches
+
+| | Approach | Trade-off |
+|---|---|---|
+| **A, picked** | **Keep only what is chosen.** Start from v4.6.1, import a chosen set, leave the rest | Upstream releases stop creating work. Upstream fixes stop arriving by themselves, and copying gets harder as the two drift apart |
+| B | Take every release and remove what does not fit (today's method) | Closest to Omarchy, gets every fix, but each release repeats the cleanup the trial measured |
+| C | Write a new shell and borrow single panels | Smallest result, by far the most work, and it loses the plugin system |
+
+Decided: A, starting from v4.6.1, on Fedora 45, abandoning the 4.0 base.
+
+## 3. What is in the first version
+
+### 3.1 Features
+
+**Tiling**
+- Hyprland with Omarchy's tiling keybindings, window rules, scratchpad, and the tiling and scrolling layouts.
+- Separate workspaces per monitor (decided: Diego uses several).
+- Call: floating is left out of the `Super + L` cycle, because without titlebars or a dock it is a half feature. Floating one window still works.
+
+**Bar and panels** (decided: Diego singled out the richer panels on the right)
+- Left: menu, workspaces. Centre: indicators, clock. Right: tray, keyboard layout, agents, Bluetooth, audio, network, displays, power.
+- Network panel, with the sign-in button for hotel and airport Wi-Fi.
+- Display panel, with the monitor map and settings remembered per physical monitor.
+- Power panel, with battery history. The charge limit is included only where it works without a new privileged service, sudoers entry or polkit rule.
+
+**Agent**
+- Default agent on a key, and the drop-down console on `Super + ~`.
+- Agents panel: usage for the supported providers, and several logins per agent (call: kept, because the panel is built around accounts).
+- Local models: pick one in the panel, run it on this machine in rootless Podman. Text models only (call: image, video and music models exist to serve apps we do not ship).
+- Skills: `omarchy`, `omarchy-diagnose-crash`, `omarchy-make-plugin`, `omarchy-make-theme`, `omarchy-make-app`, plus Tinkero's `host.md`.
+- herdr, tmux, and dictation through voxtype, as today.
+
+**Rest of the shell**
+- The rebuilt notifications, launcher and menu, clipboard, emoji picker, on-screen display, lock, idle, polkit dialog, wallpaper, theme switching, screenshots and recording, and the plugin system with `omarchy plugin add`, `clone` and `validate`.
+
+### 3.2 Left out
+
+Dock, titlebars, icon sets, video backgrounds and theme intros; language packs other than English; Elsewhen, weather, Tailscale, Dropbox, camera, Shure and speed-test panels; sharing models between machines; gaming, web apps, Omarchy's own apps, Secure Boot, boot splash, regions, kernels, snapshots, migrations and Omarchy's updater. Each can come back through section 6.
+
+### 3.3 Default apps
+
+Decided: Fedora's apps stay. Tinkero changes no default browser, mail app or file association. File manager is GNOME Files; browser and editor keys open the user's defaults. The master spec's `Recommends` on `imv` and `mpv` is dropped, with any launcher seeded for them.
+
+## 4. How the source is held
+
+This is the main change, and a call.
+
+**The chosen files live in this repository, under `desktop/`, and are edited directly.** The master spec said the upstream tree is never copied in. That rule served regular tag bumps, which no longer happen. With the files here, a change is a normal commit, and there are no patches to rebase, drop list, replacement scripts or string-substitution tables.
+
+Rejected: keeping a download plus a keep list and patches. Every local change would still be a patch against a tree we no longer follow.
+
+- **Import, then trim.** The first commit under `desktop/` holds the chosen files byte for byte from v4.6.1 (`9cf54d3968224fa84cb3e8e8c326b62a0f6f4a6c`). Fedora and branding changes follow as separate commits, so the difference from upstream stays readable.
+- **`desktop/origin.tsv`** has one row per imported file: path here, upstream path, upstream tag, SHA-256 at import. Files Tinkero wrote have no row.
+- **Names stay.** Commands keep `omarchy-*`, the tree installs to `/usr/share/omarchy`, and plugin ids are unchanged. Plugins, skills and later imports depend on them.
+- **Branding** stays as decided: nothing on screen says Omarchy. The edits are made once, in the files.
+- **Licence.** Omarchy is MIT; its licence text and attribution ship as today.
+
+**Size.** Following references from the shell and keybindings, with most of the excluded parts removed, reaches about 223 commands, of which 3 name Arch tools (`omarchy-agent-account-add` only in comments, `omarchy-models`, `omarchy-remove-launcher-entry`). This is an estimate from a text search and leaves out what the trimmed menu reaches. It is a guide, not a target.
+
+**Cut points.** Some kept files call things we exclude. Each call is removed or replaced in the kept file, never satisfied by importing more. The known ones:
+
+| Kept code calls | Becomes |
+|---|---|
+| `omarchy-provision-first-run`, `-next-boot`, `-owner` | `tinkero-provision --session` for the first; the others removed |
+| `omarchy-pkg-*` | Tinkero's dnf and Flatpak versions with the name map, cut down to names still used |
+| `omarchy-install-ai-cli` (pacman packages) | Tinkero's version through mise, as at 4.0.4. An agent mise cannot install is not offered |
+| `omarchy-update`, `-update-available` | `tinkero-update`; no update indicator |
+| `omarchy-theme-set-splash`, `omarchy-drive-automount`, region, Docker, passwordless sudo and login, browser prewarm | removed |
+| `omarchy-setup-security-fingerprint*` | Tinkero's authselect version, in a terminal. The new full-screen panel is not imported |
+| `omarchy-setup-security-sshd` from models | removed with model sharing |
+| `/etc/pam.d` writes in `omarchy-apply-lock` | Tinkero's `tinkero-pam-sync`, as today |
+
+**Menu.** The menu file is trimmed by hand to rows that work, and edited like any other file.
+
+**Themes.** The bundled colour themes are kept. Wallpapers now come from upstream's separate `omarchy-themes-backgrounds` package: fetch it pinned by checksum at source-build time, and ship only images with a reviewed row in `branding/images.tsv`. Images already approved for 4.0.4 whose checksum still matches carry over; others stay out until looked at. A theme left with none gets a generated Tinkero wordmark.
+
+## 5. Fedora 45 packages
+
+Fedora 45 has Qt 6.12.1. Its Quickshell is too old, and it has no Hyprland, so Tinkero's COPR provides both.
+
+| Package | Target | Note |
+|---|---|---|
+| Hyprland | 0.57.2 | upstream's current version, with the libraries it needs |
+| Quickshell | commit `2b4501a282689792b62e94f3fb30d8f512324fe6` | Tinkero's PAM patch passes a dry run against it |
+| `omarchy-local-ai` | 0.25.0 | Python, no build step; its catalog pins model images by digest |
+| Others in `distro/fedora/specs/` | rebuilt for 45 | drop any the new set does not need, or that Fedora 45 now ships |
+
+- **Upstream's extra patches.** Omarchy carries nine patches on Hyprland and three on Quickshell. Call: start with none of them, and add one only when a chosen feature fails without it, with the reason in the spec file. The shell already checks for at least two of these features before using them.
+- **Version.** Call: Tinkero gets its own version, `45.0`, then `45.1` and so on: the Fedora release it targets, then a counter. It sorts above 4.0.4.
+- **Pins.** As now, the RPM requires the exact Quickshell build and the matching Hyprland minor version. `upstream.lock` becomes `versions.lock`, with no Omarchy tag in it.
+- **COPR.** Same project, new `fedora-45-x86_64` chroot. The Fedora 44 builds are left alone and not rebuilt. Publishing still needs an approved issue.
+
+**The cost that remains.** Quickshell uses private Qt interfaces, so a Qt minor update in Fedora can require a rebuild. That and Hyprland security fixes are the real upkeep.
+
+## 6. Adding a feature later
+
+1. Diego names the feature. It gets an issue saying what it is for.
+2. `build/feature-scope <upstream-ref> <path>...` prints which files the feature needs that we lack, which of our files it would change, and which commands it calls that we excluded. It changes nothing.
+3. The issue says what to import and where to cut. If that is far larger than the feature, the answer may be to write our own plugin.
+4. Files are imported byte for byte in one commit, with their `origin.tsv` rows. Fedora changes follow.
+
+**Fixes.** Nothing arrives by itself. `build/origin-diff <upstream-ref>` lists held files that changed upstream since import. It is run by hand, with one exception: a monthly CI job runs it for a short list of security-sensitive files (lock, polkit dialog, agent accounts, anything run through `pkexec`) and opens or updates one issue when they change. The job reports file names and commit links only; no fetched text reaches an agent (master spec, section 5).
+
+## 7. What carries over
+
+| Piece | Change |
+|---|---|
+| COPR scripts and workflow | Fedora 45 chroot |
+| `tinkero-provision` and hash-tracked seeding | new file list; the agent steps no longer call the removed `install/user/mise.sh` |
+| GNOME protection (separate dconf database, units without `[Install]`) | applied to the new units |
+| Lock PAM files, `tinkero-pam-sync`, fingerprint commands | retested against the new lock plugin; the PAM service names are unchanged |
+| `host.md`, branding mark, icon font | kept |
+| `install.sh` | pins Fedora 45 |
+| `build/assemble` | becomes a plain install step |
+| `patches/`, `build/drop.list`, `distro/fedora/replacements*`, `menu/overrides.jsonc`, `branding/strings.tsv` and their tools | removed once `desktop/` replaces them |
+
+**Security rules are unchanged:** no SELinux policy, no sudoers, polkit or setuid additions, no fetched text to an agent. Omarchy's passwordless "curated" installs are therefore not used.
+
+**Checks:**
+- *No Arch tools*, *name map*, *single copy*, *session units* and *branding* stay, pointed at `desktop/`. The Arch allowlist starts again from the new set and then only shrinks.
+- *Dropped references* becomes *missing references*: a held file may not call a command that exists at v4.6.1 and is not held. A checked-in list of v4.6.1's command names makes this precise.
+- New: every `origin.tsv` row names an existing file.
+
+## 8. Stages
+
+Each stage gets its own plan, written when the one before it is done.
+
+| Stage | Delivers | Done when |
+|---|---|---|
+| **0. Spike** | Throwaway, in a Fedora 45 VM with local builds: Hyprland 0.57.2, Quickshell, and a roughly trimmed shell | The session starts from GDM; bar, network and display panels work; the lock takes a password under SELinux enforcing; one small local model answers. Findings are written down. If the shell needs far more of Omarchy than section 4 expects, stop and come back to this design |
+| **1. Packages** | The set builds for Fedora 45 in COPR | `dnf install --assumeno` resolves on a clean Fedora 45 |
+| **2. Desktop** | `desktop/`, trimmed and branded, with the checks | Checks pass on the real tree; the RPM builds in CI |
+| **3. Session** | Provisioning, GNOME protection, lock, `install.sh` | The VM check passes, GNOME comparison included |
+| **4. Agent** | Agents, accounts, console, local models | Agent acceptance below passes |
+| **5. Laptop** | Installed on real hardware and used for two weeks | Desktop acceptance below passes; the problems found are fixed or filed |
+| **6. Upkeep** | Qt and Fedora watch, the monthly fix report, the release archive for rollback, a small `tinkero-status` | A Qt change is reported before a user meets it |
+
+Stage 0 is first because it tests the riskiest assumption cheaply. Stage 6 is last because upkeep tools are worth building only for something in daily use. During stage 5 Qt updates are watched by hand.
+
+### Acceptance, on the laptop
+
+- **Tiling:** two external monitors, each with its own workspaces; unplug and replug restores resolution, scale and position.
+- **Panels:** join Wi-Fi, pair a Bluetooth device, switch audio output and change a display setting, all without a terminal.
+- **Agent:** the console opens the default agent; asked in plain words, the agent builds a bar widget that appears; a package install it requests goes through the polkit dialog and dnf.
+- **Local model:** chosen in the panel, it downloads, starts and answers an agent, with zero SELinux denials.
+- **GNOME:** the master spec's GNOME comparison passes.
+- **Nothing dead:** every menu row and keybinding does something, and nothing on screen says Omarchy.
+
+## 9. Existing issues
+
+Once this is approved, and only with Diego's go-ahead:
+
+| Issue | Outcome |
+|---|---|
+| #76 flatpak test bug | Fix first. The tests run on a machine where it installs Signal |
+| #69 Fedora 45 | Closed, replaced by stage 1 |
+| #67 bump, #68 weekly workflow, #63 bump procedure | Closed; section 6 replaces them |
+| #60, #61 `tinkero-status` | Closed; a smaller version returns in stage 6 |
+| #62, #66 release archive | Closed; rewritten for stage 6 |
+| #64, #65 VM smoke test | Kept, retargeted to Fedora 45 after stage 3 |
+| #59 laptop check | Becomes stage 5 |
+| #53 first-login prompt | Rechecked in stage 3 |
+
+## 10. Risks
+
+| Risk | Response |
+|---|---|
+| The shell is more tangled than a text search shows | Stage 0 runs it before anything is committed |
+| A security fix upstream goes unnoticed | The monthly report in section 6 |
+| Drift makes later imports hard | Expected; step 3 of section 6 allows "write our own" |
+| Fedora moves Qt and the shell stops | Exact RPM pins hold the update back; stage 6 adds the watch |
+| Local models do not fit the laptop | The panel offers only what fits; no model is required for the rest |
+
+The master spec's budget (four hours a month for the packager) and its exit rule still apply. They were a proposal; approving this design confirms them.
+
+## 11. Left to the builder
+
+The exact file list and how menu rows are grouped; the form of the trimmed CI; how the stage 0 VM is built; which mise sources serve which agents; which small model is used for the spike; and the replacement tests for the removed machinery.
