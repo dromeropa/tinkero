@@ -144,7 +144,7 @@ Conditions the questions do not cover that are most likely to bite later. Each h
 
 - [ ] **Step 5: Q6.** Install `voxtype-1.3.2-1.x86_64.rpm` from its GitHub release (SHA-256 `05f5c0969f42864bcaacc0fb56293ce2ec61b113be10fe98fa1bccf8753e2c08`) with the `tiny.en` model on the CPU. With two windows tiled, save `hyprctl clients -j`, start recording, then save `hyprctl layers -j`, `hyprctl clients -j` and a screenshot.
   Expected: a `voxtype-osd` layer, and identical window positions before and after.
-  **Diego looks at this one** in the VM window, because "nice and smooth" is his call. NVIDIA is stage 5.
+  **Diego looks at this one** in the VM window, because "nice and smooth" is a judgement only Diego can make. NVIDIA is stage 5.
 
 - [ ] **Step 6: Q7.** Open and close the console. With no agent installed, the agent picker is the expected content.
 
@@ -169,4 +169,4 @@ git add docs/research/tinkero-45-stage-0-findings.md docs/superpowers/specs/2026
 git commit -m "docs: Tinkero 45 stage 0 findings"
 ```
 
-- [ ] **Step 4: Give Diego the result and the recommendation.** Keep the VMs until he decides. The stage 1 plan is written only after he says go.
+- [ ] **Step 4: Give Diego the result and the recommendation.** Keep the VMs until Diego decides. The stage 1 plan is written only after a go.
