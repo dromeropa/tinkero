@@ -7,7 +7,7 @@
 # changelog, soname via glob.
 
 Name:           aquamarine
-Version:        0.14.0
+Version:        0.16.0
 Release:        1%{?dist}
 Summary:        A very light linux rendering backend library
 
@@ -65,6 +65,9 @@ Development files for %{name}.
 %{_libdir}/pkgconfig/%{name}.pc
 
 %changelog
+* Sat Dec 19 2026 Tinkero <noreply@tinkero.invalid> - 0.16.0-1
+- Update to 0.16.0.
+
 * Mon Aug 03 2026 omedora <noreply@omedora> - 0.14.0-1
 - Update to aquamarine 0.14.0, the ABI pair for Hyprland 0.56.1.
 - Exports libaquamarine.so.13; rebuilt against hyprutils 0.14.0.

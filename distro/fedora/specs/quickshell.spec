@@ -35,11 +35,11 @@
 # Qt6 base already provides. All features stay enabled (upstream default); omarchy
 # -4 expects the full toolkit.
 
-%global commit 28771c7c74b42e20afca0b1b63980cb46515537c
+%global commit 2b4501a282689792b62e94f3fb30d8f512324fe6
 
 Name:               quickshell
-Version:            0.3.0^20.git28771c7
-Release:            2%{?dist}
+Version:            0.3.2^7.git2b4501a
+Release:            1%{?dist}
 Summary:            Flexible QtQuick based desktop shell toolkit
 # Code is LGPL, Hyprland protocols are BSD-3-Clause, wlr protocols are HPND-sell-variant
 License:            LGPL-3.0-only AND BSD-3-Clause AND HPND-sell-variant
@@ -116,7 +116,7 @@ environment.
 %cmake  -GNinja \
         -DCMAKE_BUILD_TYPE=RelWithDebInfo \
         -DCMAKE_SKIP_INSTALL_RPATH=ON \
-        -DDISTRIBUTOR="omedora COPR (agaspar/omedora-4)" \
+        -DDISTRIBUTOR="Tinkero COPR (dromero/tinkero)" \
         -DDISTRIBUTOR_DEBUGINFO_AVAILABLE=YES \
         -DINSTALL_QML_PREFIX=%{_lib}/qt6/qml \
         -DGIT_REVISION=%{commit} \
@@ -142,6 +142,10 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/*.desktop
 %{_qt6_qmldir}/Quickshell/
 
 %changelog
+* Sat Dec 19 2026 Tinkero <noreply@tinkero.invalid> - 0.3.2^7.git2b4501a-1
+- Update to commit 2b4501a, for Fedora 45's Qt 6.12. The PAM patch applies unchanged.
+- Name Tinkero's COPR as the distributor.
+
 * Mon Sep 28 2026 Tinkero <noreply@tinkero> - 0.3.0^20.git28771c7-2
 - Call pam_acct_mgmt after a successful pam_authenticate, so the lock screen's
   pam_faillock tally resets on unlock (issue #46).

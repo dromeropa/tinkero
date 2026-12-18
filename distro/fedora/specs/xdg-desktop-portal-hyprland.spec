@@ -2,7 +2,7 @@
 #
 # The Hyprland portal backend (screencast/screenshot). omedora wires the
 # preview-share-picker (omedora/packaging/copr/hyprland-preview-share-picker.spec)
-# as the custom picker, but xdph still builds its default Qt hyprland-share-picker
+# as the custom picker, but xdph still builds its own hyprtoolkit-based hyprland-share-picker
 # (harmless to ship). Adapted from solopasha/hyprlandRPM. Deviation: 1.4.x finds
 # system sdbus-c++ (>=2.0.0) via pkg-config, satisfied by Fedora's 2.2.1, so no
 # sdbus bundling. omedora conventions: pinned Version, explicit Release +
@@ -10,7 +10,7 @@
 
 Name:           xdg-desktop-portal-hyprland
 Epoch:          1
-Version:        1.4.1
+Version:        1.5.0
 Release:        1%{?dist}
 Summary:        xdg-desktop-portal backend for Hyprland
 
@@ -23,7 +23,7 @@ BuildRequires:  gcc-c++
 BuildRequires:  systemd-rpm-macros
 
 BuildRequires:  pkgconfig(gbm)
-BuildRequires:  pkgconfig(hyprland-protocols)
+BuildRequires:  pkgconfig(hyprland-protocols) >= 0.8.0
 BuildRequires:  pkgconfig(hyprlang)
 BuildRequires:  pkgconfig(hyprutils)
 BuildRequires:  pkgconfig(hyprwayland-scanner)
@@ -33,7 +33,7 @@ BuildRequires:  pkgconfig(libsystemd)
 BuildRequires:  pkgconfig(sdbus-c++)
 # 1.4.x added uuid to the required pkg_check_modules list (libuuid-devel).
 BuildRequires:  pkgconfig(uuid)
-BuildRequires:  pkgconfig(Qt6Widgets)
+BuildRequires:  pkgconfig(hyprtoolkit) >= 0.6.0
 BuildRequires:  pkgconfig(systemd)
 BuildRequires:  pkgconfig(wayland-client)
 BuildRequires:  pkgconfig(wayland-protocols)
@@ -46,7 +46,6 @@ Recommends:     hyprpicker
 Requires:       xdg-desktop-portal
 # required for hyprland-share-picker
 Requires:       slurp
-Requires:       qt6-qtwayland
 
 Enhances:       hyprland
 Supplements:    hyprland
@@ -80,6 +79,9 @@ Supplements:    hyprland
 %{_userunitdir}/%{name}.service
 
 %changelog
+* Sat Dec 19 2026 Tinkero <noreply@tinkero.invalid> - 1.5.0-1
+- Update to 1.5.0. Its own share picker uses hyprtoolkit in place of Qt.
+
 * Mon Aug 03 2026 omedora <noreply@omedora> - 1:1.4.1-1
 - Update to xdg-desktop-portal-hyprland 1.4.1 (Hyprland 0.56.1 wave).
 - Rebuilt against hyprutils 0.14.0 (SONAME 13).

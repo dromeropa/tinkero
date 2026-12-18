@@ -8,7 +8,7 @@
 # changelog, soname owned via glob (self-adjusting across releases).
 
 Name:           hyprutils
-Version:        0.14.0
+Version:        0.14.5
 Release:        1%{?dist}
 Summary:        Hyprland utilities library used across the ecosystem
 
@@ -58,6 +58,9 @@ Development files for %{name}.
 %{_libdir}/pkgconfig/%{name}.pc
 
 %changelog
+* Sat Dec 19 2026 Tinkero <noreply@tinkero.invalid> - 0.14.5-1
+- Update to 0.14.5.
+
 * Mon Aug 03 2026 omedora <noreply@omedora> - 0.14.0-1
 - Update to hyprutils 0.14.0 (hard minimum for Hyprland 0.56.x).
 - SONAME 12 -> 13: every consumer in the stack is rebuilt in the same wave.

@@ -1,7 +1,7 @@
 # The Tinkero package set
 
 RPM specs for what Fedora lacks and Tinkero needs (design spec, section 4.1), built in
-the COPR `dromero/tinkero` for `fedora-44-x86_64`.
+the COPR `dromero/tinkero` for `fedora-45-x86_64`.
 
 ## Provenance
 
@@ -10,8 +10,12 @@ commit `9672f96fd49addfcc953a7c4ac3b7c9a5b45bca5`, directory `omedora/packaging/
 (MIT licensed; see `../../../LICENSE` for Tinkero's own MIT terms). Changes at the fork:
 `omedora-nerd-fonts` became `tinkero-nerd-fonts`; `uwsm` no longer recommends `wofi` or
 `whiptail`; `srpm.sh` lost Omedora's self-source mode; `quickshell` later gained
-`quickshell-pam-acct-mgmt.patch` (issue #46). The 23 other specs are byte-identical to
-Omedora's; their comments still say "omedora" where they describe history.
+`quickshell-pam-acct-mgmt.patch` (issue #46). Their comments still say "omedora" where they
+describe history.
+
+The Fedora 45 set (2026-12-19) moved Hyprland to 0.57.2 and Quickshell to commit `2b4501a`,
+added `omasnap`, and dropped `tensaku` (replaced by omasnap), `ttfx` (nothing kept uses it) and
+`voxtype` (its own project publishes an RPM). Each spec's changelog has the details.
 
 ## Layout
 
@@ -26,6 +30,15 @@ Omedora's; their comments still say "omedora" where they describe history.
   package builds.
 - `macros.hyprland`, `herdr-libvt-only.patch`, `quickshell-pam-acct-mgmt.patch`: local
   sources three specs need.
+
+## Where builds go
+
+`build/tinkero-copr` sends every build to `fedora-45-x86_64` and registers every package with
+Fedora 44 denied, so the 4.0.4 packages there are never rebuilt. The chroot has to exist in the
+project first. `--chroot` replaces the project's whole list, so name both; leaving 44 out would
+disable it:
+
+    copr-cli modify dromero/tinkero --chroot fedora-44-x86_64 --chroot fedora-45-x86_64
 
 ## Bumping a package
 

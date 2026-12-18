@@ -5,8 +5,8 @@
 # Version, explicit Release + changelog, soname via glob.
 
 Name:           hyprtoolkit
-Version:        0.5.4
-Release:        2%{?dist}
+Version:        0.8.0
+Release:        1%{?dist}
 Summary:        A modern C++ Wayland-native GUI toolkit
 
 License:        BSD-3-Clause
@@ -17,6 +17,7 @@ Source0:        %{url}/archive/v%{version}/%{name}-%{version}.tar.gz
 ExcludeArch:    %{ix86}
 
 BuildRequires:  cmake
+BuildRequires:  pkgconfig(absl_flat_hash_map)
 BuildRequires:  cmake(hyprwayland-scanner)
 BuildRequires:  gcc-c++
 BuildRequires:  mesa-libEGL-devel
@@ -70,6 +71,9 @@ Development files for %{name}.
 %{_libdir}/pkgconfig/%{name}.pc
 
 %changelog
+* Sat Dec 19 2026 Tinkero <noreply@tinkero.invalid> - 0.8.0-1
+- Update to 0.8.0, which needs abseil.
+
 * Mon Aug 03 2026 omedora <noreply@omedora> - 0.5.4-2
 - Rebuild against hyprutils 0.14.0 and aquamarine 0.14.0 (both SONAME 13).
 

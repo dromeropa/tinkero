@@ -8,11 +8,12 @@
 #   tinkero-copr order [PKG...]      print the build order and exit
 #
 # Without PKG arguments every package in distro/fedora/specs/build-order.txt is
-# used; with them, only those, still in canonical order. The desktop package "tinkero"
-# is built last from tinkero.spec.in at the root (design 2F, D13). Environment:
+# used; with them, only those, still in canonical order. The desktop package "tinkero",
+# when listed, is built from tinkero.spec.in at the root (design 2F, D13). Environment:
 #   TINKERO_COPR_PROJECT  owner/project      (default dromero/tinkero)
 #   TINKERO_COPR_CLONE    git clone URL      (default https://github.com/dromeropa/tinkero.git)
 #   TINKERO_COPR_COMMIT   branch or commit   (default master)
+#   TINKERO_COPR_CHROOT   the one chroot builds go to (default fedora-45-x86_64)
 #   TINKERO_COPR_DRY_RUN  1 prints the copr-cli commands instead of running them
 # Needs copr-cli with a token in ~/.config/copr (or COPR_CONFIG pointing at one).
 set -euo pipefail
@@ -22,11 +23,18 @@ order_file=$root/distro/fedora/specs/build-order.txt
 project=${TINKERO_COPR_PROJECT:-dromero/tinkero}
 clone=${TINKERO_COPR_CLONE:-https://github.com/dromeropa/tinkero.git}
 commit=${TINKERO_COPR_COMMIT:-master}
+chroot=${TINKERO_COPR_CHROOT-fedora-45-x86_64}
+# The COPR also has a Fedora 44 chroot, whose 4.0.4 packages stay as they are. A build that
+# names no chroot goes to all of them, so every build names one, and every package denies 44.
+deny='fedora-44-*'
 
 die() { echo "error: $*" >&2; exit 1; }
 run() {
   if [[ ${TINKERO_COPR_DRY_RUN:-0} == 1 ]]; then printf '%q ' "$@"; echo; else "$@"; fi
 }
+
+[[ $chroot =~ ^fedora-[0-9]+-x86_64$ && $chroot != fedora-44-* ]] ||
+  die "TINKERO_COPR_CHROOT must be fedora-NN-x86_64 and not Fedora 44: '$chroot'"
 
 mapfile -t all < <(grep -vE '^\s*(#|$)' "$order_file")
 (( ${#all[@]} )) || die "no packages in $order_file"
@@ -60,7 +68,7 @@ register_one() {
   else
     args+=(--subdir distro/fedora/specs --spec "$name.spec")
   fi
-  args+=(--type git --method make_srpm --timeout 18000 --webhook-rebuild off)
+  args+=(--type git --method make_srpm --timeout 18000 --webhook-rebuild off --chroot-denylist "$deny")
   # add fails when the package exists, edit fails when it does not: try both, and
   # if both fail show both messages (an auth or network error hits add first)
   if [[ ${TINKERO_COPR_DRY_RUN:-0} == 1 ]]; then
@@ -71,8 +79,8 @@ register_one() {
   else printf 'add-package-scm said: %s\n' "$add_err" >&2; die "could not register $name"; fi
 }
 build_one() {
-  echo "==> building $1 in $project (waits for the build to finish)"
-  run copr-cli build-package "$project" --name "$1"
+  echo "==> building $1 in $project for $chroot (waits for the build to finish)"
+  run copr-cli build-package "$project" --name "$1" --chroot "$chroot"
 }
 
 case $cmd in
@@ -80,5 +88,5 @@ case $cmd in
   register) for p in "${pkgs[@]}"; do register_one "$p"; done ;;
   build)    for p in "${pkgs[@]}"; do build_one "$p"; done ;;
   all)      for p in "${pkgs[@]}"; do register_one "$p"; done; for p in "${pkgs[@]}"; do build_one "$p"; done ;;
-  *)        sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *)        sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
