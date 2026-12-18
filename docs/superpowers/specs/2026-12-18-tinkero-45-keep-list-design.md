@@ -1,7 +1,7 @@
 # Tinkero 45: a desktop made of what we choose
 
-**Status:** draft for approval, 2026-12-18, revised the same day after an independent review (section 12). Nothing here is built until Diego approves it.
-**Replaces, once approved:** in `2026-09-17-tinkero-design.md`, the parts that make Tinkero a patched copy of a pinned Omarchy tag (4.2 to 4.5, 4.12, 4.13's build-time machinery) and the Fedora 44 target. Everything that document says about the host (4.6 to 4.9, section 5) stays binding unless this one says otherwise.
+**Status:** approved by Diego, 2026-12-18, after an independent review (section 12).
+**Replaces:** in `2026-09-17-tinkero-design.md`, the parts that make Tinkero a patched copy of a pinned Omarchy tag (4.2 to 4.5, 4.12, 4.13's build-time machinery) and the Fedora 44 target. Everything that document says about the host (4.6 to 4.9, section 5) stays binding unless this one says otherwise.
 **How to read it:** "Decided" means Diego said so in the 2026-12-18 discussion. "Call" means the writer filled it in and gives the reason; correct any of them.
 
 ## 1. Intent
@@ -61,7 +61,9 @@ Decided: A, starting from v4.6.1, on Fedora 45, abandoning the 4.0 base.
 - Agents panel: usage for the supported providers, and several logins per agent (call: kept, because the panel is built around accounts).
 - Local models: **not in the first version** (section 3.4). The panel's local-model entries are hidden.
 - Skills: `omarchy`, `omarchy-diagnose-crash`, `omarchy-make-plugin`, `omarchy-make-theme`, plus Tinkero's `host.md`. Decided: `omarchy-make-app` waits. It teaches building Qt apps as Arch packages; a Fedora version comes later.
-- herdr, tmux, and dictation through voxtype, as today.
+- herdr and tmux, as today.
+- Dictation through voxtype, with its recording bubble floating over the windows, smooth, as on Omarchy (decided). On GNOME today it lands as a small tile: GNOME does not offer the overlay layer the bubble is made for, so it becomes an ordinary window and Pop Shell tiles it. Hyprland has that layer, and voxtype picks its Quickshell bubble by itself when `qs` is installed.
+- Call: voxtype comes from its own project's RPM (1.3.2 is on the laptop), which has the NVIDIA builds. Tinkero's older fork (1.0.1) is dropped, so it can never replace it.
 
 **Rest of the shell**
 - The rebuilt notifications, launcher and menu, clipboard, emoji picker, on-screen display, lock, idle, polkit dialog, wallpaper, theme switching, screenshots and recording, and the plugin system with `omarchy plugin add`, `clone` and `validate`.
@@ -196,7 +198,7 @@ Stage 0 is first because it tests the riskiest assumption cheaply. Stage 6 is la
 - **Tiling:** two external monitors, each with its own workspaces; unplug and replug restores resolution, scale and position.
 - **Panels:** join Wi-Fi, pair a Bluetooth device, switch audio output and change a display setting, all without a terminal.
 - **Agent:** the console opens the default agent; asked in plain words, the agent builds a bar widget that appears; a package install it requests goes through the polkit dialog and dnf.
-- **Two graphics chips:** the session and both external monitors work with the NVIDIA driver installed, and after suspend and resume; dictation still runs on the NVIDIA card.
+- **Two graphics chips:** the session and both external monitors work with the NVIDIA driver installed, and after suspend and resume; dictation still runs on the NVIDIA card; `switcherooctl launch blender` runs Blender on it.
 - **GNOME:** the master spec's GNOME comparison passes.
 - **Nothing dead:** every menu row and keybinding does something, and nothing on screen says Omarchy.
 
