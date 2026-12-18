@@ -7,5 +7,5 @@ hyprland=0.57.2
 quickshell=0.3.2^7.git2b4501a
 quickshell_commit=2b4501a282689792b62e94f3fb30d8f512324fe6
 quickshell_release=1
-fedora=45
+fedora=44
 tinkero_rev=2

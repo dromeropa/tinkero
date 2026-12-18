@@ -57,7 +57,7 @@
 
 - [ ] **Step 1: Write the failing tests** in `tests/test-specs.sh`: the order lists 23 packages and there are 23 spec files; omasnap is in; tensaku, voxtype, ttfx and tinkero are out; `hyprland.spec` Version equals the lock's `hyprland` and has no `bundled(lua)`; no spec outside comments and changelogs says `agaspar`; no spec requires `gnome-keyring`.
 - [ ] **Step 2: Run** `bash tests/test-specs.sh`. Expected: those assertions fail.
-- [ ] **Step 3: Apply the changes** in the table. Lock: `hyprland=0.57.2`, `quickshell=0.3.2^7.git2b4501a`, its commit, `quickshell_release=1`, `fedora=45`.
+- [ ] **Step 3: Apply the changes** in the table. Lock: `hyprland=0.57.2`, `quickshell=0.3.2^7.git2b4501a`, its commit, `quickshell_release=1`. `fedora=` stays 44: it pairs with `install.sh`, which moves in stage 3.
 - [ ] **Step 4: Run it again.** Expected: all pass. Also `rpmspec -P` and `rpmlint` on every spec, in a container.
 - [ ] **Step 5: Commit.**
 

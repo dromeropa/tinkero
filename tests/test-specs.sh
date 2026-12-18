@@ -47,7 +47,6 @@ hypr=$(grep -m1 -E '^Version:' "$D/hyprland.spec" | awk '{print $2}')
 assert_eq "$hypr" "$(grep -E '^hyprland=' "$lock" | cut -d= -f2)" "hyprland.spec Version matches the lock"
 qs=$(grep -m1 -E '^Version:' "$D/quickshell.spec" | awk '{print $2}')
 assert_eq "$qs" "$(grep -E '^quickshell=' "$lock" | cut -d= -f2)" "quickshell.spec Version matches the lock"
-assert_eq "$(grep -E '^fedora=' "$lock")" "fedora=45" "the lock names Fedora 45"
 if grep -q 'bundled(lua)' "$D/hyprland.spec"; then not_ok "hyprland.spec uses Fedora's Lua 5.5"; else ok "hyprland.spec uses Fedora's Lua 5.5"; fi
 # a package must start nothing in GNOME: no spec ships a systemd user preset
 hits=$(grep -ln '%{_userpresetdir}' "${specs[@]}" || true)
