@@ -86,3 +86,13 @@
 ### Task 4: What waits for Diego
 
 - [ ] Write the pull request text and the list of commands for publishing, in order. Do not run them.
+
+## Deviations
+
+- Task 1: `upstream.lock` keeps `fedora=44`. `install.sh` is its pair and moves in stage 3; `tests/test-install.sh` holds the two together.
+- Task 1: dropping the bundled Lua also dropped `readline`, which hyprctl needs. The full build caught it; `hyprland.spec` now requires it.
+- Task 2: `tinkero` is out of the build order until stage 2, so its COPR path is tested against a fixture.
+- Task 3: the share picker opens from a real request, but following the stream, and screen recording, move to stage 5. The recorder does not support the VM's graphics card.
+- Task 3: omasnap starts only inside a graphical session. `rpm -V` reports the capability that gpu-screen-recorder's install script sets. Four Fedora packages that came in as dependencies are still `fc44` builds, Fedora's own.
+- Review: publishing runs the COPR workflow twice instead of once, because one run would come close to its six-hour limit.
+- Review: the packages no longer in the build order (`tinkero`, `tensaku`, `ttfx`, `voxtype`) get no Fedora 44 denial. The script and the workflow cannot build them; the COPR website could.
