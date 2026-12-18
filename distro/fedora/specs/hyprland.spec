@@ -100,6 +100,8 @@ BuildRequires:  pkgconfig(xkbcommon)
 BuildRequires:  pkgconfig(xwayland)
 # hyprpm and the Lua config; Fedora 45 is the first with Lua 5.5.
 BuildRequires:  pkgconfig(lua) >= 5.5
+# hyprctl's interactive mode.
+BuildRequires:  pkgconfig(readline)
 
 # udis86 bundled here is a modified fork.
 Provides:       bundled(udis86)
