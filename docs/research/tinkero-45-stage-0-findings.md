@@ -95,7 +95,20 @@ The changes were made in a scratch copy of `distro/fedora/specs/`, and the fifte
 
 glaze, hyprwayland-scanner, hyprlang, hyprwire, hyprland-guiutils and uwsm built unchanged; uwsm then lost fumon. Every other Fedora package `tinkero.spec.in` requires exists in Fedora 45.
 
+## Stage 1: the packages, built and installed
+
+Added 2026-12-19, after the set above was committed to `distro/fedora/specs/`. Still local, nothing published.
+
+- All 23 packages build on Fedora 45 from the committed specs, by an ordinary user and without network, as COPR does. omasnap's own test suite passes during its build.
+- On a clean Fedora 45 Workstation they install together: 40 packages added, none removed, `gnome-keyring` not pulled in, no missing library, no user unit enabled. Our versions win over Fedora's older ones without any repository priority.
+- `hyprwayland-scanner` and `glaze` produce only `-devel` packages.
+- The stage 0 desktop was moved to these builds and logged in after a reboot: shell, panels, lock with a wrong and a right password, screenshot, and a password saved in GNOME all work, with no SELinux denial. Hyprland runs on Fedora's Lua. A real screen-share request opens the share picker with its preview; the stream itself was not followed to the end.
+- gpu-screen-recorder starts but refuses the VM's graphics card, so recording is untested.
+- Fedora 45's `rpm` refuses unsigned packages, so a local build installs through `dnf`, not `rpm -U`. COPR signs its packages.
+- The earlier spike VM kept a dangling `graphical-session.target.wants/fumon.service` link after moving to the new uwsm. It does nothing, and a clean install never has it.
+
 ## For stage 5 to test on the laptop
+- Screen recording, and sharing a screen in a real call.
 
 - The power panel, with a real battery. The VM could not load a fake one.
 - Wi-Fi, Bluetooth, two real monitors through a dock, suspend and resume, and the NVIDIA card.
