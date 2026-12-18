@@ -59,8 +59,8 @@ Decided: A, starting from v4.6.1, on Fedora 45, abandoning the 4.0 base.
 **Agent**
 - Default agent on a key, and the drop-down console on `Super + ~`.
 - Agents panel: usage for the supported providers, and several logins per agent (call: kept, because the panel is built around accounts).
-- Local models: pick one in the panel, run it on this machine in rootless Podman. Text models only (call: image, video and music models exist to serve apps we do not ship), on AMD and Intel graphics (call: NVIDIA is not supported by Tinkero, and upstream's text models have no CPU-only runtime). They run through the `pi` agent, so `pi` installing through mise is a requirement, not an option. They stop when the Tinkero session ends.
-- Skills: `omarchy`, `omarchy-diagnose-crash`, `omarchy-make-plugin`, `omarchy-make-theme`, plus Tinkero's `host.md`. **Open, Diego's:** `omarchy-make-app` was on the agreed list, but it teaches building Qt apps as Arch packages. Proposed: leave it out of the first version and write a Fedora one later.
+- Local models: **not in the first version** (section 3.4). The panel's local-model entries are hidden.
+- Skills: `omarchy`, `omarchy-diagnose-crash`, `omarchy-make-plugin`, `omarchy-make-theme`, plus Tinkero's `host.md`. Decided: `omarchy-make-app` waits. It teaches building Qt apps as Arch packages; a Fedora version comes later.
 - herdr, tmux, and dictation through voxtype, as today.
 
 **Rest of the shell**
@@ -73,6 +73,19 @@ Dock, titlebars, icon sets, video backgrounds and theme intros; language packs o
 ### 3.3 Default apps
 
 Decided: Fedora's apps stay. Tinkero changes no default browser, mail app or file association. File manager is GNOME Files; browser and editor keys open the user's defaults. The master spec's `Recommends` on `imv` and `mpv` was never implemented in the spec file; its table row goes, with the `imv` icon and launcher.
+
+### 3.4 The target laptop, and why local models wait
+
+Target: Diego's Dell XPS 15 9520. i9-12900HK, 32 GB of RAM, Intel Iris Xe graphics on the `i915` driver, and an NVIDIA RTX 3050 Ti with 4 GB. It runs Fedora 43 today and is the daily machine.
+
+Omarchy's model engine will not offer this laptop a text model:
+
+- it skips every Intel GPU on the `i915` driver, as "too slow for the models to be worth it" (`agent_local.py`, `intel_gpus`);
+- its smallest text model needs 15 GB of graphics memory on a separate card, and the NVIDIA card has 4.
+
+So `omarchy-local-ai` is not packaged now. It comes back through section 6 when there is a machine that can run it. Two findings to keep for then: its model mounts need an SELinux relabel option, and it opens models only through the `pi` agent.
+
+**Two graphics chips.** The desktop is expected to run on the Intel one. NVIDIA stays unsupported, but its presence must not break the session or the external monitors. Stage 5 tests that on the laptop, because a VM cannot.
 
 ## 4. How the source is held
 
@@ -100,8 +113,7 @@ Rejected: keeping a download plus a keep list and patches. Every local change wo
 | `omarchy-update`, `-update-available` | `tinkero-update`; no update indicator |
 | `omarchy-theme-set-splash`, `omarchy-drive-automount`, region, Docker, passwordless sudo and login, browser prewarm | removed |
 | `omarchy-setup-security-fingerprint*` | Tinkero's authselect version, in a terminal. The new full-screen panel is not imported |
-| `omarchy-setup-security-sshd` from models | removed with model sharing |
-| `pacman -S podman crun` in `omarchy-models` | removed; `podman` and `crun` become RPM requirements |
+| `omarchy-models` from the agents panel | not held; the panel's local-model entries are removed |
 | `omarchy-launch-webapp` from the Wi-Fi sign-in | the default browser |
 | `omarchy-dns` from the network panel | removed |
 | `omarchy-theme-set-browser` from theme switching | removed; it writes a system-wide browser policy as root, which GNOME would see |
@@ -120,13 +132,11 @@ Fedora 45 has Qt 6.12.1. Its Quickshell is too old, and it has no Hyprland, so T
 |---|---|---|
 | Hyprland | 0.57.2 | upstream's current version, with the libraries it needs |
 | Quickshell | commit `2b4501a282689792b62e94f3fb30d8f512324fe6` | Tinkero's PAM patch passes a dry run against it |
-| `omarchy-local-ai` | 0.25.0 | Python, no build step; its catalog pins model images by digest |
 | Others in `distro/fedora/specs/` | rebuilt for 45 | drop any the new set does not need, or that Fedora 45 now ships |
 
 - **Upstream's extra patches.** Omarchy carries nine patches on Hyprland and three on Quickshell. Call: start with none of them, and add one only when a chosen feature fails without it, with the reason in the spec file. The shell already checks for at least two of these features before using them.
 - **The one to watch.** `shell/shell.qml` starts with `//@ pragma OmarchyLoadPatch`, which switches on upstream's `load_qtquick_611.patch` in Quickshell. Stock Quickshell only warns about the line, but the patch changes how QML files are loaded on recent Qt, so parts of the shell may not load without it. `Bar.qml` also expects one of the Hyprland patches. Stage 0 tests both unpatched first; carrying either patch is acceptable if the test shows it is needed.
-- **Local model files and SELinux.** Fedora lets containers use AMD and Intel graphics by default (`container_use_dri_devices` is on), so no boolean changes. The engine mounts model files from the home directory without an SELinux label, which enforcing mode is expected to deny. Our package adds the relabel option to those mounts. That is a file label, not a policy change.
-- **Licences.** `omarchy-local-ai` and `omarchy-themes-backgrounds` are both MIT. The per-image review still applies: a licence file does not clear third-party marks in a picture.
+- **Licences.** `omarchy-themes-backgrounds` is MIT. The per-image review still applies: a licence file does not clear third-party marks in a picture.
 - **Version.** Call: Tinkero gets its own version, `45.0`, then `45.1` and so on: the Fedora release it targets, then a counter. It sorts above 4.0.4.
 - **Pins.** As now, the RPM requires the exact Quickshell build and the matching Hyprland minor version. `upstream.lock` becomes `versions.lock`, with no Omarchy tag in it.
 - **COPR.** Same project, new `fedora-45-x86_64` chroot. The build script and workflow select no chroot today, so adding one would send every build to both. Builds therefore name `fedora-45-x86_64` explicitly, and the packages are limited to it. The existing Fedora 44 builds are left alone and not rebuilt. Publishing still needs an approved issue.
@@ -171,12 +181,12 @@ Each stage gets its own plan, written when the one before it is done.
 
 | Stage | Delivers | Done when |
 |---|---|---|
-| **0. Spike** | Throwaway, in a Fedora 45 VM with local builds: Hyprland 0.57.2, Quickshell, and a roughly trimmed shell | The session starts from GDM; bar, network and display panels work; the lock takes a password under SELinux enforcing; one small text model, opened through `pi` installed by mise, answers with zero SELinux denials; and the shell's need for upstream's Quickshell and Hyprland patches is known. The model test needs a real AMD or Intel GPU, so it runs on hardware, outside the VM if necessary. Findings are written down. If the shell needs far more of Omarchy than section 4 expects, stop and come back to this design |
+| **0. Spike** | Throwaway, in a Fedora 45 VM with local builds: Hyprland 0.57.2, Quickshell, and a roughly trimmed shell | The session starts from GDM; bar, network and display panels work; the lock takes a password under SELinux enforcing; and the shell's need for upstream's Quickshell and Hyprland patches is known. Findings are written down. If the shell needs far more of Omarchy than section 4 expects, stop and come back to this design |
 | **1. Packages** | The set builds for Fedora 45 in COPR | `dnf install --assumeno` resolves on a clean Fedora 45 |
 | **2. Desktop** | `desktop/`, trimmed and branded, with the checks | Checks pass on the real tree; the RPM builds in CI |
 | **3. Session** | Provisioning, GNOME protection, lock, `install.sh` | The VM check passes, GNOME comparison included |
-| **4. Agent** | Agents, accounts, console, local models | Agent acceptance below passes |
-| **5. Laptop** | Installed on real hardware and used for two weeks | Desktop acceptance below passes; the problems found are fixed or filed |
+| **4. Agent** | Agents, accounts, console | Agent acceptance below passes |
+| **5. Laptop** | The XPS is backed up, upgraded to Fedora 45, and Tinkero is used for two weeks with GNOME still there to fall back to | Desktop acceptance below passes; the problems found are fixed or filed |
 | **6. Upkeep** | Qt and Fedora watch, the monthly fix report, the release archive for rollback, a small `tinkero-status` | A Qt change is reported before a user meets it |
 
 Stage 0 is first because it tests the riskiest assumption cheaply. Stage 6 is last because upkeep tools are worth building only for something in daily use. During stage 5 Qt updates are watched by hand.
@@ -186,7 +196,7 @@ Stage 0 is first because it tests the riskiest assumption cheaply. Stage 6 is la
 - **Tiling:** two external monitors, each with its own workspaces; unplug and replug restores resolution, scale and position.
 - **Panels:** join Wi-Fi, pair a Bluetooth device, switch audio output and change a display setting, all without a terminal.
 - **Agent:** the console opens the default agent; asked in plain words, the agent builds a bar widget that appears; a package install it requests goes through the polkit dialog and dnf.
-- **Local model:** chosen in the panel, it downloads, starts and answers an agent, with zero SELinux denials.
+- **Two graphics chips:** the session and both external monitors work with the NVIDIA driver installed, and after suspend and resume.
 - **GNOME:** the master spec's GNOME comparison passes.
 - **Nothing dead:** every menu row and keybinding does something, and nothing on screen says Omarchy.
 
@@ -202,7 +212,7 @@ Once this is approved, and only with Diego's go-ahead:
 | #60, #61 `tinkero-status` | Closed; a smaller version returns in stage 6 |
 | #62, #66 release archive | Closed; rewritten for stage 6 |
 | #64, #65 VM smoke test | Kept, retargeted to Fedora 45 after stage 3 |
-| #59 laptop check | Becomes stage 5 |
+| #59 laptop check | Becomes stage 5, on the XPS instead of a spare laptop |
 | #53 first-login prompt | Rechecked in stage 3 |
 
 ## 10. Risks
@@ -213,14 +223,15 @@ Once this is approved, and only with Diego's go-ahead:
 | A security fix upstream goes unnoticed | The monthly report in section 6 |
 | Drift makes later imports hard | Expected; step 3 of section 6 allows "write our own" |
 | Fedora moves Qt and the shell stops | Exact RPM pins hold the update back; stage 6 adds the watch |
-| Local models do not fit the laptop | The panel offers only what fits; no model is required for the rest. **Open, Diego's:** which laptop, with what graphics and memory |
+| The laptop is the daily machine | Everything before stage 5 happens in a VM. Stage 5 starts only after the GNOME comparison passes |
+| The NVIDIA chip upsets Hyprland | First tested in stage 5; the host guide documents the workaround, or the session is pinned to the Intel chip |
 
 The master spec's budget (four hours a month for the packager) and its exit rule still apply. They were a proposal; approving this design confirms them.
 
 ## 11. Left to the builder
 
-The exact file list and how menu rows are grouped; the form of the trimmed CI; how the stage 0 VM is built; which mise sources serve which agents; which small model is used for the spike; and the replacement tests for the removed machinery.
+The exact file list and how menu rows are grouped; the form of the trimmed CI; how the stage 0 VM is built; which mise sources serve which agents; and the replacement tests for the removed machinery.
 
 ## 12. Review
 
-Reviewed on 2026-12-18 by an independent agent against the repository and the v4.6.1 tree. It raised ten problems and six questions. All ten problems are addressed above, after checking its suspicions at the source: the pragma is a warning on stock Quickshell and not a refusal to start, both extra projects are MIT, and models already stop with the session. Two questions are left for Diego, marked **Open** in sections 3.1 and 10.
+Reviewed on 2026-12-18 by an independent agent against the repository and the v4.6.1 tree. It raised ten problems and six questions. All ten problems are addressed above, after checking its suspicions at the source: the pragma is a warning on stock Quickshell and not a refusal to start, and the extra projects are MIT. Its two open questions were then settled with Diego: the laptop is the XPS 15 9520, which moved local models out of the first version, and the make-an-app skill waits.
