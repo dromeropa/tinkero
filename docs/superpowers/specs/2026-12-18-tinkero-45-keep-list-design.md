@@ -1,6 +1,6 @@
 # Tinkero 45: a desktop made of what we choose
 
-**Status:** approved by Diego, 2026-12-18, after an independent review (section 12).
+**Status:** approved by Diego, 2026-12-18, after an independent review (section 12). Corrected on 2026-12-19 where stage 0 proved it wrong; each change points to `docs/research/tinkero-45-stage-0-findings.md` ("findings").
 **Replaces:** in `2026-09-17-tinkero-design.md`, the parts that make Tinkero a patched copy of a pinned Omarchy tag (4.2 to 4.5, 4.12, 4.13's build-time machinery) and the Fedora 44 target. Everything that document says about the host (4.6 to 4.9, section 5) stays binding unless this one says otherwise.
 **How to read it:** "Decided" means Diego said so in the 2026-12-18 discussion. "Call" means the writer filled it in and gives the reason; correct any of them.
 
@@ -66,7 +66,7 @@ Decided: A, starting from v4.6.1, on Fedora 45, abandoning the 4.0 base.
 - Call: voxtype comes from its own project's RPM (1.3.2 is on the laptop), which has the NVIDIA builds. Tinkero's older fork (1.0.1) is dropped, so it can never replace it.
 
 **Rest of the shell**
-- The rebuilt notifications, launcher and menu, clipboard, emoji picker, on-screen display, lock, idle, polkit dialog, wallpaper, theme switching, screenshots and recording, and the plugin system with `omarchy plugin add`, `clone` and `validate`.
+- The rebuilt notifications, launcher and menu, clipboard, emoji picker, on-screen display, lock, idle, polkit dialog, wallpaper, theme switching, screenshots (with `omasnap`, which replaced `tensaku` in v4.6.1; findings, item 2) and recording, and the plugin system with `omarchy plugin add`, `clone` and `validate`.
 
 ### 3.2 Left out
 
@@ -103,7 +103,7 @@ Rejected: keeping a download plus a keep list and patches. Every local change wo
 - **Branding** stays as decided: nothing on screen says Omarchy. The edits are made once, in the files.
 - **Licence.** Omarchy is MIT; its licence text and attribution ship as today.
 
-**Size.** Following references from the shell and keybindings, with most of the excluded parts removed, reaches about 223 commands, of which 3 name Arch tools. The skills and the trimmed menu reach a few more (`omarchy-debug`, for one). It is an estimate from a text search: a guide, not a target.
+**Size.** Stage 0 ran with 280 commands. The first estimate here was 223, from a text search that missed names built at run time, such as the 23 `omarchy-agent-usage-*` (findings, item 3). It is a guide, not a target.
 
 **Cut points.** Some kept files call things we exclude. Each call is removed or replaced in the kept file, never satisfied by importing more. The known ones:
 
@@ -117,7 +117,10 @@ Rejected: keeping a download plus a keep list and patches. Every local change wo
 | `omarchy-setup-security-fingerprint*` | Tinkero's authselect version, in a terminal. The new full-screen panel is not imported |
 | `omarchy-models` from the agents panel | not held; the panel's local-model entries are removed |
 | `omarchy-launch-webapp` from the Wi-Fi sign-in | the default browser |
-| `omarchy-dns` from the network panel | removed |
+| `omarchy-dns` from the network panel | removed. About 25 places in the panel, keyboard movement included |
+| `omarchy-network-speedtest` and `omarchy-region` from the network panel | removed |
+| `omarchy-hibernation-encrypted`, `omarchy-hw-amd-gfx6-8` from `env.d` | removed |
+| the Tailscale icon and Elsewhen's reordering helpers in the agents panel | icon removed, helpers copied into the plugin |
 | `omarchy-theme-set-browser` from theme switching | removed; it writes a system-wide browser policy as root, which GNOME would see |
 | `omarchy-launch-versions` from the app library | removed |
 | `/etc/pam.d` writes in `omarchy-apply-lock` | Tinkero's `tinkero-pam-sync`, as today |
@@ -134,10 +137,12 @@ Fedora 45 has Qt 6.12.1. Its Quickshell is too old, and it has no Hyprland, so T
 |---|---|---|
 | Hyprland | 0.57.2 | upstream's current version, with the libraries it needs |
 | Quickshell | commit `2b4501a282689792b62e94f3fb30d8f512324fe6` | Tinkero's PAM patch passes a dry run against it |
+| omasnap | 1.27.0 | new: what v4.6.1 takes screenshots with. `tensaku` is dropped |
 | Others in `distro/fedora/specs/` | rebuilt for 45 | drop any the new set does not need, or that Fedora 45 now ships |
 
-- **Upstream's extra patches.** Omarchy carries nine patches on Hyprland and three on Quickshell. Call: start with none of them, and add one only when a chosen feature fails without it, with the reason in the spec file. The shell already checks for at least two of these features before using them.
-- **The one to watch.** `shell/shell.qml` starts with `//@ pragma OmarchyLoadPatch`, which switches on upstream's `load_qtquick_611.patch` in Quickshell. Stock Quickshell only warns about the line, but the patch changes how QML files are loaded on recent Qt, so parts of the shell may not load without it. `Bar.qml` also expects one of the Hyprland patches. Stage 0 tests both unpatched first; carrying either patch is acceptable if the test shows it is needed.
+- **Upstream's extra patches.** Omarchy carries nine patches on Hyprland and three on Quickshell. None is carried: stage 0 ran the shell without any. One is added only when a chosen feature fails without it, with the reason in the spec file.
+- **The load pragma.** `shell/shell.qml` starts with `//@ pragma OmarchyLoadPatch`, meant for upstream's patched Quickshell. Stock Quickshell warns and loads everything (findings, Q2). Stage 2 deletes the line.
+- **Keyring.** Fedora 45 moved from `gnome-keyring` to `oo7`. Tinkero stops requiring `gnome-keyring`, which breaks `oo7` in GNOME too, and its session starts `oo7-daemon.service` (findings, item 1).
 - **Licences.** `omarchy-themes-backgrounds` is MIT. The per-image review still applies: a licence file does not clear third-party marks in a picture.
 - **Version.** Call: Tinkero gets its own version, `45.0`, then `45.1` and so on: the Fedora release it targets, then a counter. It sorts above 4.0.4.
 - **Pins.** As now, the RPM requires the exact Quickshell build and the matching Hyprland minor version. `upstream.lock` becomes `versions.lock`, with no Omarchy tag in it.
@@ -163,6 +168,7 @@ Fedora 45 has Qt 6.12.1. Its Quickshell is too old, and it has no Hyprland, so T
 | GNOME protection (separate dconf database, units without `[Install]`) | applied to the new units |
 | Lock PAM files, `tinkero-pam-sync`, fingerprint commands | retested against the new lock plugin; the PAM service names are unchanged |
 | `host.md`, branding mark, icon font | kept |
+| `gnome-keyring` requirement | dropped; a session unit wants `oo7-daemon.service`, and the GNOME comparison checks that a saved password reads back in both sessions |
 | Behaviour of patches 0001 to 0014 | remade as direct edits. The stage 2 plan lists all fourteen by name, each carried or dropped with a reason |
 | `CLAUDE.md`, `docs/guides/workflow.md` | rewritten where they describe the removed machinery |
 | `install.sh` | pins Fedora 45 |
