@@ -85,7 +85,7 @@ Omarchy's model engine will not offer this laptop a text model:
 
 So `omarchy-local-ai` is not packaged now. It comes back through section 6 when there is a machine that can run it. Two findings to keep for then: its model mounts need an SELinux relabel option, and it opens models only through the `pi` agent.
 
-**Two graphics chips.** The desktop is expected to run on the Intel one. NVIDIA stays unsupported, but its presence must not break the session or the external monitors. Stage 5 tests that on the laptop, because a VM cannot.
+**Two graphics chips.** The desktop runs on the Intel one, as GNOME does on this laptop today: the built-in screen and every external port are wired to it. The NVIDIA card stays free for single programs; voxtype already uses it for dictation (about 2 GB), and that must keep working. Tinkero does not install or configure the NVIDIA driver (the host's RPM Fusion one stays), and its presence must not break the session or the external monitors. Stage 5 tests that on the laptop, because a VM cannot.
 
 ## 4. How the source is held
 
@@ -196,7 +196,7 @@ Stage 0 is first because it tests the riskiest assumption cheaply. Stage 6 is la
 - **Tiling:** two external monitors, each with its own workspaces; unplug and replug restores resolution, scale and position.
 - **Panels:** join Wi-Fi, pair a Bluetooth device, switch audio output and change a display setting, all without a terminal.
 - **Agent:** the console opens the default agent; asked in plain words, the agent builds a bar widget that appears; a package install it requests goes through the polkit dialog and dnf.
-- **Two graphics chips:** the session and both external monitors work with the NVIDIA driver installed, and after suspend and resume.
+- **Two graphics chips:** the session and both external monitors work with the NVIDIA driver installed, and after suspend and resume; dictation still runs on the NVIDIA card.
 - **GNOME:** the master spec's GNOME comparison passes.
 - **Nothing dead:** every menu row and keybinding does something, and nothing on screen says Omarchy.
 
