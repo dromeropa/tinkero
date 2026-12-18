@@ -4,8 +4,8 @@
 # explicit Release + changelog.
 
 Name:           hyprpicker
-Version:        0.4.7
-Release:        2%{?dist}
+Version:        0.4.8
+Release:        1%{?dist}
 Summary:        A wlroots-compatible Wayland color picker
 # LICENSE: BSD-3-Clause; bundled wlr-layer-shell XML: HPND-sell-variant
 License:        BSD-3-Clause AND HPND-sell-variant
@@ -49,6 +49,9 @@ Recommends:     wl-clipboard
 %{_mandir}/man1/%{name}.1.*
 
 %changelog
+* Sat Dec 19 2026 Tinkero <noreply@tinkero.invalid> - 0.4.8-1
+- Update to 0.4.8.
+
 * Mon Aug 03 2026 omedora <noreply@omedora> - 0.4.7-2
 - Rebuild against hyprutils 0.14.0 (libhyprutils SONAME 12 -> 13).
 

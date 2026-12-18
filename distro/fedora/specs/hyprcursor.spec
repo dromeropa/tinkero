@@ -6,8 +6,8 @@
 # glob.
 
 Name:           hyprcursor
-Version:        0.1.13
-Release:        2%{?dist}
+Version:        0.1.14
+Release:        1%{?dist}
 Summary:        The hyprland cursor format, library and utilities
 
 License:        BSD-3-Clause
@@ -58,6 +58,9 @@ Development files for %{name}.
 %{_libdir}/pkgconfig/%{name}.pc
 
 %changelog
+* Sat Dec 19 2026 Tinkero <noreply@tinkero.invalid> - 0.1.14-1
+- Update to 0.1.14.
+
 * Mon Aug 03 2026 omedora <noreply@omedora> - 0.1.13-2
 - Rebuild against hyprutils 0.14.0 (libhyprutils SONAME 12 -> 13), pulled in
   transitively via hyprlang.

@@ -15,7 +15,7 @@
 # (lib/hyprland-protocols). GitHub release tarballs do NOT include submodule
 # contents, so we fetch that protocols tree as a second Source and drop it into
 # place in %prep. The submodule is pinned at hyprwm/hyprland-protocols commit
-# 3a5c2bd (the commit lib/hyprland-protocols points at for the v0.2.1 tag).
+# 3a5c2bd (the commit lib/hyprland-protocols points at for that commit).
 #
 # Hermetic/offline crate build (like satty/swayosd): we build fully offline
 # against a `cargo vendor` tarball (Source2) of upstream's pinned Cargo.lock,
@@ -29,10 +29,13 @@
 # hyprland.spec) and is built from omedora's own COPR (task #66 vendored the
 # whole hyprwm stack).
 
+# v0.3.1 plus its fix for outputs with custom modes: the commit Omarchy v4.6.1 ships, whose
+# config file Tinkero carries.
+%global commit 90ee200c6876174e434fefa124a9ce9a721e01b1
 %global protocols_commit 3a5c2bda1c1a4e55cc1330c782547695a93f05b2
 
 Name:           hyprland-preview-share-picker
-Version:        0.2.1
+Version:        0.3.1^3.git90ee200
 Release:        1%{?dist}
 Summary:        Alternative Hyprland share picker with window and monitor previews
 
@@ -40,8 +43,8 @@ Summary:        Alternative Hyprland share picker with window and monitor previe
 License:        MIT
 URL:            https://github.com/WhySoBad/hyprland-preview-share-picker
 
-# Main source: the tagged release tarball (unpacks to NAME-VERSION/).
-Source0:        %{url}/archive/refs/tags/v%{version}/%{name}-%{version}.tar.gz
+# Main source: the commit's tarball (unpacks to NAME-COMMIT/).
+Source0:        %{url}/archive/%{commit}/%{name}-%{commit}.tar.gz
 # The hyprland-protocols git submodule, fetched as a standalone tarball at the
 # pinned commit. GitHub's archive for a commit unpacks to
 # hyprland-protocols-<commit>/.
@@ -83,7 +86,7 @@ binary for the portal's screencopy backend.
 
 %prep
 # Release tarball unpacks to %{name}-%{version}/.
-%autosetup -n %{name}-%{version}
+%autosetup -n %{name}-%{commit}
 # Drop the hyprland-protocols submodule contents into lib/hyprland-protocols/.
 # lib/src/protocols/*.rs reads ./hyprland-protocols/protocols/*.xml at build
 # time (path relative to the lib/ crate root).
@@ -92,8 +95,10 @@ rmdir lib/hyprland-protocols 2>/dev/null || true
 mv hyprland-protocols-%{protocols_commit} lib/hyprland-protocols
 # Unpack the (build-time-generated) cargo-vendor tarball (creates ./vendor/),
 # then have %%cargo_prep wire .cargo/config.toml to it with offline mode on.
-%setup -q -T -D -a 2 -n %{name}-%{version}
+%setup -q -T -D -a 2 -n %{name}-%{commit}
 %cargo_prep -v vendor
+# build.rs asks git for the version, and there is no repository here.
+echo 'fn main() { println!("cargo::rustc-env=GIT_VERSION=%{version}"); }' > build.rs
 
 %build
 # build.rs shells out to `git describe` for a version banner; with no git repo
@@ -123,6 +128,9 @@ install -Dm0644 -t %{buildroot}%{_datadir}/%{name} schema.json
 %{_datadir}/%{name}/schema.json
 
 %changelog
+* Sat Dec 19 2026 Tinkero <noreply@tinkero.invalid> - 0.3.1^3.git90ee200-1
+- Update to the commit Omarchy v4.6.1 ships.
+
 * Sat May 30 2026 omedora <noreply@omedora> - 0.2.1-1
 - Initial from-source build of hyprland-preview-share-picker (cargo build).
 - hyprland-protocols submodule fetched as Source1 (pinned commit 3a5c2bd) and

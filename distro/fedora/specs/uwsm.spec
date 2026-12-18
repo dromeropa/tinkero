@@ -5,7 +5,7 @@
 # too, so it's built from omedora's own COPR. All BuildRequires are in Fedora main.
 Name:           uwsm
 Version:        0.26.5
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Universal Wayland Session Manager
 
 License:        MIT
@@ -42,9 +42,9 @@ session/XDG autostart management in Systemd-managed environments.
 %autosetup -p1
 
 %build
-# uuctl/fumon/uwsm-app default to disabled in 0.26's meson.options; enable the
-# ones omedora ships (the session uses uwsm-app's app-daemon dispatch).
-%meson -Duuctl=enabled -Dfumon=enabled -Duwsm-app=enabled
+# uuctl and uwsm-app default to disabled in 0.26's meson.options; the session uses uwsm-app.
+# fumon stays off: its preset starts a unit failure monitor in every graphical session, GNOME's too.
+%meson -Duuctl=enabled -Dfumon=disabled -Duwsm-app=enabled
 %meson_build
 
 %install
@@ -63,15 +63,6 @@ session/XDG autostart management in Systemd-managed environments.
 %check
 desktop-file-validate %{buildroot}%{_datadir}/applications/*.desktop
 
-%post
-%systemd_user_post fumon.service
-
-%preun
-%systemd_user_preun fumon.service
-
-%postun
-%systemd_user_postun fumon.service
-
 %files
 %doc %{_docdir}/%{name}/
 %license LICENSE
@@ -80,7 +71,6 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/*.desktop
 %{_bindir}/%{name}-terminal
 %{_bindir}/%{name}-terminal-scope
 %{_bindir}/%{name}-terminal-service
-%{_bindir}/fumon
 %{_bindir}/uuctl
 # 0.26 splits the env/signal helpers into a libexec dir (prepare-env.sh,
 # signal-handler.sh) sourced by the wayland-wm-env@/session units.
@@ -90,18 +80,17 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/*.desktop
 %{_datadir}/%{name}/
 %{_datadir}/applications/uuctl.desktop
 %{_mandir}/man1/%{name}.1.*
-%{_mandir}/man1/fumon.1.*
 %{_mandir}/man1/uuctl.1.*
 %{_mandir}/man1/uwsm-app.1.*
 %{_mandir}/man3/%{name}-plugins.3.*
-# 0.26 systemd preset for fumon.service (enabled by the fumon feature).
-%{_userpresetdir}/80-fumon.preset
-%{_userunitdir}/fumon.service
 %{_userunitdir}/*-graphical.slice
 %{_userunitdir}/wayland-*.service
 %{_userunitdir}/wayland-*.target
 
 %changelog
+* Sat Dec 19 2026 Tinkero <noreply@tinkero.invalid> - 0.26.5-2
+- Build without fumon: its preset started it in GNOME sessions as well.
+
 * Tue Jun 16 2026 Andrew Gaspar <andrew.gaspar@outlook.com> - 0.26.5-1
 - Bump to upstream 0.26.5 (main.py-only change; %%files unchanged).
 

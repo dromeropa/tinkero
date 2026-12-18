@@ -9,10 +9,8 @@ quickshell
 uwsm
 gpu-screen-recorder
 hyprland-preview-share-picker
-tensaku
-ttfx
+omasnap
 herdr
-voxtype
 # the Hyprland stack, in dependency order
 glaze
 hyprland-protocols
@@ -29,5 +27,5 @@ hyprland-guiutils
 hyprpicker
 hyprsunset
 xdg-desktop-portal-hyprland
-# the desktop package itself, spec rendered from tinkero.spec.in at the repo root by .copr/Makefile
-tinkero
+# tinkero, the desktop package, returns here when tinkero.spec.in builds the Fedora 45 desktop
+# (stage 2). Until then it would publish the 4.0.4 desktop for Fedora 45.
