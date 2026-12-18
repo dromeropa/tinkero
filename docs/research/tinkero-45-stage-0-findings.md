@@ -100,9 +100,10 @@ glaze, hyprwayland-scanner, hyprlang, hyprwire, hyprland-guiutils and uwsm built
 Added 2026-12-19, after the set above was committed to `distro/fedora/specs/`. Still local, nothing published.
 
 - All 23 packages build on Fedora 45 from the committed specs, by an ordinary user and without network, as COPR does. omasnap's own test suite passes during its build.
-- On a clean Fedora 45 Workstation they install together: 40 packages added, none removed, `gnome-keyring` not pulled in, no missing library, no user unit enabled. Our versions win over Fedora's older ones without any repository priority.
+- On a clean Fedora 45 Workstation they install together: 40 packages added, none removed, `gnome-keyring` not pulled in, no missing library, no user unit enabled. Four of the 40 are `fc44` builds, all Fedora's own packages that Fedora has not rebuilt. Our versions win over Fedora's older ones without any repository priority.
 - `hyprwayland-scanner` and `glaze` produce only `-devel` packages.
 - The stage 0 desktop was moved to these builds and logged in after a reboot: shell, panels, lock with a wrong and a right password, screenshot, and a password saved in GNOME all work, with no SELinux denial. Hyprland runs on Fedora's Lua. A real screen-share request opens the share picker with its preview; the stream itself was not followed to the end.
+- Every program starts, omasnap only inside a graphical session: over SSH it aborts for want of a display, as Qt programs do. `rpm -V` reports one difference, the capability gpu-screen-recorder's install script gives `gsr-kms-server`. The spec has always worked that way.
 - gpu-screen-recorder starts but refuses the VM's graphics card, so recording is untested.
 - Fedora 45's `rpm` refuses unsigned packages, so a local build installs through `dnf`, not `rpm -U`. COPR signs its packages.
 - The earlier spike VM kept a dangling `graphical-session.target.wants/fumon.service` link after moving to the new uwsm. It does nothing, and a clean install never has it.

@@ -81,11 +81,11 @@ Requires:       slurp
 %description
 hyprland-preview-share-picker is an alternative share picker for
 xdg-desktop-portal-hyprland that renders live window and monitor previews when
-selecting a screen-share source. omedora wires it in as the custom picker
+selecting a screen-share source. Tinkero wires it in as the custom picker
 binary for the portal's screencopy backend.
 
 %prep
-# Release tarball unpacks to %{name}-%{version}/.
+# The commit's tarball unpacks to NAME-COMMIT/.
 %autosetup -n %{name}-%{commit}
 # Drop the hyprland-protocols submodule contents into lib/hyprland-protocols/.
 # lib/src/protocols/*.rs reads ./hyprland-protocols/protocols/*.xml at build
@@ -101,8 +101,6 @@ mv hyprland-protocols-%{protocols_commit} lib/hyprland-protocols
 echo 'fn main() { println!("cargo::rustc-env=GIT_VERSION=%{version}"); }' > build.rs
 
 %build
-# build.rs shells out to `git describe` for a version banner; with no git repo
-# it just warns and uses "unknown" — harmless.
 # Offline build against the vendored crates (no crates.io).
 %cargo_build
 # Record the bundled crates' licenses + manifest for the %%license payload.

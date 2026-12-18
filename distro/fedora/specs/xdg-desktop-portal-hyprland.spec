@@ -2,7 +2,7 @@
 #
 # The Hyprland portal backend (screencast/screenshot). omedora wires the
 # preview-share-picker (omedora/packaging/copr/hyprland-preview-share-picker.spec)
-# as the custom picker, but xdph still builds its default Qt hyprland-share-picker
+# as the custom picker, but xdph still builds its own hyprtoolkit-based hyprland-share-picker
 # (harmless to ship). Adapted from solopasha/hyprlandRPM. Deviation: 1.4.x finds
 # system sdbus-c++ (>=2.0.0) via pkg-config, satisfied by Fedora's 2.2.1, so no
 # sdbus bundling. omedora conventions: pinned Version, explicit Release +
