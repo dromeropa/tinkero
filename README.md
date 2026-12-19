@@ -21,13 +21,14 @@ On a machine with Tinkero 4.0.4: `tinkero-provision --remove`, then `sudo dnf re
 Both desktops use the same home folder and the same computer. Tinkero keeps its own settings where GNOME does not look: launchers, default apps, the terminal, fonts, the glassy look and the compose sequences (`~/.config/omarchy/XCompose`, unless you have a `~/.XCompose`) belong to its session. A power profile chosen in Tinkero goes back to the one from before when the session ends. This is shared on purpose:
 
 - **Settings of programs you use in both.** btop, tmux, starship, alacritty, kitty, ghostty, foot, lazygit, herdr, opencode and Fcitx get Tinkero's settings, only where you have none. So tmux, for one, then behaves this way in a GNOME terminal too, and a font or text size chosen in Tinkero's menu also changes these terminals in GNOME.
-- **The theme in other programs.** Claude Code, Pi, herdr, btop, tmux, Fcitx and the terminals get a file with the colours of Tinkero's theme. VS Code, VSCodium and Cursor are switched to it in their own settings; the toggles `skip-vscode-theme-changes`, `skip-vscode-insiders-theme-changes`, `skip-codium-theme-changes` and `skip-cursor-theme-changes` (`omarchy toggle NAME`) leave them alone.
-- **What the agents use.** The links to Tinkero's skills, `~/.agents/AGENTS.md` and the links to it, the launchers of installed agents (hidden in GNOME), and the programs mise installs, with their commands in `~/.local/bin`.
+- **The theme in other programs.** Claude Code, Pi, herdr, btop, tmux, Fcitx and the terminals get a file with the colours of Tinkero's theme. VS Code, VS Code Insiders, VSCodium and Cursor are switched to it in their own settings, and get an extension with the theme; the toggles `skip-vscode-theme-changes`, `skip-vscode-insiders-theme-changes`, `skip-codium-theme-changes` and `skip-cursor-theme-changes` (`omarchy toggle NAME`) leave them alone.
+- **What the agents use.** The links to Tinkero's skills, `~/.agents/AGENTS.md` and the links to it, the launchers of installed agents (hidden in GNOME), and the programs mise installs, with their commands in `~/.local/bin`. Installing Pi, omp, Claude Code, Codex, Grok, Copilot, opencode, Antigravity or Cursor also puts herdr's hooks into that agent's own settings, so that herdr can show its state and resume it.
 - **`~/Work`**, and one line in `~/.bashrc` that does something only in a Tinkero session.
 - **The computer's own switches.** Volume, sound device, brightness, Wi-Fi, Bluetooth, a battery limit and a fingerprint are the computer's, whichever desktop you set them in.
+- **Reminders.** One that comes due after you changed to GNOME shows there.
 - **What a program does itself.** A browser's own "Set as default" button changes GNOME's default browser, wherever you press it. Tinkero's menu changes only Tinkero's.
 
-`tinkero-provision --remove` takes back what you did not change, and lists what it keeps. The theme of VS Code, VSCodium and Cursor is changed back in those programs.
+`tinkero-provision --remove` takes back what you did not change, and lists what it keeps. It takes out the herdr hooks that Tinkero put in; settings files that herdr made for an agent may stay, empty, and Codex keeps its hooks switched on. The theme of VS Code, VS Code Insiders, VSCodium and Cursor is changed back in those programs, where the extension with it is removed too.
 
 ## Principles
 

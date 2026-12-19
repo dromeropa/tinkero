@@ -38,8 +38,9 @@ cat > "$d/bin/omarchy-default-agent" <<'S'
 printf '%s' "${AGENT:-}"
 S
 chmod +x "$d/bin"/*
+install -m 755 "$ROOT/tests/fixtures/stub-power-bus.sh" "$d/bin/busctl"
 # shellcheck disable=SC2016  # the stub reads its variables when it runs
-printf '#!/bin/bash\ncase $1 in get) cat "$POWER" ;; set) echo "$2" > "$POWER" ;; list) printf "* %%s:\\n" power-saver balanced performance ;; esac\n' > "$d/bin/powerprofilesctl"; chmod +x "$d/bin/powerprofilesctl"
+printf '#!/bin/bash\necho "herdr $*" >> "$LOG"\n[[ $2 != uninstall || $3 != "${HERDR_FAILS:-}" ]]\n' > "$d/bin/herdr"; chmod +x "$d/bin/herdr"
 export PATH=$d/bin:$PATH:$ROOT/desktop/bin DCONF_IN=$d/dconf.in POWER=$d/power XDG_RUNTIME_DIR=$d/run; mkdir -p "$d/run"; echo balanced > "$POWER"
 export OMARCHY_PATH=$pay/usr/share/omarchy TINKERO_SHARE=$pay/usr/share/tinkero
 export TINKERO_DCONF_PROFILE=$pay/etc/dconf/profile/tinkero TINKERO_UNIT_DIR=$pay/usr/lib/systemd/user
@@ -481,12 +482,13 @@ for n in 33 34; do
   used $n; real "$T" --yes >/dev/null; glass
   real omarchy-theme-set-glass; real omarchy-default-browser chromium >/dev/null; real omarchy-default-terminal foot >/dev/null
   mkdir -p "$HOME/.config/omarchy/fontconfig"; echo x > "$HOME/.config/omarchy/fontconfig/60-font.conf"
-  real omarchy-agent-launcher claude; real omarchy-agent-instructions claude pi >/dev/null; real omarchy-powerprofiles-set ac performance >/dev/null
+  real omarchy-agent-integrate-herdr claude; real omarchy-agent-launcher claude; real omarchy-agent-instructions claude pi >/dev/null; real omarchy-powerprofiles-set ac performance >/dev/null
   mkdir -p "$HOME/.config/systemd/user/graphical-session.target.wants"; echo x > "$HOME/.config/systemd/user/omarchy-agent-resume.service"
   ln -s ../omarchy-agent-resume.service "$HOME/.config/systemd/user/graphical-session.target.wants/"
   assert_eq "$(sed -n '/^text.html/p' "$HOME/.config/hyprland-mimeapps.list")|$(grep -v '^#' "$HOME/.config/hyprland-xdg-terminals.list" | head -1)|$(cat "$POWER")" "text/html=chromium-browser.desktop|foot.desktop|performance" "used home $n: the choices are in place"
   if [[ $n == 34 ]]; then echo 'video/mp4=own.desktop' >> "$HOME/.config/hyprland-mimeapps.list"; echo '# later' >> "$HOME/.config/hyprland-xdg-terminals.list"; echo 'be brief' >> "$HOME/.agents/AGENTS.md"; echo 'b { color: red }' >> "$HOME/.config/gtk-4.0/gtk.css"; fi
-  real "$T" --remove > "$d/out"; rm -rf "$HOME/.local/state/omarchy"
+  : > "$LOG"; real "$T" --remove > "$d/out"; rm -rf "$HOME/.local/state/omarchy"
+  assert_contains "$(cat "$LOG")" "herdr integration uninstall claude" "used and removed: herdr's hooks are taken out of the agent"; assert_no_path "$HOME/.local/state/tinkero" "used and removed: nothing is left to do"
   if [[ $n == 33 ]]; then assert_eq "$(listing | diff "$d/before" -)" "" "used and removed: only what was there before is left, byte for byte"; fi
   assert_eq "$(cat "$POWER")" balanced "used and removed: the power profile is the one from before"
 done
@@ -497,6 +499,15 @@ assert_contains "$(cat "$HOME/.config/gtk-4.0/gtk.css")" "b { color: red }" "and
 n=40; for b in 'a\n\n' 'a' '\n' ''; do n=$((n + 1)); newhome $n; printf '%b' "$b" > "$HOME/.bashrc"; listing > "$d/before"; real "$T" --yes >/dev/null; real "$T" --remove >/dev/null
   assert_eq "$(listing | diff "$d/before" -)" "" "seeded and removed: a .bashrc of '$b' is as it was"; done
 newhome 45; real "$T" --yes >/dev/null; real "$T" --remove >/dev/null; assert_no_path "$HOME/.bashrc" "seeded and removed: where there was no .bashrc, there is none"
+newhome 46; real "$T" --yes >/dev/null; real omarchy-agent-integrate-herdr claude codex; real omarchy-default-terminal foot >/dev/null; rm "$HOME/.config/hyprland-xdg-terminals.list"; mkdir "$HOME/.config/hyprland-xdg-terminals.list"
+HERDR_FAILS=codex real "$T" --remove > "$d/out"; assert_eq "$(find "$HOME/.local/state/tinkero" -type f -printf '%f\n' | sort | paste -sd' ')" "herdr-integrations hyprland-xdg-terminals.list.ours" "remove: what could not be taken back keeps its notes, and only that"
+assert_contains "$(cat "$d/out")" "run 'tinkero-provision --remove' again" "remove: and it is said"
+rmdir "$HOME/.config/hyprland-xdg-terminals.list"; real "$T" --remove > "$d/out"; assert_no_path "$HOME/.local/state/tinkero" "remove: the next try finishes"
+old() { mkdir -p "$HOME/.config/fontconfig"; OMARCHY_FONT_HEADLESS=1 real bash -c "fc-list() { echo 'Some & Mono'; }; export -f fc-list; omarchy-font-set 'Some & Mono'" >/dev/null; mv "$HOME/.config/omarchy/fontconfig/60-font.conf" "$HOME/.config/fontconfig/fonts.conf"; }
+newhome 47; old; cp "$HOME/.config/fontconfig/fonts.conf" "$d/old.conf"; real "$T" --yes >/dev/null; assert_no_path "$HOME/.config/fontconfig/fonts.conf" "an older build's font file leaves the place where GNOME looks"
+assert_eq "$(cmp "$HOME/.config/omarchy/fontconfig/60-font.conf" "$d/old.conf" 2>&1)" "" "and the font stays chosen in Tinkero"
+newhome 48; old; real "$T" --remove >/dev/null; assert_no_path "$HOME/.config/fontconfig/fonts.conf" "remove: an older build's font file goes"
+newhome 49; old; echo '<!-- mine -->' >> "$HOME/.config/fontconfig/fonts.conf"; real "$T" --yes >/dev/null; real "$T" --remove >/dev/null; assert_contains "$(cat "$HOME/.config/fontconfig/fonts.conf")" "mine" "a font file that the user changed stays"
 newhome 35; real "$T" --yes >/dev/null; echo '# mine' >> "$HOME/.config/foot/foot.ini"; mkdir -p "$HOME/.local/state/omarchy/current/theme"; : > "$HOME/.local/state/omarchy/current/theme/foot.ini"
 real "$T" --remove >/dev/null; assert_file "$HOME/.local/state/omarchy/current/theme/foot.ini" "remove: a terminal setting that is kept keeps the theme file it names"
 newhome 36; mkdir -p "$HOME/.agents/skills/omarchy"; echo own > "$HOME/.agents/skills/omarchy/SKILL.md"; real "$T" --yes >/dev/null

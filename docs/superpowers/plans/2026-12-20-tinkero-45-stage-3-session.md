@@ -251,6 +251,14 @@ Task 2, other choices:
 - `~/.config/fontconfig/conf.d/60-tinkero.conf` is one more file in the home folder, because fontconfig cannot look at a variable. It includes a file that exists only during a session.
 - The power profile goes back by a unit of the session, `tinkero-power-profile.service`, not by `tinkero-session-end`: polkit lets only the active session set it. The unit also delays a shutdown for it, because a restart stopped the profile service first. After a power cut the profile stays until the next Tinkero session ends or somebody sets another.
 - Compose: `é` and an emoji came out right in foot, a GTK 4 and a Qt program, so `~/.XCompose` is not written. A user's own one is still used.
-- `omarchy-cmd-own-list` is new: it remembers the two Hyprland lists as they were before Tinkero's choices, so that `--remove` gives them back with the user's later edits.
+- `omarchy-cmd-own-list` is new: it remembers the two Hyprland lists as they were before Tinkero's choices. `--remove` looks at each entry: one that is still Tinkero's becomes the earlier one or goes, and what the user changed or added stays.
 - `--remove` also deletes the theme Tinkero rendered, which it used to name as kept, unless a kept settings file includes it.
 - The glassy block leaves `gtk.css` in one move. A restart in the VM cut the old two-step edit short and left a line end too many in the user's file.
+- herdr's hooks, which installing an agent writes into that agent's own settings, stay shared: the README names them. Each one put in is noted, unless it was there before, and `--remove` takes those out with `herdr integration uninstall`. What that leaves (empty settings files it made, and Codex's switch for hooks) is in the README. Qwen Code is no longer asked for: herdr has no integration for it.
+- The power profile commands and the menu ask the service over D-Bus. Stock Fedora's `tuned-ppd` has no `powerprofilesctl`, so they did nothing there. When no service answers, the menu, the power panel and the commands say so.
+- Of `gtk.css` only Tinkero's own marker and import lines go, wherever they stand, never a range of lines. An empty file of the user's stays.
+- A reminder still shows after a logout, in GNOME: stopping the timers would lose it without a word. Its title is looked up when it is set, because GNOME's side cannot. As before, a restart loses reminders, and so does a logout with no login soon after it, when the user's services end.
+- The D-Bus file for Fcitx, which a hand-run `omarchy-input-method configure` put into the home folder, is cut.
+- A `fonts.conf` with exactly the text of an older build's font menu moves to Tinkero's folder.
+- The first login after an update from a build with `~/.XCompose` is left without compose sequences until the next one: no 45 build has been published, so nobody has such a home.
+- A `--remove` that could not finish keeps its notes, says so and can be run again.

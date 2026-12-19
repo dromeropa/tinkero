@@ -6,7 +6,7 @@
 source "$(dirname "$0")/lib.sh"
 d=$(mktmp); D=$ROOT/desktop; R=$D/bin; export LOG=$d/log
 mkdir -p "$d/bin" "$d/tools" "$d/run"
-for t in awk base64 basename bash cat chmod cksum cmp comm cp curl cut date diff3 dirname env find flock grep head id install ionice jq ln ls md5sum mkdir mktemp mv nproc paste ps python3 readlink realpath rm rmdir sed seq sha256sum sleep sort stat stty tac tail tee timeout touch tr truncate uname uniq wc xargs; do
+for t in awk base64 basename bash cat chmod cksum cmp comm cp curl cut date dirname env find flock grep head id install ionice jq ln ls md5sum mkdir mktemp mv nproc paste ps python3 readlink realpath rm rmdir sed seq sha256sum sleep sort stat stty tac tail tee timeout touch tr truncate uname uniq wc xargs; do
   if p=$(type -P "$t"); then ln -s "$p" "$d/tools/$t"; fi
 done
 rm -f "$d/tools/curl"   # a stub below
@@ -494,6 +494,16 @@ assert_file "$HOME/.local/state/omarchy/toggles/hypr/window-glassy.lua" "clear-g
 omarchy-theme-set-glass --set-gtk; assert_contains "$(cat "$css")" "omarchy-glass begin" "set-gtk: the block is back"
 newhome; omarchy-theme-set-glass --set-gtk; assert_no_path "$css" "set-gtk: not without the glassy look"
 newhome; glassy; : > "$css"; omarchy-theme-set-glass --clear-gtk; assert_file "$css" "clear-gtk: an empty file of the user's stays"
+omarchy-theme-set-glass; omarchy-theme-set-glass --clear-gtk; assert_file "$css" "clear-gtk: also after it held the block"; assert_eq "$(cat "$css")" "" "clear-gtk: and it is empty again"
+for form in "$d/run/tinkero/glass.css" /usr/share/omarchy/default/gtk/glass.css; do
+  printf 'a { }\n/* omarchy-glass begin */\n@import url("file://%s");\nmine { }\n/* omarchy-glass end */\nb { }\n' "$form" > "$css"; omarchy-theme-set-glass --clear-gtk
+  assert_eq "$(paste -sd'|' "$css")" "a { }|mine { }|b { }" "clear-gtk: a line of the user's inside the block stays (${form##*/usr})"
+done
+for end in '/* omarchy-glass en */' '/* omarchy-glass end */ ' ''; do
+  printf 'a { }\n/* omarchy-glass begin */\n@import url("file:///run/user/1/tinkero/glass.css");\n%s\nb { }\n@import url("file:///x/glass.css");\n' "$end" > "$css"; omarchy-theme-set-glass --clear-gtk
+  assert_eq "$(grep -v '^$' "$css" | paste -sd'|')" 'a { }|b { }|@import url("file:///x/glass.css");' "clear-gtk: an end marker like '$end' takes nothing of the user's with it"
+done
+printf 'a { }' > "$css"; omarchy-theme-set-glass; echo 'b { }' >> "$css"; omarchy-theme-set-glass --clear-gtk; assert_eq "$(printf 'a { }\nb { }\n' | cmp - "$css" 2>&1)" "" "clear-gtk: a line added below keeps its line end"
 newhome; glassy; mkdir "$HOME/dots"; echo 'a { }' > "$HOME/dots/gtk.css"; ln -s ../../dots/gtk.css "$css"; omarchy-theme-set-glass; omarchy-theme-set-glass --clear-gtk
 assert_symlink "$css" ../../dots/gtk.css "clear-gtk: a link stays a link"; assert_eq "$(cat "$HOME/dots/gtk.css")" 'a { }' "clear-gtk: to the user's file"
 : > "$HOME/dots/gtk.css"; omarchy-theme-set-glass; omarchy-theme-set-glass --clear-gtk; assert_symlink "$css" ../../dots/gtk.css "clear-gtk: even when that held nothing else"
@@ -505,7 +515,7 @@ assert_contains "$(cat "$HOME/.config/omarchy/fontconfig/60-font.conf")" "<strin
 assert_contains "$(cat "$D/shell/Commons/Style.qml")" "/.config/omarchy/fontconfig/60-font.conf" "font: which the shell watches"
 newhome; omarchy-input-method font jp; assert_file "$HOME/.config/omarchy/fontconfig/50-input-method.conf" "font: the forms of an input method too"; assert_no_path "$HOME/.config/fontconfig" "font: and not where GNOME looks"
 
-export POWER=$d/power; stub powerprofilesctl 'case $1 in get) cat "$POWER" ;; set) echo "$2" > "$POWER" ;; list) printf "* %s:\n" power-saver balanced performance ;; esac'
+export POWER=$d/power; cp "$d/bin/busctl" "$d/busctl.plain"; install -m 755 "$ROOT/tests/fixtures/stub-power-bus.sh" "$d/bin/busctl"
 power() { "omarchy-powerprofiles-$1" "${@:2}" >/dev/null 2>&1; cat "$POWER"; }
 newhome; echo power-saver > "$POWER"; assert_eq "$(power init)" power-saver "power: a login without a choice made in Tinkero changes nothing"
 assert_eq "$(power set restore)" power-saver "power: and neither does its end"
@@ -519,8 +529,16 @@ stub systemd-inhibit 'while [[ $1 == --* ]]; do shift; done; exec "$@"'; stub db
 power set ac balanced >/dev/null; : > "$LOG"; timeout 20 omarchy-powerprofiles-init >/dev/null 2>&1; assert_eq "$?:$(cat "$POWER")" 0:power-saver "power: a restart from within the session waits until the profile is back"
 assert_contains "$(cat "$LOG")" "--what=shutdown --mode=delay" "power: with a delay, which is no veto"
 stub dbus-monitor ''
+assert_eq "$(cat "$d/power-real" 2>/dev/null; echo balanced > "$POWER"; omarchy-powerprofiles-list --active-state | paste -sd,)" $'power-saver\t0,balanced\t1,performance\t0' "power: the list comes from the service, whichever package offers it"
+assert_eq "$(cd "$D" && grep -rl powerprofilesctl bin shell default | paste -sd' ')" "" "power: nothing needs powerprofilesctl, which stock Fedora does not have"
+newhome; rm "$POWER"; for c in "list" "set ac balanced" "set autodetect unavailable"; do read -ra a <<<"$c"; out=$("omarchy-powerprofiles-${a[0]}" "${a[@]:1}" 2>&1); rc=$?; assert_eq "$rc" 1 "power: no service, '$c' fails"; assert_contains "$out" "No power profile service answers" "power: and says why"; done
+assert_contains "$(cat "$LOG")" "Notify" "power: to who chose in the menu too, with a notification"
+omarchy-powerprofiles-init >/dev/null 2>&1; assert_eq "$?" 0 "power: no service is no failed unit"
+for f in plugins/menu/Menu.qml plugins/panels/power/Panel.qml; do assert_contains "$(cat "$D/shell/$f")" 'I18n.t("menu.powerProfilesUnavailable")' "power: ${f##*/} says it as well"; done
+echo power-saver > "$POWER"; newhome; power set ac balanced >/dev/null
 power init >/dev/null; echo performance > "$POWER"; assert_eq "$(power set restore)" performance "power: a profile set since then, in GNOME after a power cut, stays"
 
+mv "$d/busctl.plain" "$d/bin/busctl"
 newhome; printf '[Desktop Entry]\nName=T\nExec=omarchy-launch-tui x\n' > "$HOME/.local/share/applications/T.desktop"; OMARCHY_REMOVE_NOTIFY=false omarchy-tui-remove T >/dev/null 2>&1
 assert_no_path "$HOME/.local/share/applications/T.desktop" "tui-remove: the launcher goes"; lacks "$(cat "$LOG")" "update-desktop-database" "tui-remove: makes no cache where there was none"
 
@@ -530,9 +548,28 @@ assert_eq "$(cat "$HOME/.config/fcitx5/conf/classicui.conf" "$HOME/.pi/agent/set
 newhome; OMARCHY_THEME_HEADLESS=1 bash -eE "$D/install/user/theme.sh" >/dev/null 2>&1
 assert_eq "$(jq -r .theme "$HOME/.pi/agent/settings.json")|$(paste -sd, "$HOME/.config/fcitx5/conf/classicui.conf")" "omarchy-system|Theme=omarchy,DarkTheme=omarchy" "first theme: and follow the desktop where nothing was set"
 
+newhome; stub systemd-run; omarchy-reminder 5 "Check the oven" >/dev/null 2>&1; out=$(cat "$LOG"); t=$(grep '^systemd-run' "$LOG")
+assert_contains "$t" "Reminder" "reminder: its title is in the timer, which may fire in GNOME, where nothing can look it up"; lacks "$t" "omarchy-i18n" "reminder: and is not asked for then"
+assert_no_path "$D/default/input-methods/org.fcitx.Fcitx5.service" "input methods: no D-Bus file for the home folder, which GNOME would use"; lacks "$(cat "$D/default/input-methods/configure.py")" "dbus-1" "input methods: and nothing that writes one"
+
 lst=$d/home/.config/hyprland-mimeapps.list
 newhome; omarchy-cmd-set-default-app a.desktop x/y; printf 'q/r=u.desktop\n' >> "$lst"; omarchy-cmd-set-default-app b.desktop x/y; omarchy-cmd-own-list undo "$lst"
 assert_eq "$(grep -v '^$' "$lst" | paste -sd'|')" '[Default Applications]|q/r=u.desktop' "own-list: a line the user added between two choices stays"
+own() { printf '[Default Applications]\ntext/html=own.desktop\nx-scheme-handler/http=own.desktop\nx-scheme-handler/https=own.desktop\nimage/png=eog.desktop\n' > "$lst"; }
+web=(text/html x-scheme-handler/http x-scheme-handler/https); sorted() { sort "$lst" | paste -sd'|'; }
+newhome; own; omarchy-cmd-set-default-app c.desktop "${web[@]}"; sed -i 's/eog/gimp/' "$lst"; omarchy-cmd-own-list undo "$lst"
+assert_eq "$(sorted)" "[Default Applications]|image/png=gimp.desktop|text/html=own.desktop|x-scheme-handler/http=own.desktop|x-scheme-handler/https=own.desktop" "own-list: an edit beside ours loses nothing"
+newhome; own; omarchy-cmd-set-default-app c.desktop "${web[@]}"; sed -i 's/eog/gimp/' "$lst"; omarchy-cmd-set-default-app d.desktop text/html; omarchy-cmd-own-list undo "$lst"
+assert_eq "$(sorted)" "[Default Applications]|image/png=gimp.desktop|text/html=own.desktop|x-scheme-handler/http=own.desktop|x-scheme-handler/https=own.desktop" "own-list: nor does a second choice after it"
+newhome; own; omarchy-cmd-set-default-app c.desktop "${web[@]}"; sed -i '/^text.html/a video/mp4=mpv.desktop' "$lst"; sed -i 's|^x-scheme-handler/http=.*|x-scheme-handler/http=mine.desktop|' "$lst"; omarchy-cmd-own-list undo "$lst"
+assert_eq "$(sorted)" "[Default Applications]|image/png=eog.desktop|text/html=own.desktop|video/mp4=mpv.desktop|x-scheme-handler/http=mine.desktop|x-scheme-handler/https=own.desktop" "own-list: a line added beside ours stays, and one of ours that the user changed"
+newhome; own; cp "$lst" "$d/own"; omarchy-cmd-set-default-app c.desktop "${web[@]}"; omarchy-cmd-own-list undo "$lst"; assert_eq "$(cmp "$lst" "$d/own" 2>&1)" "" "own-list: without edits, byte for byte"
+newhome; printf '[Added Associations]\na/b=c.desktop;\n' > "$lst"; omarchy-cmd-set-default-app c.desktop x/y; echo '# hi' >> "$lst"; sed -i '/hi/d; s/a.b=c/a\/b=d/' "$lst"; omarchy-cmd-own-list undo "$lst"
+assert_eq "$(cat "$lst")" $'[Added Associations]\na/b=d.desktop;' "own-list: the header that came with our lines goes with them"
+trm=$d/home/.config/hyprland-xdg-terminals.list; terms() { printf '# mine\nkitty.desktop\nfoot.desktop\n' > "$trm"; printf '# ours\nfoot.desktop\n# mine\nkitty.desktop\n' > "$trm.new"; omarchy-cmd-own-list put "$trm" "$trm.new"; }
+newhome; terms; sed -i 's/^kitty/ghostty/' "$trm"; sed -i '/ours/a top.desktop' "$trm"; omarchy-cmd-own-list undo "$trm"; assert_eq "$(paste -sd'|' "$trm")" "top.desktop|# mine|foot.desktop|ghostty.desktop" "own-list: terminals, an entry of the user's on top and one changed"
+newhome; terms; printf '# ours\n# mine\nkitty.desktop\nnew.desktop\nfoot.desktop\n' > "$trm"; omarchy-cmd-own-list undo "$trm"; assert_eq "$(paste -sd'|' "$trm")" "# mine|kitty.desktop|new.desktop|foot.desktop" "own-list: terminals, the choice moved by the user stays where it is"
+newhome; own; omarchy-cmd-set-default-app c.desktop text/html; rm "$lst"; mkdir "$lst"; omarchy-cmd-own-list undo "$lst" 2>/dev/null; assert_eq "$?:$(find "$HOME/.local/state/tinkero/lists" -type f | wc -l)" 1:2 "own-list: an undo that fails keeps what it needs for the next try"
 newhome; omarchy-cmd-set-default-app a.desktop x/y; omarchy-cmd-own-list undo "$lst"; assert_no_path "$lst" "own-list: a list we made is gone"
 newhome; echo x > "$lst"; omarchy-cmd-own-list undo "$lst"; assert_eq "$(cat "$lst")" x "own-list: a list we never wrote is not touched"
 

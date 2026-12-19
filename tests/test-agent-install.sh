@@ -79,11 +79,33 @@ assert_eq "$(grep '^mise' "$LOG")" "mise use -g amp[prerelease=true]" "npm tool:
 # follow-up steps
 newhome; omarchy-install-ai-cli claude >/dev/null 2>&1
 assert_contains "$(cat "$LOG")" "herdr integration install claude" "follow-up: herdr's hooks"
+assert_eq "$(cut -f1 "$HOME/.local/state/tinkero/herdr-integrations")" claude "follow-up: and a note of it, for tinkero-provision --remove"
 assert_file "$HOME/.local/state/omarchy/agent-accounts/bin/claude" "follow-up: the account dispatcher"
 assert_symlink "$HOME/.claude/CLAUDE.md" "$HOME/.agents/AGENTS.md" "follow-up: the shared instructions"
 : > "$LOG"; out=$(omarchy-install-ai-cli claude 2>&1); rc=$?
 assert_eq "$rc" 0 "installed already: succeeds"; assert_contains "$out" "already installed at" "installed already: says where"
 assert_eq "$(cat "$LOG")" "" "installed already: mise is not called"
+
+# herdr's hooks, in and out: only those that were not there before
+cp "$d/bin/herdr" "$d/herdr.plain"
+cat > "$d/bin/herdr" <<'S'
+#!/bin/bash
+echo "herdr $* ${CLAUDE_CONFIG_DIR:-}" >> "$LOG"
+[[ $2 != install || $3 != "${HERDR_FAILS:-}" ]] || exit 1
+case "$2" in
+status) echo "pi: current (v8) (/x)"; echo "claude: not installed (/x)"; echo "codex: not installed (/x)" ;;
+uninstall) [[ $3 != "${HERDR_FAILS:-}" ]] || { echo "failed to parse settings.json" >&2; exit 1; } ;;
+esac
+S
+newhome; CLAUDE_CONFIG_DIR=$HOME/cc omarchy-agent-integrate-herdr claude pi codex qwen 2>"$d/err"; note=$HOME/.local/state/tinkero/herdr-integrations
+assert_eq "$(paste -sd'|' "$note")" "claude"$'\t'"$HOME/cc|codex"$'\t'"$HOME/.codex" "herdr: notes what it put in, not what the user had"
+assert_eq "$(cat "$d/err")" "" "herdr: does not ask for an agent herdr does not know"
+HERDR_FAILS=claude omarchy-agent-integrate-herdr claude 2>/dev/null; assert_eq "$(wc -l < "$note")" 3 "herdr: another folder of the same agent is noted too, and an install that stopped halfway"
+: > "$LOG"; mkdir -p "$HOME/.codex"; printf '[features]\nhooks = true\n' > "$HOME/.codex/config.toml"; out=$(HERDR_FAILS=codex omarchy-agent-integrate-herdr --remove 2>&1); rc=$?
+assert_eq "$(grep uninstall "$LOG" | paste -sd'|')" "herdr integration uninstall claude $HOME/cc|herdr integration uninstall codex |herdr integration uninstall claude " "herdr: takes out what it put in, where it put it"
+assert_eq "$rc:$(cut -f1 "$note")" "1:codex" "herdr: what could not be taken out stays noted"; assert_contains "$out" "codex" "herdr: and is said"
+out=$(omarchy-agent-integrate-herdr --remove 2>&1); assert_eq "$?" 0 "herdr: the next try"; assert_no_path "$note" "herdr: leaves no note"; assert_contains "$out" ".codex/config.toml" "herdr: names the switch in Codex's settings that its uninstall leaves on"
+mv "$d/herdr.plain" "$d/bin/herdr"
 
 # the account dispatcher is not the agent
 newhome; w=$HOME/.local/state/omarchy/agent-accounts/bin; mkdir -p "$w"; printf '#!/bin/bash\n' > "$w/claude"; chmod +x "$w/claude"
