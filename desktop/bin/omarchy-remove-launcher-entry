@@ -11,7 +11,7 @@ set -e
 # says first what would go, which needs no root, and the desktops stay. dnf itself
 # refuses for the packages that it protects.
 uninstall_package() {
-  local package="$1" name="$2" plan rows total kept
+  local package="$1" name="$2" plan rows total kept errors status=0
 
   echo "Uninstalling $name..."
   # It always ends as if the answer had been no.
@@ -21,7 +21,7 @@ uninstall_package() {
 
   if [[ -z $total ]] || (( $(wc -l <<<"$rows") != total )) || ! grep -qxF -- "$package" <<<"$rows"; then
     [[ -z $plan ]] || printf '%s\n\n' "$plan"
-    echo "dnf does not say what would go with $name. Nothing was removed."
+    echo "dnf has no plan for uninstalling $name. Nothing was removed."
     return 1
   fi
 
@@ -33,8 +33,19 @@ uninstall_package() {
     return 1
   fi
 
-  # No -y: dnf shows the whole list and asks.
-  pkexec dnf remove "$package"
+  # No -y: dnf shows the whole list and asks. An answer of no has the status of
+  # any failure, so its words tell, in English. That and a closed password dialog
+  # (126) end with 130, which the terminal takes for someone who changed their mind.
+  errors="$(mktemp)"
+  {
+    LC_ALL=C.UTF-8 pkexec dnf remove "$package" 2>&1 >&3 | tee "$errors" >&2
+    status=${PIPESTATUS[0]}
+  } 3>&1
+  if (( status == 126 )) || { (( status != 0 )) && grep -q 'Operation aborted by the user' "$errors"; }; then
+    status=130
+  fi
+  rm -f "$errors"
+  return "$status"
 }
 
 if [[ ${1-} == "--package" ]]; then
