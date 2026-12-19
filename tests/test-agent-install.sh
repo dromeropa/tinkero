@@ -29,6 +29,9 @@ cat > "$d/bin/mise" <<'S'
 echo "mise $*" >> "$LOG"
 tool=${!#}
 [[ ${MISE_FAILS:-} == "$tool" ]] && exit 1
+# amp publishes prereleases only, so a plain "amp" finds no version
+[[ $tool == amp ]] && { echo "no versions found for amp matching date filter" >&2; exit 1; }
+tool=${tool%%[*}
 shims=$HOME/.local/share/mise/shims; mkdir -p "$shims"
 commands=$(awk -v t="$tool" '$2 == t { print $1 }' <<<"$AGENTS"); [[ $tool == node ]] && commands="node npm"
 for c in $commands; do printf '#!/bin/bash\n' > "$shims/$c"; chmod +x "$shims/$c"; done
@@ -54,7 +57,8 @@ while read -r agent tool; do
   if [[ -n $row ]]; then ok "$agent: $tool is in mise's registry"; else not_ok "$agent: $tool is in mise's registry"; fi
   out=$(omarchy-install-ai-cli "$agent" 2>&1); rc=$?
   assert_eq "$rc" 0 "$agent: installs"
-  want="mise use -g $tool"; [[ $row == npm:* ]] && want="mise use -g node,$want"
+  want="mise use -g $tool"; [[ $tool == amp ]] && want+="[prerelease=true]"
+  [[ $row == npm:* ]] && want="mise use -g node,$want"
   assert_eq "$(grep '^mise' "$LOG" | paste -sd,)" "$want" "$agent: through mise, with node first when the tool needs npm"
   missing '^sudo\|^pkexec\|^dnf' "$(cat "$LOG")" "$agent: nothing runs as root"
   omarchy-install-ai-cli --check "$agent" >/dev/null 2>&1; rc=$?
@@ -70,7 +74,7 @@ assert_eq "$(cd "$ROOT/desktop/default/applications" && printf '%s\n' omarchy-ag
 # node is there already: not installed again
 newhome; mkdir -p "$d/node"; for c in node npm; do printf '#!/bin/bash\n' > "$d/node/$c"; chmod +x "$d/node/$c"; done
 PATH=$PATH:$d/node omarchy-install-ai-cli amp >/dev/null 2>&1
-assert_eq "$(grep '^mise' "$LOG")" "mise use -g amp" "npm tool: node is left alone when it is present"
+assert_eq "$(grep '^mise' "$LOG")" "mise use -g amp[prerelease=true]" "npm tool: node is left alone when it is present"
 
 # follow-up steps
 newhome; omarchy-install-ai-cli claude >/dev/null 2>&1

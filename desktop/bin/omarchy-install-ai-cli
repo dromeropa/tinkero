@@ -62,7 +62,12 @@ add() {
 if [[ $needs_node == "true" ]] && omarchy-cmd-missing node npm; then
   add node
 fi
-add "$tool"
+# Amp publishes prereleases only, which mise leaves out unless told otherwise.
+if [[ $tool == "amp" ]]; then
+  add "amp[prerelease=true]"
+else
+  add "$tool"
+fi
 installed >/dev/null || {
   echo "Could not install $agent: mise added $tool, which has no $agent command" >&2
   exit 1
