@@ -4,7 +4,6 @@ usr/bin/omarchy-apply-lock:usr/share/omarchy/default/systemd/system-sleep/fprint
 usr/bin/omarchy-apply-lock:usr/share/omarchy/default/systemd/system/fprintd.service.d/10-stop-timeout.conf
 usr/bin/omarchy-brightness-display:omarchy-brightness-display-apple
 usr/bin/omarchy-brightness-display:omarchy-hyprland-monitor-focused-apple
-usr/bin/omarchy-hyprland-corners:omarchy-theme-set-t3code
 usr/bin/omarchy-hyprland-window-minimize:omarchy-dock
 usr/bin/omarchy-launch-shell:omarchy-provision-owner
 usr/bin/omarchy-menu-keybindings:omarchy-language
@@ -14,18 +13,6 @@ usr/bin/omarchy-remove-launcher-entry:omarchy-launch-webapp
 usr/bin/omarchy-remove-launcher-entry:omarchy-webapp-remove
 usr/bin/omarchy-system-lid-close:omarchy-setup-security-passwordless-login
 usr/bin/omarchy-system-sleep-lock:omarchy-setup-security-passwordless-login
-usr/bin/omarchy-theme-available:omarchy-hw-match-device-tree
-usr/bin/omarchy-theme-bg-set:omarchy-theme-bg-boot-intro
-usr/bin/omarchy-theme-default:omarchy-region
-usr/bin/omarchy-theme-set-templates:omarchy-theme-icon-palette
-usr/bin/omarchy-theme-set:omarchy-theme-bg-boot-intro
-usr/bin/omarchy-theme-set:omarchy-theme-set-browser
-usr/bin/omarchy-theme-set:omarchy-theme-set-hermes
-usr/bin/omarchy-theme-set:omarchy-theme-set-icons
-usr/bin/omarchy-theme-set:omarchy-theme-set-keyboard
-usr/bin/omarchy-theme-set:omarchy-theme-set-obsidian
-usr/bin/omarchy-theme-set:omarchy-theme-set-splash
-usr/bin/omarchy-theme-set:omarchy-theme-set-t3code
 usr/bin/omarchy:omarchy-debug
 usr/bin/omarchy:omarchy-update
 usr/bin/tinkero-provision:omarchy-launch-webapp

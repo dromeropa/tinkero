@@ -247,7 +247,6 @@ bin/omarchy-system-lock	bin/omarchy-system-lock	v4.6.1	c9821a3e48e85b5ad557d7113
 bin/omarchy-system-sleep-lock	bin/omarchy-system-sleep-lock	v4.6.1	b75fde02825c5bb15b6300849263c89363a165605a850bb03bb7e772ce87a025
 bin/omarchy-system-sleep-monitor	bin/omarchy-system-sleep-monitor	v4.6.1	45a5beb17600ed9515a796fe450c22a5a547d4f024c1356191f89446dba8c737
 bin/omarchy-system-wake	bin/omarchy-system-wake	v4.6.1	fb938c20587b91e07d8870a3b85b697ee1502482dd7c2caa816720f8f8062962
-bin/omarchy-theme-available	bin/omarchy-theme-available	v4.6.1	8c110d9e05168baf2c734e76d129fcd6d099b0f6cdbbb7cbf14f50f8aa866c0d
 bin/omarchy-theme-bg-cache	bin/omarchy-theme-bg-cache	v4.6.1	c7f5351abef1a338cf624ba5713ae75a59114ab8494f07db8de7d85374e7b17e
 bin/omarchy-theme-bg-generate	bin/omarchy-theme-bg-generate	v4.6.1	84dce0008400a8f1041155d2444faabed667373a2fd76ecb2f5c5e63e8604f0a
 bin/omarchy-theme-bg-next	bin/omarchy-theme-bg-next	v4.6.1	0918f4e1770ce3bd734ce68d44c21435b03bf91d3984b7807f0eaef6266dccfd
@@ -770,7 +769,6 @@ shell/services/desktop-entries.sh	shell/services/desktop-entries.sh	v4.6.1	a8282
 shell/shell.qml	shell/shell.qml	v4.6.1	a4b943244aa023c10f1af4dc933d86903e7b2adc2540326b9031f6b64a8608f2
 shell/startup-cover.qml	shell/startup-cover.qml	v4.6.1	b935362ca881daab0d3447e0c71293ff0cd8b35c262db60eb14c77778454dd04
 themes/anduril-bluechip/colors.toml	themes/anduril-bluechip/colors.toml	v4.6.1	9eb8f05b412c5bb69ed0f2f2d18557529aceeda9f6d5742cc7dc2223dc2538ba
-themes/anduril-bluechip/hardware	themes/anduril-bluechip/hardware	v4.6.1	9975851f9b0bcd4993467488711f9dbb8faaa88f0c365de2c86ffa47ce8d6174
 themes/anduril-bluechip/preview.png	themes/anduril-bluechip/preview.png	v4.6.1	7ca00c7884482f859a9598941e2a5e0f1758e2ce2d1dd8e64bac6ab0736f00ae
 themes/catppuccin-latte/colors.toml	themes/catppuccin-latte/colors.toml	v4.6.1	3de54d9e4f696d9945ff43f5fcbf0847b74ca2f8994f88aaf7e7920e6596cecf
 themes/catppuccin-latte/neovim.lua	themes/catppuccin-latte/neovim.lua	v4.6.1	84e7f929bd414fdd04051dbdf46052cea228b4da4cea074aa3a4084bce21a26d

@@ -30,6 +30,26 @@ lacks() { if grep -qF -- "$2" <<<"$1"; then not_ok "$3" "found '$2' in: ${1:0:30
 # code FILE...: without whole-line comments
 code() { grep -hvE '^[[:space:]]*(#|--|//)' "$@"; }
 
+# --- themes
+newhome; out=$(OMARCHY_THEME_WAIT=1 omarchy-theme-set nord 2>&1 </dev/null); rc=$?
+assert_eq "$rc" 0 "theme-set nord: succeeds"
+lacks "$out" "retint failed" "theme-set nord: no retint is reported as failed"
+lacks "$out" "not found" "theme-set nord: calls nothing that is missing"
+lacks "$(cat "$LOG")" "not applied" "theme-set nord: no 'not applied' warning"
+assert_eq "$(cat "$HOME/.local/state/omarchy/current/theme.name")" nord "theme-set nord: is the current theme"
+assert_file "$HOME/.local/state/omarchy/current/theme/foot.ini" "theme-set nord: the templates are rendered"
+assert_contains "$(cat "$LOG")" "hyprctl --instance 0 reload" "theme-set nord: Hyprland reloads"
+newhome; out=$(OMARCHY_THEME_HEADLESS=1 omarchy-theme-set nord 2>&1 </dev/null); rc=$?
+assert_eq "$rc:$out" "0:" "theme-set, headless: succeeds and says nothing"
+assert_eq "$(omarchy-theme-default)" tokyo-night "the default theme is tokyo-night"
+assert_file "$D/themes/tokyo-night/colors.toml" "which is held"
+assert_eq "$(omarchy-theme-list --folders | paste -sd' ')" "$(cd "$D/themes" && printf '%s\n' * | sort -u | paste -sd' ')" "every held theme is offered, on any computer"
+newhome; mkdir -p "$HOME/.local/state/omarchy/current"; : > "$HOME/pic.png"
+out=$(omarchy-theme-bg-set "$HOME/pic.png" 2>&1); lacks "$out" "not found" "bg-set: calls nothing that is missing"
+assert_symlink "$HOME/.local/state/omarchy/current/background" "$HOME/pic.png" "bg-set: changes the background without a shell"
+newhome; out=$(omarchy-hyprland-corners rounded 2>&1); rc=$?
+assert_eq "$rc" 0 "corners: succeeds"; lacks "$out" "not found" "corners: calls nothing that is missing"
+
 # --- the default programs: no installing
 for c in "browser firefox" "browser chromium" "terminal kitty" "editor helix" "dictation voxtype"; do
   newhome; read -r kind name <<<"$c"
