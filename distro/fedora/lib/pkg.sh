@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Sourced by the omarchy-pkg-* replacements (installed at /usr/share/tinkero/pkg.sh).
+# Sourced by the omarchy-pkg-* commands (installed at /usr/share/tinkero/pkg.sh).
 # The name map, /usr/share/tinkero/pkgmap.tsv, has one row per Arch package name
 # that anything in the payload passes to a package wrapper:
 #   arch-name <TAB> kind <TAB> target      kind is dnf, flatpak or none

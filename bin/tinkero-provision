@@ -16,7 +16,7 @@ set -euo pipefail
 
 OMARCHY_PATH=${OMARCHY_PATH:-/usr/share/omarchy}
 TINKERO_SHARE=${TINKERO_SHARE:-/usr/share/tinkero}
-TINKERO_LOCK=${TINKERO_LOCK:-$TINKERO_SHARE/upstream.lock}
+TINKERO_LOCK=${TINKERO_LOCK:-$TINKERO_SHARE/versions.lock}
 TINKERO_DCONF_PROFILE=${TINKERO_DCONF_PROFILE:-/etc/dconf/profile/tinkero}
 TINKERO_UNIT_DIR=${TINKERO_UNIT_DIR:-/usr/lib/systemd/user}
 config_home=${XDG_CONFIG_HOME:-$HOME/.config}
@@ -155,7 +155,6 @@ collect_sources() {
   [[ -f $OMARCHY_PATH/icon.txt ]] && add_source "$config_home/omarchy/branding/about.txt" "$OMARCHY_PATH/icon.txt"
   [[ -f $OMARCHY_PATH/logo.txt ]] && add_source "$config_home/omarchy/branding/screensaver.txt" "$OMARCHY_PATH/logo.txt"
   [[ -f $OMARCHY_PATH/default/hypr/toggles/flags.lua ]] && add_source "$state_home/omarchy/toggles/hypr/flags.lua" "$OMARCHY_PATH/default/hypr/toggles/flags.lua"
-  [[ -f $OMARCHY_PATH/default/tensaku/state.toml ]] && add_source "$state_home/tensaku/state.toml" "$OMARCHY_PATH/default/tensaku/state.toml"
   for f in "$OMARCHY_PATH"/applications/*.desktop; do
     [[ -f $f ]] || continue
     grep -qE '^Exec=(omarchy-launch-webapp|omarchy-webapp-handler-)' "$f" && continue   # web apps: a non-goal, and GNOME would list them
@@ -189,7 +188,6 @@ print_steps() {
   printf 'step\tskills: link the agent skills into the harness directories\n'
   printf 'step\ttheme: install/user/theme.sh (headless outside a Tinkero session)\n'
   printf 'step\tmise-work: install/user/mise-work.sh\n'
-  printf 'step\tmise: install/user/mise.sh\n'
   st=pending; if [[ -f $state/done/hardware ]]; then st="done"; fi
   printf 'step\thardware: install/user/hardware/*.sh (in a Tinkero session, once) %s\n' "$st"
   st=pending; if [[ -f $state/done/audio-tuning ]]; then st="done"; fi
@@ -259,11 +257,11 @@ seed_bashrc() {
   say "bashrc: appended the guarded line to ~/.bashrc"
 }
 show_notes() {
-  local tag f
-  tag=$(lock_get omarchy_tag); f=$TINKERO_SHARE/config-notes/$tag.md
-  [[ -f $f && ! -f $state/done/notes-$tag ]] || return 0
-  echo; echo "Configuration notes for $tag ($f):"; cat "$f"; echo
-  mark "notes-$tag"
+  local version f
+  version=$(lock_get version); f=$TINKERO_SHARE/config-notes/$version.md
+  [[ -f $f && ! -f $state/done/notes-$version ]] || return 0
+  echo; echo "Configuration notes for $version ($f):"; cat "$f"; echo
+  mark "notes-$version"
 }
 # --- the upstream leaves ---------------------------------------------------------------------
 # leaf FILE: source an install/user leaf the way upstream's run_logged does.
@@ -320,7 +318,6 @@ run_steps() {
   run_step skills step_skills
   run_step theme step_theme
   run_step mise-work leaf "$OMARCHY_PATH/install/user/mise-work.sh"
-  run_step mise leaf "$OMARCHY_PATH/install/user/mise.sh"
   seed_dconf 0 || true
   if in_session; then in_session_steps; fi
 }
@@ -541,7 +538,7 @@ main() {
   done
   [[ ${TINKERO_EUID:-$EUID} != 0 ]] || die "run as the user being provisioned, not as root"
   [[ -d $OMARCHY_PATH/config ]] || die "no Omarchy tree at $OMARCHY_PATH (is the tinkero package installed?)"
-  RELEASE="$(lock_get omarchy_tag)-$(lock_get tinkero_rev)"
+  RELEASE="$(lock_get version)-$(lock_get release)"
   export OMARCHY_PATH OMARCHY_INSTALL="$OMARCHY_PATH/install" OMARCHY_SETUP_CONTEXT=runtime
   OMARCHY_USER_NAME=$(git config --global user.name 2>/dev/null || true); export OMARCHY_USER_NAME
   OMARCHY_USER_EMAIL=$(git config --global user.email 2>/dev/null || true); export OMARCHY_USER_EMAIL

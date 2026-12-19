@@ -1,5 +1,0 @@
-#!/bin/bash
-
-# omarchy:summary=Explain how Tinkero is updated
-
-echo "Tinkero updates through 'tinkero-update' (dnf, mise and flatpak); see tinkero-status."

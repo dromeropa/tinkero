@@ -5,7 +5,7 @@
 # Re-running over the same OUTDIR restores every fixture file (tests mutate them).
 set -euo pipefail
 out=$1; o=$out/usr/share/omarchy; t=$out/usr/share/tinkero
-mkdir -p "$o"/{config/hypr,config/git,config/chromium/Default,default/hypr/toggles,default/tensaku} \
+mkdir -p "$o"/{config/hypr,config/git,config/chromium/Default,default/hypr/toggles} \
          "$o"/default/agents/skills/{omarchy,diagnose-crash} "$o"/applications \
          "$o"/install/user/{hardware/asus,first-run} \
          "$t"/{config/hypr,provision,config-notes} "$out/etc/dconf/profile" "$out/usr/lib/systemd/user"
@@ -18,7 +18,6 @@ echo '--flag' > "$o/config/chromium-flags.conf"
 echo 'ASCII mark' > "$o/icon.txt"
 echo 'ASCII logo' > "$o/logo.txt"
 echo '-- flags' > "$o/default/hypr/toggles/flags.lua"
-echo 'annotation-size-factor = 2.0' > "$o/default/tensaku/state.toml"
 echo '# fixture skill' > "$o/default/agents/skills/omarchy/SKILL.md"
 echo '# fixture skill' > "$o/default/agents/skills/diagnose-crash/SKILL.md"
 printf '[Desktop Entry]\nName=Foot\nExec=foot\n' > "$o/applications/foot.desktop"
@@ -31,10 +30,10 @@ leaf() {
   # shellcheck disable=SC2016  # the leaf expands these variables when it is sourced, not here
   printf 'echo "leaf %s headless=${OMARCHY_THEME_HEADLESS:-} name=${OMARCHY_USER_NAME:-}" >> "$LOG"\n%s\n' "$1" "${3:-}" > "$o/install/user/$2"
 }
-leaf theme theme.sh
+# shellcheck disable=SC2016  # the leaf reads FAIL_THEME when it is sourced
+leaf theme theme.sh 'if [[ ${FAIL_THEME:-} == 1 ]]; then exit 1; fi'
 # shellcheck disable=SC2016  # the leaf reads FAIL_MISE_WORK when it is sourced
 leaf mise-work mise-work.sh 'if [[ ${FAIL_MISE_WORK:-} == 1 ]]; then exit 1; fi'
-leaf mise mise.sh
 leaf hardware-asus hardware/asus/fix-mic.sh
 leaf hardware-nouveau hardware/fix-nouveau-cursor.sh
 leaf audio-tuning first-run/audio-tuning.sh
@@ -45,8 +44,8 @@ echo '-- tinkero bindings: tmux and herdr' > "$t/config/hypr/bindings.lua"
 printf '# Terminal emulator preference order for xdg-terminal-exec\n# The first found and valid terminal will be used\nfoot.desktop\n' > "$t/config/xdg-terminals.list"
 printf 'chromium/\nchromium-flags.conf\n' > "$t/provision/skip.list"
 printf '# fixture units\nomarchy-keep.service\nmissing.service\n' > "$t/provision/session-units.list"
-printf 'omarchy_tag=v4.0.4\ntinkero_rev=1\n' > "$t/upstream.lock"
-echo 'Note for v4.0.4: nothing moved.' > "$t/config-notes/v4.0.4.md"
+printf 'version=45.0\nrelease=1\n' > "$t/versions.lock"
+echo 'Note for 45.0: nothing moved.' > "$t/config-notes/45.0.md"
 printf 'user-db:tinkero\nsystem-db:local\n' > "$out/etc/dconf/profile/tinkero"
 printf '[Service]\nExecStart=/bin/true\n' > "$out/usr/lib/systemd/user/omarchy-keep.service"
 echo "$out"

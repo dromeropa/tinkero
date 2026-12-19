@@ -1,0 +1,13 @@
+[Unit]
+Description=Tinkero: start the password store that GNOME uses
+# Fedora 45 keeps passwords with oo7. GNOME starts its daemon through a target of its own, which a
+# Tinkero session does not reach, so without this no program here could read a password saved in
+# GNOME (stage 0 findings, item 1).
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=oneshot
+# No oo7 on this host: skip, which is not a failure.
+ExecCondition=/usr/bin/systemctl --user --quiet cat oo7-daemon.service
+ExecStart=/usr/bin/systemctl --user start oo7-daemon.service

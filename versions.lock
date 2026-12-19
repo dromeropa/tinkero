@@ -1,0 +1,23 @@
+# versions.lock: the release this repository builds and what it is pinned to. Every component reads
+# it. Change it on purpose.
+# Format: key=value, no quoting, no expansion. It is parsed, never sourced.
+
+# Tinkero's own version: the Fedora release it targets, then a counter. release is the RPM's:
+# raise it to build the same version again, and start at 1 with a new version. Provisioning
+# runs again when either changes (the release string is version-release).
+version=45.0
+release=1
+
+# The Fedora release install.sh accepts. Both stay at 44 until the installer is reworked for
+# Fedora 45 (stage 3), and change together: tests/test-install.sh compares them.
+fedora=44
+
+# Hyprland: the package needs this version or a later one of the same minor, because the
+# configuration is written for its Lua interface.
+hyprland=0.57.2
+
+# Quickshell: exactly this build. The commit is the one Omarchy v4.6.1's shell was written for,
+# and the release is the first that has Tinkero's PAM patch. They match quickshell.spec.
+quickshell=0.3.2^7.git2b4501a
+quickshell_commit=2b4501a282689792b62e94f3fb30d8f512324fe6
+quickshell_release=1
