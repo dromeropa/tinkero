@@ -43,6 +43,15 @@ Item {
 
   onFirstIdleTimeoutSecondsChanged: retimeIdleMonitor()
 
+  // Unlocking with a finger is no input, and the user is back all the same. The monitor may still be
+  // idle from before: without starting over it would never report idle again, nor anything lock.
+  readonly property bool sessionLocked: !!(shell && shell.sessionLocked)
+  onSessionLockedChanged: {
+    if (sessionLocked) return
+    if (root.idledThisCycle) root.userReturned()
+    if (idleMonitor.isIdle) idleMonitorRearmTimer.restart()
+  }
+
   property bool stayAwake: false
   property bool stayAwakeStateLoaded: false
   property bool hasPendingStayAwakePersist: false
@@ -303,7 +312,8 @@ Item {
     enabled: root.idleEnabled && root.idleTimersEnabled
     timeout: 1
     respectInhibitors: false
-    onIsIdleChanged: if (!isIdle) root.handleActiveSignal()
+    // Turned off, it stops being idle too, which is no input.
+    onIsIdleChanged: if (!isIdle && root.idleEnabled && root.idleTimersEnabled) root.handleActiveSignal()
   }
 
   Timer {

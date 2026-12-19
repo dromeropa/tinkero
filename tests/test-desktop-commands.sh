@@ -177,6 +177,10 @@ pkill -KILL -f [/]usr/lib/omarchy-screensaver/omarchy-screensaver" "lock: the se
 if ((took < 10)); then ok "lock: a screensaver that does not end is killed"; else not_ok "lock: a screensaver that does not end is killed" "took ${took}s"; fi
 assert_contains "$(cat "$LOG")" "invisible = false" "lock: and the pointer it hid is shown again"
 rm "$d/bin/"{omarchy-shell,pidwait}; stub pkill 'exit 1'
+newhome; omarchy-system-wake >/dev/null 2>&1
+assert_contains "$(cat "$LOG")" "invisible = false" "wake: a pointer that a crashed screensaver hid is shown again"
+newhome; stub pgrep; omarchy-system-wake >/dev/null 2>&1; stub pgrep 'exit 1'
+lacks "$(cat "$LOG")" "invisible" "wake: and left alone while the screensaver runs, which shows it when it ends"
 platform=$(cd "$R" && grep -l '/usr/share/omarchy-platform' -- * | paste -sd' ')
 assert_eq "$platform" "omarchy-brightness-display omarchy-hw-display omarchy-hw-fingerprint omarchy-menu-keybindings" "the commands that read /usr/share/omarchy-platform"
 if [[ -e /usr/share/omarchy-platform ]]; then ok "platform: skipped, the folder is on this host"; else

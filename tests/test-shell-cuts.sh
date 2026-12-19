@@ -168,6 +168,13 @@ assert_eq "$(cycle idle +10 input +200)" "screensaver@150 screensaverStop@160 wa
 assert_eq "$(cycle idle +1 input exit:0 +200)" "screensaver@150 wake@151" "idle: a key in the first seconds does too"
 assert_eq "$(cycle idle +1 input +200)" "screensaver@150 screensaverStop@153 wake@153" "idle: and so does input it does not see"
 assert_eq "$(cycle idle +1 input +1 pause +200)" "screensaver@150 screensaverStop@153 wake@153" "idle: even a single touch"
+assert_eq "$(cycle idle +20 unlock +200)" "screensaver@150 screensaverStop@170 wake@170 rearm@170" "idle: unlocking with a finger ends the cycle, and idling is counted anew"
+assert_eq "$(cycle idle +150 unlock)" "screensaver@150 lock@300 rearm@300" "idle: also when the lock ended the cycle, so that it locks again if nobody stays"
+assert_eq "$(cycle unlock)" "" "idle: unlocking while the user is there changes nothing"
+assert_eq "$(cycle lock:2 idle +1 input +5)" "screensaver@150 screensaverStop@152 wake@152" "idle: a lock due just after the screensaver started spares a user who is back"
+assert_eq "$(cycle lock:2 idle +1 resume +5)" "screensaver@150 lock@152" "idle: and comes on time when no input was made"
+assert_eq "$(cycle idle +10 inhibit +200)" "screensaver@150 screensaverStop@160 wake@160" "idle: an app that asks not to idle ends the cycle and the screensaver"
+assert_eq "$(cycle idle +10 awake +200)" "screensaver@150 wake@160" "idle: stay-awake ends the cycle, and does not pass for input"
 assert_eq "$(cycle idle +10 resume exit:139 +20 input +200)" "screensaver@150 screensaverStop@180 wake@180" "idle: after a crash, the user coming back still ends the cycle"
 
 # --- backgrounds: what the desktop shows for the link, run as the panel runs it
