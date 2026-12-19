@@ -477,6 +477,19 @@ remove_choices() {
   if same_text "$f" Theme=omarchyDarkTheme=omarchy; then rm -f -- "$f"; fi
   if ! grep -qsE '^(Dark)?Theme=omarchy$' "$f"; then rm -rf -- "$data_home/fcitx5/themes/omarchy"; fi
 }
+# say_data DIR (PATHS WORDS)...: DIR is kept, and what is in it, for those of PATHS that hold a file.
+say_data() {
+  local dir=$1 p found=""
+  shift
+  [[ -n $(find "$dir" ! -type d -print -quit 2>/dev/null) ]] || return 0
+  while (($#)); do
+    for p in $1; do
+      if [[ -n $(find "$dir/$p" ! -type d -print -quit 2>/dev/null) ]]; then found+=", $2"; break; fi
+    done
+    shift 2
+  done
+  say "kept (yours to delete): $(rel_of "$dir")${found:+, with ${found#, }}"
+}
 do_remove() {
   local dir p t f added last kept=()
   load_rows
@@ -531,9 +544,24 @@ do_remove() {
   for f in "$HOME"/.local/bin/*; do
     if [[ -f $f ]] && grep -q 'mise x' "$f" 2>/dev/null; then say "kept (mise stub, remove by hand if unwanted): $(rel_of "$f")"; fi
   done
-  for p in Work .local/state/omarchy .config/omarchy/themes .cache/omarchy; do
+  for p in "${!ROW_HASH[@]}" .config/dconf/tinkero; do
+    t=$(abs_of "$p")
+    for f in "$t".bak.[0-9]*; do
+      if [[ -e $f ]]; then say "kept (a backup, yours to delete): $(rel_of "$f")"; fi
+    done
+  done
+  for p in Work .cache/omarchy; do
     if [[ -e $HOME/$p ]]; then say "kept (yours to delete): $p"; fi
   done
+  say_data "$state_home/omarchy" \
+    "clipboard-history.json clipboard-images" "what you copied" \
+    notifications "the notifications you got" \
+    agents/accounts "the sign-ins of the agent accounts you added" \
+    agents/usage "the token counts of your agents" \
+    current "the theme that a file above still names"
+  say_data "$config_home/omarchy" \
+    plugins "plugins" backgrounds "wallpapers" themes "themes" hooks "hooks" \
+    defaults "your choices, such as the default agent"
   # What could not be taken back keeps its notes.
   find "$state" -mindepth 1 -maxdepth 1 ! -name lists ! -name herdr-integrations -exec rm -rf -- {} + 2>/dev/null || true
   rmdir -- "$state/lists" 2>/dev/null || true
