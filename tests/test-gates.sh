@@ -30,10 +30,11 @@ assert_contains "$out" "no payload at DEST" "and says so"
 m=$d/mr; mo=$m/usr/share/omarchy; M=$ROOT/ci/gate-missing-refs
 mkdir -p "$m/usr/bin" "$mo/bin" "$mo/default/hypr" "$mo/shell" "$mo/install/helpers"
 printf '%s\n' omarchy omarchy-held omarchy-menu omarchy-migrate omarchy-theme omarchy-theme-install \
-  omarchy-theme-set omarchy-theme-set-browser omarchy-update omarchy-dns omarchy-dock > "$d/commands.txt"
+  omarchy-theme-set omarchy-theme-set-browser omarchy-update omarchy-dns omarchy-dock \
+  omarchy-launch-files omarchy-launch-browser omarchy-toggle-bar omarchy-toggle-idle > "$d/commands.txt"
 put() { printf '%s\n' "$2" > "$m/$1"; }              # PATH (in the payload) TEXT
 hold() { put "usr/bin/$1" "${2:-#!/bin/bash}"; ln -sf "/usr/bin/$1" "$mo/bin/$1"; }
-for n in omarchy omarchy-held omarchy-menu omarchy-theme-set; do hold "$n"; done
+for n in omarchy omarchy-held omarchy-menu omarchy-theme-set omarchy-launch-browser omarchy-toggle-bar; do hold "$n"; done
 # mr: run the gate on the fixture with an empty allowlist; sets out and rc
 mr() { : > "$d/mr.allow"; out=$("$M" "$m" "$d/commands.txt" "$d/mr.allow" 2>&1) && rc=0 || rc=$?; }
 # finds/ignores FILE TEXT [FINDING] DESCRIPTION: one file with that text, then gone again
@@ -71,6 +72,15 @@ assert_eq "$(grep -c 'usr/bin/omarchy-x:' <<<"$out")" 1 "missing-refs: and a sho
 rm "$m/usr/bin/omarchy-x"
 ignores usr/bin/omarchy-x $'#!/bin/bash\nomarchy theme set nord' "a held command in the spaced form, with an argument"
 ignores usr/share/omarchy/default/SKILL.md 'The omarchy package and the omarchy updates are not commands.' "prose that only starts like a command"
+
+# the two helpers of the Lua configuration that build a command name from a literal
+L=usr/share/omarchy/default/hypr/a.lua
+finds $L 'o.bind("SUPER + F", "Files", { omarchy = "files" })' omarchy-launch-files "a Lua launch binding"
+finds $L 'o.bind("SUPER + F", "Files", { omarchy = "files --new x" })' omarchy-launch-files "a Lua launch binding with arguments"
+finds $L 'o.bind_toggle("SUPER + " .. keyboard.key("I"), "Idle, locking", "idle", { x = 1 })' omarchy-toggle-idle "a Lua toggle binding"
+ignores $L $'o.bind("SUPER + B", "Browser", { omarchy = "browser --private" })\no.bind_toggle("SUPER + T", "Bar", "bar")' "Lua launch and toggle bindings of held commands"
+ignores $L $'-- o.bind("SUPER + F", "Files", { omarchy = "files" })' "a Lua launch binding in a comment"
+ignores usr/share/omarchy/shell/a.js 'x = { omarchy = "files" }' "the same words in another language"
 
 # comments, in each language; but the metadata the omarchy command reads is not a comment
 ignores usr/bin/omarchy-x $'#!/bin/bash\n  # omarchy-update did this before' "a shell comment"
@@ -183,6 +193,7 @@ echo 'usr/share/omarchy/gallery.qml   # dev tool' > "$d/allow-b"
 out=$("$G" "$b" "$d/images.tsv" "$d/allow-b" 2>&1) && rc=0 || rc=$?
 assert_eq "$rc" 0 "branding: passes with the allowlist and a keep row (the wordmarks: test-branding-render.sh)"
 assert_contains "$out" "PASS: branding" "branding: and says so"
+assert_contains "$out" "0 wordmark(s), 1 reviewed picture(s)" "branding: and counts the pictures that are there, not the rows"
 echo 'usr/share/omarchy/stale.qml' >> "$d/allow-b"
 out=$("$G" "$b" "$d/images.tsv" "$d/allow-b" 2>&1) && rc=0 || rc=$?
 assert_eq "$rc" 1 "branding: a stale allowlist entry fails"

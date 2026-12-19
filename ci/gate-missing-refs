@@ -7,9 +7,17 @@
 #      same path joined to omarchyPath in QML) that the payload does not have. Findings are
 #      "path:usr/share/omarchy/...".
 # Whole-line and block comments are skipped, by the file's language; Markdown has none, and the
-# "# omarchy:" lines that the omarchy command reads are not comments. Not seen: a comment after
-# code on the same line is read as code, a command name built at run time is invisible, and a
-# path with a variable or a glob in it is not checked.
+# "# omarchy:" lines that the omarchy command reads are not comments. In Lua, two helpers of
+# default/hypr/helpers.lua build a name from a literal, and the gate follows them when the call is
+# on one line: { omarchy = "NAME args" } is omarchy-launch-NAME, and bind_toggle(KEYS,
+# "description", "NAME") is omarchy-toggle-NAME.
+# Limits:
+#   - any other name built at run time is invisible, such as "omarchy-runs-$service" in a shell
+#     loop over literals (omarchy-bar);
+#   - the spaced form is matched by the commands' file names, not by the group, name and alias
+#     metadata that the omarchy command also reads, and stops at a placeholder (<a|b>);
+#   - a comment after code on the same line is read as code;
+#   - a path with a variable or a glob in it is not checked.
 set -euo pipefail
 export LC_ALL=C
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); # shellcheck source=ci/lib-gate.sh
@@ -37,15 +45,21 @@ TREE = re.compile(r"""(?:\$OMARCHY_PATH(?![A-Za-z0-9_])|\$\{OMARCHY_PATH[^}]*\}|
                   r"""(/[^\s"'`;&|()<>,:]*)""")
 JOINED = re.compile(r"""(?:omarchyPath|env\("OMARCHY_PATH"\))\s*\+\s*(["'])(/[^"']*)\1(?!\s*\+)""")
 
+LAUNCH = re.compile(r"""\bomarchy\s*=\s*["']([a-z0-9-]+)""")
+TOGGLE = re.compile(r"""\bbind_toggle\(.*?,\s*"[^"]*"\s*,\s*"([a-z0-9-]+)\"""")
+
 C_LIKE = ("//", "/*", "*/")
 COMMENTS = {".qml": C_LIKE, ".js": C_LIKE, ".mjs": C_LIKE, ".ts": C_LIKE, ".json": C_LIKE,
             ".jsonc": C_LIKE, ".css": C_LIKE, ".lua": ("--", "--[[", "]]"), ".md": None}
 
 
+def language(path):
+    return os.path.splitext(re.sub(r"\.(tpl|sample)$", "", path))[1]
+
+
 def code_lines(path, text):
     """The lines of TEXT without whole-line and block comments."""
-    base = re.sub(r"\.(tpl|sample)$", "", path)
-    marks = COMMENTS.get(os.path.splitext(base)[1], ("#", None, None))
+    marks = COMMENTS.get(language(path), ("#", None, None))
     in_block = False
     for line in text.split("\n"):
         if marks:
@@ -68,6 +82,10 @@ def findings(path, text):
         for m in NAME.finditer(line):
             if m.group() in missing:
                 yield m.group()
+        if language(path) == ".lua":
+            built = ["omarchy-launch-" + x for x in LAUNCH.findall(line)]
+            built += ["omarchy-toggle-" + x for x in TOGGLE.findall(line)]
+            yield from (name for name in built if name in missing)
         for m in SPACED.finditer(line):
             words = m.group(1).split()
             for n in range(len(words), 0, -1):

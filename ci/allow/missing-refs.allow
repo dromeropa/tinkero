@@ -86,7 +86,6 @@ usr/share/omarchy/default/agents/skills/omarchy/hooks.md:omarchy-update
 usr/share/omarchy/default/agents/skills/omarchy/host.md:omarchy-reinstall-configs
 usr/share/omarchy/default/agents/skills/omarchy/hyprland.md:omarchy-device-keyboard-toprow
 usr/share/omarchy/default/agents/skills/omarchy/hyprland.md:omarchy-remove-preinstalls
-usr/share/omarchy/default/agents/skills/omarchy/hyprland.md:omarchy-toggle-fullscreen-desktop
 usr/share/omarchy/default/agents/skills/omarchy/shell.md:omarchy-dock
 usr/share/omarchy/default/agents/skills/omarchy/shell.md:omarchy-refresh-dock
 usr/share/omarchy/default/agents/skills/omarchy/system.md:omarchy-channel-set
@@ -124,6 +123,7 @@ usr/share/omarchy/default/hypr/apps/omarchy-shell.lua:omarchy-network-qr
 usr/share/omarchy/default/hypr/autostart.lua:omarchy-drive-automount
 usr/share/omarchy/default/hypr/autostart.lua:omarchy-provision-first-run
 usr/share/omarchy/default/hypr/autostart.lua:omarchy-provision-next-boot
+usr/share/omarchy/default/hypr/bindings/applications.lua:omarchy-launch-1password
 usr/share/omarchy/default/hypr/bindings/applications.lua:omarchy-launch-docker-tui
 usr/share/omarchy/default/hypr/bindings/utilities.lua:omarchy-notification-weather
 usr/share/omarchy/default/hypr/helpers.lua:omarchy-launch-or-focus-webapp

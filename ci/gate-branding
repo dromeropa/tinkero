@@ -52,12 +52,12 @@ is_wordmark() {
   got=$(magick "$1" -sample '384x216>' -depth 8 -format %c histogram:info:- 2>/dev/null | sort -rn | sed -nE '1,2s/.*#([0-9A-Fa-f]{6}).*/\1/p' | tr '[:lower:]' '[:upper:]' | sort)
   [[ -n $want && $want == "$got" ]]
 }
-bad=""; n=0
+bad=""; n=0; kept=0
 while IFS= read -r f; do
   rel=${f#"$tree"/}
   if [[ -n ${verdict[$rel]:-} ]]; then
     case ${verdict[$rel]} in
-      keep) [[ $(sha256sum "$f" | cut -d' ' -f1) == "${sha[$rel]}" ]] || bad+="  changed since it was reviewed: $rel"$'\n' ;;
+      keep) kept=$((kept + 1)); [[ $(sha256sum "$f" | cut -d' ' -f1) == "${sha[$rel]}" ]] || bad+="  changed since it was reviewed: $rel"$'\n' ;;
       *) bad+="  present but marked ${verdict[$rel]}: $rel"$'\n' ;;
     esac
   else
@@ -76,5 +76,5 @@ for p in "${!verdict[@]}"; do
 done
 if [[ -n $bad ]]; then echo "FAIL: wallpapers:"; printf '%s' "$bad"; rc=1; fi
 
-[[ $rc -eq 0 ]] && echo "PASS: branding (string literals, wallpaper names, $n wordmark(s), $(grep -vc '^#' "$images") reviewed pictures)"
+[[ $rc -eq 0 ]] && echo "PASS: branding (string literals, wallpaper names, $n wordmark(s), $kept reviewed picture(s))"
 exit $rc
