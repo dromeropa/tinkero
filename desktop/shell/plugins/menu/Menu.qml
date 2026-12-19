@@ -60,8 +60,8 @@ Item {
   property string defaultMenuPath: omarchyPath + "/default/omarchy/omarchy-menu.jsonc"
   property string userMenuPath: Quickshell.env("HOME") + "/.config/omarchy/extensions/omarchy-menu.jsonc"
   // Display language for the shipped rows. The code lives in
-  // ~/.config/omarchy/language (omarchy-language owns it); a missing file
-  // means English. The catalog at default/i18n/<code>/menu.json is applied
+  // ~/.config/omarchy/language; a missing file means English. The catalog at
+  // default/i18n/<code>/menu.json is applied
   // to the default items before the user extension merges on top, so a
   // user's own rows and retitles always win.
   property string language: "en"
@@ -148,7 +148,7 @@ Item {
   property bool searchDivider: false
   property int layoutSerial: 0
   // Menus whose rows carry long labels get the wide card.
-  readonly property var wideMenus: ({ "trigger.capture.screenrecord": true, "appearance.font": true, "update.kernel": true })
+  readonly property var wideMenus: ({ "trigger.capture.screenrecord": true, "appearance.font": true })
   property int cardWidth: Math.min(root.dmenuActive ? Style.space(root.dmenuWidth) : (root.wideMenus[root.activeMenu] === true ? Style.space(520) : Style.space(300)), panel.width - Style.gapsOut * 2)
   property int visibleRowsHeight: root.dmenuActive ? dmenuRowListHeight(layoutSerial, filterText) : rowListHeight(layoutSerial, filterText, searchDivider)
   property int cardHeight: root.dmenuActive
@@ -191,17 +191,12 @@ Item {
     Util.execDetached(command)
   }
 
-  function isSnapshotRow(itemId) {
-    var entry = root.item(itemId)
-    return !!(entry && entry.snapshotTitle)
+  function showsDetail(detail) {
+    return !!detail && (root.filterText || root.dmenuActive)
   }
 
-  function showsDetail(itemId, detail) {
-    return !!detail && (root.filterText || root.dmenuActive || root.isSnapshotRow(itemId))
-  }
-
-  function rowHeightForDetail(itemId, detail) {
-    return root.showsDetail(itemId, detail) ? root.detailRowHeight : root.baseRowHeight
+  function rowHeightForDetail(detail) {
+    return root.showsDetail(detail) ? root.detailRowHeight : root.baseRowHeight
   }
 
   // Height the card can devote to rows before running off the screen — or
@@ -247,7 +242,7 @@ Item {
       var row = rows[i]
       if (i > 0) total += root.rowSpacing
       if (row.section === "drilldown" && previousSection !== "drilldown") total += root.dividerHeight
-      total += root.rowHeightForDetail(row.itemId, row.detail)
+      total += root.rowHeightForDetail(row.detail)
       previousSection = row.section
       totals.push(total)
     }
@@ -267,7 +262,7 @@ Item {
     var total = 0
     for (var i = 0; i < rows.length; i++) {
       if (i > 0) total += root.rowSpacing
-      total += root.rowHeightForDetail(rows[i].itemId, rows[i].detail)
+      total += root.rowHeightForDetail(rows[i].detail)
       totals.push(total)
     }
 
@@ -370,32 +365,6 @@ Item {
         return value
       },
       actionFor: function(value) { return "omarchy-powerprofiles-set autodetect " + Util.shellQuote(value) }
-    },
-    // Kernel names are package names, the same in every language.
-    "kernels": {
-      script: "current=$(omarchy-kernel get 2>/dev/null); omarchy-kernel list 2>/dev/null | while read -r k; do [[ -z $k ]] && continue; printf '%s\\t%s\\t%s\\n' \"$k\" \"$k\" \"$current\"; done",
-      icon: "\uf17c",
-      volatile: true,
-      actionFor: function(value) { return "omarchy-kernel set " + Util.shellQuote(value) }
-    },
-    // systemd-boot's snapshot entries, newest first, as omarchy-boot-sync
-    // published them. Picking one boots it once; it can be restored from there.
-    // On Limine, omarchy-snapshot list asks sudo for snapper's table, which a
-    // menu has no terminal for.
-    "snapshots": {
-      script: "[[ $(omarchy-boot-backend) == systemd-boot ]] || exit 0; omarchy-snapshot list 2>/dev/null | while IFS=$'\\t' read -r n title; do [[ -z $n ]] && continue; printf '%s\\t%s\\t\\n' \"$title\" \"$n\"; done",
-      icon: "\udb80\udc6f",
-      volatile: true,
-      actionFor: function(value) { return "omarchy-launch-floating-terminal-with-presentation omarchy-snapshot boot " + Util.shellQuote(value) }
-    },
-    // Rows carry a fourth field (the English name) so searching "danish"
-    // finds the row labeled with its native name; mergeProviderRows turns
-    // it into an alias.
-    "languages": {
-      script: "current=$(omarchy-language 2>/dev/null); omarchy-language list 2>/dev/null | while IFS=$'\\t' read -r name code english; do [[ -z $code ]] && continue; printf '%s\\t%s\\t%s\\t%s\\n' \"$name\" \"$code\" \"$current\" \"$english\"; done",
-      icon: "\uf1ab",
-      volatile: true,
-      actionFor: function(value) { return "omarchy-language " + Util.shellQuote(value) }
     }
   })
 
@@ -479,8 +448,7 @@ Item {
       if (!line) continue
       var parts = line.split("\t")
       var rawLabel = parts[0] || ""
-      var titleParts = providerKey === "snapshots" ? MenuModel.snapshotTitleParts(rawLabel) : [rawLabel, ""]
-      var label = spec.labelFor ? spec.labelFor(titleParts[0]) : titleParts[0]
+      var label = spec.labelFor ? spec.labelFor(rawLabel) : rawLabel
       var value = parts[1] || parts[0] || ""
       var current = parts[2] || ""
       if (!label) continue
@@ -499,12 +467,11 @@ Item {
         label: label,
         title: "",
         target: "",
-        description: titleParts[1],
-        snapshotTitle: providerKey === "snapshots" ? rawLabel : "",
+        description: "",
         action: spec.actionFor(value),
         provider: "",
         aliases: [],
-        searchTerms: (parts[3] ? [parts[3]] : []).concat(label !== rawLabel ? [rawLabel] : []),
+        searchTerms: label !== rawLabel ? [rawLabel] : [],
         when: "",
         checked: "",
         disabled: "",
@@ -778,8 +745,7 @@ Item {
         if (!root.isDescendantOf(entry.id, active)) continue
         if (!root.matchesQuery(entry, query)) continue
 
-        var detail = root.isSnapshotRow(entry.id) && entry.description ? entry.description : root.parentPathFor(entry.id)
-        var row = root.displayRow(entry, detail, root.searchScore(entry, query))
+        var row = root.displayRow(entry, root.parentPathFor(entry.id), root.searchScore(entry, query))
         if (entry.parent === active) currentRows.push(row)
         else drilldownRows.push(row)
       }
@@ -1364,7 +1330,7 @@ Item {
   }
 
   // The language choice and its catalog are watched the same way, so
-  // picking a language under Setup retitles the menu with no shell restart.
+  // changing the language retitles the menu with no shell restart.
   FileView {
     id: languageFile
     path: root.languagePath
@@ -1716,7 +1682,7 @@ Item {
               readonly property bool hasIcon: row.icon.length > 0 || row.isApp
 
               width: ListView.view.width
-              height: root.rowHeightForDetail(row.itemId, row.detail)
+              height: root.rowHeightForDetail(row.detail)
               // Faded: the row is here to say the software is already
               // installed, not to be picked.
               opacity: row.disabled ? 0.4 : 1
@@ -1789,8 +1755,8 @@ Item {
                 id: contentColumn
                 anchors.left: row.hasIcon ? iconText.right : parent.left
                 anchors.leftMargin: row.hasIcon ? Style.space(6) : root.rowReservedBorderLeft + Style.space(18)
-                anchors.right: row.isApp ? uninstallButton.left : (root.isSnapshotRow(row.itemId) ? parent.right : trail.left)
-                anchors.rightMargin: root.isSnapshotRow(row.itemId) ? root.rowReservedBorderRight + Style.space(8) : Style.space(6)
+                anchors.right: row.isApp ? uninstallButton.left : trail.left
+                anchors.rightMargin: Style.space(6)
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Style.space(3)
 
@@ -1811,9 +1777,9 @@ Item {
                   width: parent.width
                   // A parent path's separator points along the reading direction.
                   text: Commons.I18n.rightToLeft && row.kind !== "dmenu" ? row.detail.replace(/ › /g, " ‹ ") : row.detail
-                  visible: root.showsDetail(row.itemId, row.detail)
+                  visible: root.showsDetail(row.detail)
                   color: root.foreground
-                  opacity: root.isSnapshotRow(row.itemId) ? 0.85 : 0.52
+                  opacity: 0.52
                   font.family: root.fontFamily
                   font.pixelSize: Style.font.bodySmall
                   elide: Text.ElideRight

@@ -8,7 +8,8 @@ if ! command -v node >/dev/null; then ok "skipped: node is not installed"; finis
 d=$(mktmp); mkdir -p "$d/bin" "$d/run"; export LOG=$d/log; : > "$LOG"
 model=$ROOT/desktop/shell/plugins/menu/MenuModel.js
 stub() { printf '#!/bin/bash\necho "%s $*" >> "$LOG"\n%s\n' "$1" "${2:-}" > "$d/bin/$1"; chmod +x "$d/bin/$1"; }
-stub rpm 'have="foot htop unmapped"; case $1 in -qa) printf "%s\n" $have ;; -q) [[ " $have " == *" $2 "* ]] ;; *) exit 2 ;; esac'
+stub rpm 'have=" foot htop unmapped "; [[ $1 == -q ]] || exit 2; shift; f="%{NAME}\n"; if [[ $1 == --qf ]]; then f=$2; shift 2; fi; rc=0
+for p in "$@"; do if [[ $have == *" $p "* ]]; then printf "${f//%\{NAME\}/$p}"; else echo "package $p is not installed"; rc=1; fi; done; exit $rc'
 stub flatpak 'have="org.signal.Signal"; case $1 in list) printf "%s\n" $have ;; info) [[ " $have " == *" $2 "* ]] ;; *) exit 2 ;; esac'
 stub pacman 'echo foot'; stub pacman-conf 'echo /var/lib/pacman'
 printf '# name\tkind\ttarget\nfoot\tdnf\tfoot\nsignal-desktop\tflatpak\torg.signal.Signal\nspotify\tflatpak\tcom.spotify.Client\nvim\tdnf\tvim-enhanced\nhtop\tnone\t-\nvi-renamed\tdnf\thtop\n' > "$d/map"

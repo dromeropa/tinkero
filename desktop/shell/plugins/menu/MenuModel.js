@@ -352,20 +352,12 @@ function leafIdFor(id) {
   return parts.length > 0 ? parts[parts.length - 1] : id
 }
 
-function snapshotTitleParts(title) {
-  var match = /^(Snapshot [0-9]+) \((.+)\)$/.exec(title)
-  if (!match) return [title, ""]
-  var separator = match[2].lastIndexOf(" · ")
-  if (separator < 0) return [match[1], match[2]]
-  return [match[1], match[2].slice(separator + 3) + " · " + match[2].slice(0, separator)]
-}
-
 function nameSearchText(entry) {
   if (!entry) return ""
   var aliases = []
   var values = (Array.isArray(entry.aliases) ? entry.aliases : []).concat(Array.isArray(entry.searchTerms) ? entry.searchTerms : [])
   for (var i = 0; i < values.length; i++) aliases.push(searchableToken(values[i]))
-  return [entry.label, entry.snapshotTitle || "", searchableToken(leafIdFor(entry.id)), aliases.join(" ")].join(" ").toLowerCase()
+  return [entry.label, searchableToken(leafIdFor(entry.id)), aliases.join(" ")].join(" ").toLowerCase()
 }
 
 function termInSearchWords(term, text) {
@@ -480,21 +472,14 @@ var GUARD_READERS = [
   "omarchy-bar get omarchy.clock format",
   "omarchy-bar get omarchy.clock verticalFormat",
   "omarchy-bar position",
-  "omarchy-boot-backend",
-  "omarchy-channel-current",
   "omarchy-default-agent",
   "omarchy-default-browser",
   "omarchy-default-editor",
   "omarchy-default-terminal",
   "omarchy-default-dictation",
-  "omarchy-dns",
-  "omarchy-dock background",
-  "omarchy-dock position",
-  "omarchy-dock visibility",
   "omarchy-hyprland-corners",
   "omarchy-hyprland-window-transparency",
   "omarchy-hyprland-workspace-layout-default",
-  "omarchy-region",
   "omarchy-shell notifications isDnd",
   "omarchy-toggle-nightlight --status"
 ]
@@ -506,72 +491,25 @@ var GUARD_READERS = [
 // them everywhere, including for no arguments at all (present is true of
 // nothing, missing is not).
 //
-// `pacman -Q` resolves a name through what installed packages provide, not
-// just what they are called -- with gvim installed it reports `vim` as
-// present -- so the set has to carry provides too, or `install.editor.vim`
-// comes back and offers to install what is already there. A version
-// constraint (`bash>=1`) is not a name any set can answer, so it goes to
-// pacman itself; no shipped guard writes one.
+// The guards name packages as Omarchy does. The set is what rpm and flatpak
+// have of the targets in Tinkero's package map, turned back into those names,
+// so a name is in it exactly when omarchy-pkg-present finds the package. A name
+// the map gives to neither (kind `none`), or doesn't hold, is never present.
 //
-// `pacman -Qi` wraps a long list across continuation lines whenever COLUMNS
-// is set in the environment, which a login shell may well have done, so the
-// parser follows the indented lines rather than reading the first one and
-// dropping half of what is installed.
-//
-// Building the set is most of the batch's runtime (~75ms of `-Qi` over a
-// thousand packages), yet it only changes when a transaction does. So it is
-// kept in $XDG_RUNTIME_DIR, stamped with the local database directory's
-// identity and change times: every install, removal and upgrade adds, removes
-// or renames a `name-version` entry there, which moves them. A set is stored
-// only from a build no transaction can have overlapped -- the same stamp
-// before and after, and no db.lck at either end -- so a half-written database
-// is never what gets remembered. The stamp and the set are read through one
-// descriptor, so a writer replacing the file mid-read cannot pair one stamp
-// with another set.
-//
-// A build that failed is used for this run, as before, but never stored:
-// only when both queries succeed does it end with a `/` line, which no
-// package name can contain.
-//
-// The database is wherever pacman.conf's DBPath puts it, so pacman-conf
-// names the directory the stamp and lock are read from; one that cannot be
-// named is never cached.
-function guardPackageSnapshot() {
-  var build = '{ set -o pipefail; pacman -Qq && LC_ALL=C pacman -Qi'
-    + " | awk '/^[A-Za-z]/ { provides = ($0 ~ /^Provides/); sub(/^[^:]*: /, \"\") }"
-    + ' provides && $0 != "None" { n = split($0, p, " ");'
-    + ' for (i = 1; i <= n; i++) { sub(/[<>=].*/, "", p[i]); print p[i] } }\' && echo /; } 2>/dev/null'
-  var stamp = 'stat -c "%d:%i:%.9Y:%.9Z" -- "$__omarchy_pkg_db/local" 2>/dev/null'
-
-  return '__omarchy_pkg_db=${OMARCHY_PACMAN_DB_PATH:-$(pacman-conf DBPath 2>/dev/null)} || __omarchy_pkg_db=""\n'
-    + '__omarchy_pkg_db=${__omarchy_pkg_db%/}\n'
-    + '__omarchy_pkg_cache=${XDG_RUNTIME_DIR:+$XDG_RUNTIME_DIR/omarchy-menu-packages}\n'
-    + '__omarchy_pkg_stamp=""\n'
-    + '[[ -z $__omarchy_pkg_db ]] || __omarchy_pkg_stamp=$(' + stamp + ') || __omarchy_pkg_stamp=""\n'
-    + '__omarchy_pkg_names=()\n'
-    + 'if [[ -n $__omarchy_pkg_cache && -n $__omarchy_pkg_stamp ]]'
-    + ' && { IFS= read -r __omarchy_pkg_line && [[ $__omarchy_pkg_line == "$__omarchy_pkg_stamp" ]]'
-    + ' && mapfile -t __omarchy_pkg_names; } 2>/dev/null <"$__omarchy_pkg_cache"; then :\n'
-    + 'else\n'
-    + '  __omarchy_pkg_names=()\n'
-    + '  [[ ! -e $__omarchy_pkg_db/db.lck ]] || __omarchy_pkg_stamp=""\n'
-    + '  mapfile -t __omarchy_pkg_names < <(' + build + ')\n'
-    + '  if ((${#__omarchy_pkg_names[@]})) && [[ ${__omarchy_pkg_names[-1]} == "/" ]]; then unset "__omarchy_pkg_names[-1]"; else __omarchy_pkg_stamp=""; fi\n'
-    + '  if [[ -n $__omarchy_pkg_cache && -n $__omarchy_pkg_stamp && ! -e $__omarchy_pkg_db/db.lck ]]'
-    + ' && [[ $(' + stamp + ') == "$__omarchy_pkg_stamp" ]]; then\n'
-    + '    { printf "%s\\n" "$__omarchy_pkg_stamp" "${__omarchy_pkg_names[@]}" >"$__omarchy_pkg_cache.$$"'
-    + ' && mv -f -- "$__omarchy_pkg_cache.$$" "$__omarchy_pkg_cache"; } 2>/dev/null'
-    + ' || rm -f -- "$__omarchy_pkg_cache.$$" 2>/dev/null || :\n'
-    + '  fi\n'
-    + 'fi\n'
-}
-
+// rpm is asked for the map's packages by name: listing all that is installed
+// takes it seconds, this a tenth of one. That is quick enough to ask anew for
+// every batch, so nothing is kept that could go out of date.
 function guardHelpers() {
-  return 'declare -A __omarchy_pkgs=()\n'
-    + guardPackageSnapshot()
-    + 'for __omarchy_pkg in "${__omarchy_pkg_names[@]}"; do __omarchy_pkgs[$__omarchy_pkg]=1; done\n'
-    + '__omarchy_pkg_has() { [[ -n ${__omarchy_pkgs[$1]-} ]] && return 0; '
-    + '[[ $1 == *[\\<\\>=]* ]] && { pacman -Q "$1" &>/dev/null; return; }; return 1; }\n'
+  return 'declare -A __omarchy_pkgs=() __omarchy_installed=()\n'
+    + '__omarchy_map=${TINKERO_PKGMAP:-/usr/share/tinkero/pkgmap.tsv}\n'
+    + "mapfile -t __omarchy_rpms < <(awk -F'\\t' '$2 == \"dnf\" { print $3 }' \"$__omarchy_map\" 2>/dev/null)\n"
+    + 'while IFS= read -r __omarchy_pkg; do __omarchy_installed[$__omarchy_pkg]=1; done < <(\n'
+    + '  rpm -q --qf "dnf:%{NAME}\\n" "${__omarchy_rpms[@]}" 2>/dev/null\n'
+    + '  flatpak list --columns=application 2>/dev/null | sed "s/^/flatpak:/")\n'
+    + "while IFS=$'\\t' read -r __omarchy_pkg __omarchy_kind __omarchy_target; do\n"
+    + '  [[ -z ${__omarchy_installed[$__omarchy_kind:$__omarchy_target]-} ]] || __omarchy_pkgs[$__omarchy_pkg]=1\n'
+    + 'done 2>/dev/null <"$__omarchy_map" || :\n'
+    + '__omarchy_pkg_has() { [[ -n ${__omarchy_pkgs[$1]-} ]]; }\n'
     + 'omarchy-pkg-present() { local p; for p in "$@"; do __omarchy_pkg_has "$p" || return 1; done; return 0; }\n'
     + 'omarchy-pkg-missing() { local p; for p in "$@"; do __omarchy_pkg_has "$p" || return 0; done; return 1; }\n'
     + 'omarchy-cmd-present() { local c; for c in "$@"; do command -v "$c" &>/dev/null || return 1; done; return 0; }\n'
@@ -631,8 +569,8 @@ function guardLine(id, tag, expression) {
 // a few dozen separate programs (hardware probes, systemctl, the screen
 // recorder's status), each waiting on its own process start rather than on
 // a core, so running them side by side is where the time comes back. Eight
-// took the shipped menu's batch from ~400ms to ~160ms on a 32-thread desktop
-// (~195ms to ~55ms once the package set was cached); more stopped paying.
+// took Omarchy's own menu from ~400ms to ~160ms on a 32-thread desktop; more
+// stopped paying.
 var GUARD_GROUPS = 8
 
 // One bash script for every `when:`, `checked:` and `disabled:` in the menu,
@@ -797,7 +735,6 @@ if (typeof module !== "undefined") {
     labelFor: labelFor,
     searchableToken: searchableToken,
     leafIdFor: leafIdFor,
-    snapshotTitleParts: snapshotTitleParts,
     nameSearchText: nameSearchText,
     termInSearchWords: termInSearchWords,
     descriptionTextMatches: descriptionTextMatches,

@@ -220,15 +220,6 @@ usr/share/omarchy/shell/plugins/README.md:omarchy-dock
 usr/share/omarchy/shell/plugins/README.md:omarchy-setup-security-fingerprint-enroll
 usr/share/omarchy/shell/plugins/clipboard/capture.sh:omarchy-language
 usr/share/omarchy/shell/plugins/image-picker/ImagePicker.qml:omarchy-theme-bg-boot-intro
-usr/share/omarchy/shell/plugins/menu/Menu.qml:omarchy-boot-backend
-usr/share/omarchy/shell/plugins/menu/Menu.qml:omarchy-kernel
-usr/share/omarchy/shell/plugins/menu/Menu.qml:omarchy-language
-usr/share/omarchy/shell/plugins/menu/Menu.qml:omarchy-snapshot
-usr/share/omarchy/shell/plugins/menu/MenuModel.js:omarchy-boot-backend
-usr/share/omarchy/shell/plugins/menu/MenuModel.js:omarchy-channel-current
-usr/share/omarchy/shell/plugins/menu/MenuModel.js:omarchy-dns
-usr/share/omarchy/shell/plugins/menu/MenuModel.js:omarchy-dock
-usr/share/omarchy/shell/plugins/menu/MenuModel.js:omarchy-region
 usr/share/omarchy/shell/plugins/panels/clock/BarWidget.qml:omarchy-menu-timezone
 usr/share/omarchy/shell/plugins/polkit/PolkitAgent.qml:omarchy-drive-unlock
 usr/share/omarchy/shell/services/AppLibrary.qml:omarchy-launch-versions
