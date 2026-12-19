@@ -265,7 +265,6 @@ bin/omarchy-theme-set-herdr-app	bin/omarchy-theme-set-herdr-app	v4.6.1	c677c72c2
 bin/omarchy-theme-set-herdr-machines	bin/omarchy-theme-set-herdr-machines	v4.6.1	098300398efacb2a5d75b98355f0162eda92a0930fc29ad0627b5efecf2e0822
 bin/omarchy-theme-set-hunk	bin/omarchy-theme-set-hunk	v4.6.1	6d2925a8fe3c1096443ef3f19dd5b168e82d39fe731ddf2a71ddc8e822f815ce
 bin/omarchy-theme-set-pi	bin/omarchy-theme-set-pi	v4.6.1	cbee4837e2f329bf91f1e269a5b3a7b6f4db08afa432d48130c2c8351d40635a
-bin/omarchy-theme-set-qt	bin/omarchy-theme-set-qt	v4.6.1	4f0afb2fc9763c4b75d3d731e7c5b21fd8a04b466c34dfc8f5324fb143cfbc67
 bin/omarchy-theme-set-templates	bin/omarchy-theme-set-templates	v4.6.1	0cd4396c9446af0ec12895507ae79492f1d18513fc6ccc575934b5acc55a55eb
 bin/omarchy-theme-set-tmux	bin/omarchy-theme-set-tmux	v4.6.1	f8942bd4719d5a0367fa723f50d2e12b876872b28c306b1e9dd50045731c0798
 bin/omarchy-theme-set-vscode	bin/omarchy-theme-set-vscode	v4.6.1	a2231019a576efc810c9cbbaa094a6d4156229a43a4f1e2ca87170e44ced5d9d
@@ -319,7 +318,6 @@ config/omarchy/shell.json	config/omarchy/shell.json	v4.6.1	b9e7f983d61aa3a386b2e
 config/omarchy/themed/alacritty.toml.tpl.sample	config/omarchy/themed/alacritty.toml.tpl.sample	v4.6.1	711f4956e879e5b99828dd1c720179444cc415670569e10356c0a05980a314f8
 config/opencode/cli.json	config/opencode/cli.json	v4.6.1	628bc6aaaaeee516abc64f632b6d84f3bd49728d6fb92b48b3beb083ada998de
 config/opencode/opencode.json	config/opencode/opencode.json	v4.6.1	255fa864ea403402686125c9e1c080abb90ce21e60cc62b0fa45d357cbdaf269
-config/qtengine/config.json	config/qtengine/config.json	v4.6.1	7cce13923ffdfda85d03f0c9b18e0634aadbd4a0082148e97104e31695c25c9c
 config/starship.toml	config/starship.toml	v4.6.1	b17c9b5f096fc125e97050e359171c6011d6b3c7d7e9ac28f630e75b4d4bb9db
 config/tmux/tmux.conf	config/tmux/tmux.conf	v4.6.1	d3eeec762196b3132d4b187ed2eb95d113cea698a3833fe87a0f60df6e38e544
 config/wireplumber/wireplumber.conf.d/bluetooth-a2dp-autoconnect.conf	config/wireplumber/wireplumber.conf.d/bluetooth-a2dp-autoconnect.conf	v4.6.1	825aa71689d2157980344283a76f34b5079d366a4dc359f7c151077e166a5631
@@ -482,7 +480,6 @@ default/themed/hyprland.lua.tpl	default/themed/hyprland.lua.tpl	v4.6.1	dbe746fa7
 default/themed/kitty.conf.tpl	default/themed/kitty.conf.tpl	v4.6.1	c0beecce94323f45e0fb1638f6a38a9adba3c4b9b7d2f492c7aec10ff922df21
 default/themed/neovim.lua.tpl	default/themed/neovim.lua.tpl	v4.6.1	1d0ab56ef98748326e52b4bdb4d01018415a2bcd150fe75d42ce8ca35dc70a91
 default/themed/pi.json.tpl	default/themed/pi.json.tpl	v4.6.1	a8f9747acbbb9df9b37832acb5b70a55ba3eb508ec627304e4f9926b48e18703
-default/themed/qtengine.colors.tpl	default/themed/qtengine.colors.tpl	v4.6.1	0715313f7e3e157f295d29af2684f27e9d2d48cbda026992703f746f0052017d
 default/themed/shell.toml.tpl	default/themed/shell.toml.tpl	v4.6.1	38461c50c432b7332a3f59673536e8a784745bf678c58dfa3dcae7e4a91196b3
 default/themed/vscode-theme.json.tpl	default/themed/vscode-theme.json.tpl	v4.6.1	a2527429d71b838b742414e57b4c652bb2a3580d9587ab32c42b27ab58b72927
 default/uwsm/default	default/uwsm/default	v4.6.1	ffe78f04e05b5ef2e14ff981cd432e36b78184ef641d4264756ec64619db6c3f

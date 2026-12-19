@@ -345,6 +345,11 @@ assert_contains "$(cat "$LOG")" "omarchy-notification-send -u critical" "transco
 lacks "$(cat "$LOG")" "Saved and copied" "transcode, ffmpeg fails: does not say that it is saved"
 stub magick 'exit 1'; transcode "$d/home/a.png" jpg low; assert_contains "$(cat "$LOG")" "omarchy-notification-send -u critical" "transcode, magick fails: notifies"
 unset ENCODERS; stub magick; rm "$d/bin"/{omarchy-*,hyprpicker,slurp,wl-copy,grim,tesseract,gpu-screen-recorder,file,ffmpeg}
+# --- Qt: its own portal theme, which every Qt has, with the icons that GTK uses
+env_lua=$(code "$D/default/hypr/envs.lua")
+assert_contains "$env_lua" 'hl.env("QT_QPA_PLATFORMTHEME", "xdgdesktopportal")' "Qt follows the portal's light or dark"
+assert_contains "$env_lua" 'hl.env("QT_QPA_SYSTEM_ICON_THEME", "Adwaita")' "Qt uses Adwaita's icons"
+assert_eq "$(grep -rlE 'qtengine|omarchy-theme-set-qt' "$D" | paste -sd' ')" "" "nothing names the Qt theme that Fedora does not have"
 assert_no_path "$D/etc/mise/conf.d/omarchy-tools.toml" "mise: only the file that ships is held"
 
 rm -rf "$d"; finish
