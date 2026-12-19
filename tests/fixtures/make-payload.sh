@@ -22,8 +22,6 @@ echo '# fixture skill' > "$o/default/agents/skills/omarchy/SKILL.md"
 echo '# fixture skill' > "$o/default/agents/skills/diagnose-crash/SKILL.md"
 printf '[Desktop Entry]\nName=Foot\nExec=foot\n' > "$o/applications/foot.desktop"
 printf '[Desktop Entry]\nName=Disk Usage\nExec=xdg-terminal-exec -e dua\n' > "$o/applications/Disk Usage.desktop"
-printf '[Desktop Entry]\nName=YouTube\nExec=omarchy-launch-webapp https://youtube.com/\n' > "$o/applications/YouTube.desktop"
-printf '[Desktop Entry]\nName=HEY\nExec=omarchy-webapp-handler-hey %%u\n' > "$o/applications/HEY.desktop"
 # leaf NAME FILE [EXTRA]: a stand-in for an install/user leaf; it logs its name and the two
 # variables the real leaves care about, then runs EXTRA (used to make one leaf fail on demand).
 leaf() {

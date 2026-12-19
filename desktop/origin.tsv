@@ -105,7 +105,6 @@ bin/omarchy-hw-display	bin/omarchy-hw-display	v4.6.1	15f303a2f274eb765c72074448c
 bin/omarchy-hw-external-monitors	bin/omarchy-hw-external-monitors	v4.6.1	fd0b29d786a77c7b5913375d781c27ca3bd496d0c5e5d139de7831ec3fb6008f
 bin/omarchy-hw-fingerprint	bin/omarchy-hw-fingerprint	v4.6.1	a987402bc7f5e11355a4ec8dc395a9d27bbfae3ea60ad6987c0829d0875b582f
 bin/omarchy-hw-hybrid-gpu	bin/omarchy-hw-hybrid-gpu	v4.6.1	46008a99f2b088e8570affcd78416049be87c57300e3846ee55b63584e5880ff
-bin/omarchy-hw-intel	bin/omarchy-hw-intel	v4.6.1	b9a9de41dcfcd3b69ad6f2c0b9effa8301b007e017cd6656a5a9a512d56e3fdd
 bin/omarchy-hw-laptop	bin/omarchy-hw-laptop	v4.6.1	44a66001326d14bdc2cd3929b84c5270547d923ddf42652d635e6cf68fcf5602
 bin/omarchy-hw-laptop-closed	bin/omarchy-hw-laptop-closed	v4.6.1	e6dab3c5b435c84e764dfa2e7e5cbbb5beee5949da418e50f8bafc7e91757e3c
 bin/omarchy-hw-match	bin/omarchy-hw-match	v4.6.1	60e1696b6e0fec73090b92545c7e7ec8fbb01006f635941100e26ff350681516
@@ -113,7 +112,6 @@ bin/omarchy-hw-nvidia	bin/omarchy-hw-nvidia	v4.6.1	ba31a52afa37149fced22fd7db7cf
 bin/omarchy-hw-nvidia-display	bin/omarchy-hw-nvidia-display	v4.6.1	5364c9e88e5c964da3fb1c23a97ef5f44b73c220eab1ef6084d9c9641258d62e
 bin/omarchy-hw-nvidia-gsp	bin/omarchy-hw-nvidia-gsp	v4.6.1	afcc8facc11e3a628b054071dae4647f5d73f044f5c231501ffa36c3075b0847
 bin/omarchy-hw-nvidia-without-gsp	bin/omarchy-hw-nvidia-without-gsp	v4.6.1	6b863b07420aa4aedf15cdfba056b6a702c628ba132bc37ce7bc0b5ce937479a
-bin/omarchy-hw-platform	bin/omarchy-hw-platform	v4.6.1	5f947205442e8be9f9d163d10767990694c09f0e74e4fc9fcbc41daed25ed1d2
 bin/omarchy-hw-recover-internal-monitor	bin/omarchy-hw-recover-internal-monitor	v4.6.1	7ca3abc6091e60387d8cc049311398022ebb96c14c12af66823bb847b54db4e8
 bin/omarchy-hw-software-rendering	bin/omarchy-hw-software-rendering	v4.6.1	1a90b165b40d31f77ed880c3f04a466f6e7f0721171a13a7dfb9553fddda90c6
 bin/omarchy-hw-touchpad	bin/omarchy-hw-touchpad	v4.6.1	aebdbd8192772a5ad99b21dd71b3d7febc6f9de55172fa8ea30070e9ab439d11
@@ -146,10 +144,8 @@ bin/omarchy-hyprland-toggle-disabled	bin/omarchy-hyprland-toggle-disabled	v4.6.1
 bin/omarchy-hyprland-toggle-enabled	bin/omarchy-hyprland-toggle-enabled	v4.6.1	9e00dfd49ffdea12c25ccd1e84654aeb168a2222bb8fb09cb38509d0d937df35
 bin/omarchy-hyprland-window-close-all	bin/omarchy-hyprland-window-close-all	v4.6.1	e646c7cfc3157bbbee48e6e0a2c298a59a8c2dfff74b4785418a2fd286221cd0
 bin/omarchy-hyprland-window-gaps-toggle	bin/omarchy-hyprland-window-gaps-toggle	v4.6.1	3f880af65a33717a0fa39b6a24c7642cc203c807f28c6e7bd21c508a57dd0699
-bin/omarchy-hyprland-window-minimize	bin/omarchy-hyprland-window-minimize	v4.6.1	04003db49edd3fd0300285e800c09151456b68511e3c45efd25e68de25695a20
 bin/omarchy-hyprland-window-pop	bin/omarchy-hyprland-window-pop	v4.6.1	3fd7c8b2483b0f725dd0cd0f76b9a06998fca6ccdb0bdb31960290bc0976c346
 bin/omarchy-hyprland-window-single-square-aspect-toggle	bin/omarchy-hyprland-window-single-square-aspect-toggle	v4.6.1	34df622cc3fa3c79d80eb2a5d72565b7a7d73596ec0b4accc03b3ba4c310f5f3
-bin/omarchy-hyprland-window-tile	bin/omarchy-hyprland-window-tile	v4.6.1	a5956635f3ce237157538be3c5a7cf25a440f1e9332213f520a5a0bf9171aaa7
 bin/omarchy-hyprland-window-tiled-fullscreen-toggle	bin/omarchy-hyprland-window-tiled-fullscreen-toggle	v4.6.1	b5bf5e5eab1e220b58b7c5aae0c246141b2d80837d28fdadbd47899f909285d2
 bin/omarchy-hyprland-window-transparency	bin/omarchy-hyprland-window-transparency	v4.6.1	ad9a41e735df33c2e4debcbc175dca6958cfc2264f265fdaced6a5bdb91ce986
 bin/omarchy-hyprland-window-transparency-toggle	bin/omarchy-hyprland-window-transparency-toggle	v4.6.1	17cfc229ef2a38fff0360ed5a7c12ce844252899e88682039c010bcc90e8e5e3
@@ -229,7 +225,6 @@ bin/omarchy-restart-terminal	bin/omarchy-restart-terminal	v4.6.1	06042c7982a1882
 bin/omarchy-restart-tmux	bin/omarchy-restart-tmux	v4.6.1	fce7ae138a2faf1578690e220d72c1ee171e724124445abe3ebd1218fbc6f8f9
 bin/omarchy-restart-wifi	bin/omarchy-restart-wifi	v4.6.1	8b6b23afba9ffc6a012065aedb5c03c7b8be9a37ae665f923a7c1c16c74f373d
 bin/omarchy-restart-xcompose	bin/omarchy-restart-xcompose	v4.6.1	198ad3ca97cf3decdf299609406f77f18e20bdd22aafc029f74612c2e690a489
-bin/omarchy-runs-browser	bin/omarchy-runs-browser	v4.6.1	f0e0f74e4047b6faa9c9530b44215713d03eccd7355371c74f6331433fb072a5
 bin/omarchy-runs-hyprsunset	bin/omarchy-runs-hyprsunset	v4.6.1	f427f692e0b4d00dfe17e5fa51feb86978d4e2e93e8aa681d3544f7d59ce2889
 bin/omarchy-setup-input	bin/omarchy-setup-input	v4.6.1	287c81ae4a45ac93f8411db1d9e9d3a1f02e1349b8c6062977e8c3cd3ab24844
 bin/omarchy-setup-keyboard	bin/omarchy-setup-keyboard	v4.6.1	4eaac292c7b08931311c5ec6e958017c71708f0c6b6af6f9f240e7324fab181f
@@ -247,7 +242,6 @@ bin/omarchy-system-lock	bin/omarchy-system-lock	v4.6.1	c9821a3e48e85b5ad557d7113
 bin/omarchy-system-sleep-lock	bin/omarchy-system-sleep-lock	v4.6.1	b75fde02825c5bb15b6300849263c89363a165605a850bb03bb7e772ce87a025
 bin/omarchy-system-sleep-monitor	bin/omarchy-system-sleep-monitor	v4.6.1	45a5beb17600ed9515a796fe450c22a5a547d4f024c1356191f89446dba8c737
 bin/omarchy-system-wake	bin/omarchy-system-wake	v4.6.1	fb938c20587b91e07d8870a3b85b697ee1502482dd7c2caa816720f8f8062962
-bin/omarchy-theme-available	bin/omarchy-theme-available	v4.6.1	8c110d9e05168baf2c734e76d129fcd6d099b0f6cdbbb7cbf14f50f8aa866c0d
 bin/omarchy-theme-bg-cache	bin/omarchy-theme-bg-cache	v4.6.1	c7f5351abef1a338cf624ba5713ae75a59114ab8494f07db8de7d85374e7b17e
 bin/omarchy-theme-bg-generate	bin/omarchy-theme-bg-generate	v4.6.1	84dce0008400a8f1041155d2444faabed667373a2fd76ecb2f5c5e63e8604f0a
 bin/omarchy-theme-bg-next	bin/omarchy-theme-bg-next	v4.6.1	0918f4e1770ce3bd734ce68d44c21435b03bf91d3984b7807f0eaef6266dccfd
@@ -400,7 +394,6 @@ default/gtk/glass.css	default/gtk/glass.css	v4.6.1	12d010ba27b0077302dddb3ac34bc
 default/herdr-app/keys.json	default/herdr-app/keys.json	v4.6.1	63bd2451d307d20dace25c6bb9f165a58832a5e4a999d632263670a4478d7167
 default/hypr/apps.lua	default/hypr/apps.lua	v4.6.1	8ee28e1d172bc192913ff26ae639eb9192772f7994cb922af1ce3430890a71b9
 default/hypr/apps/browser.lua	default/hypr/apps/browser.lua	v4.6.1	3530e4d8d8c100f3ae6273d4461ef8209c76153430390c4d6106c29a4940dea3
-default/hypr/apps/captive-portal.lua	default/hypr/apps/captive-portal.lua	v4.6.1	3e3df1a553b67ea88279aab46d54bd07f1c014d235c3300d61e86f7ad0cb89b3
 default/hypr/apps/jetbrains.lua	default/hypr/apps/jetbrains.lua	v4.6.1	f18d1eefdf07802caf8fc261d0d9a2230598885481f7683e94fcfa10a76fd3c2
 default/hypr/apps/localsend.lua	default/hypr/apps/localsend.lua	v4.6.1	483ac9e7545331a4773d70a0b3924ec4c1d080d65bbd308d8b69f4c221ddc0d6
 default/hypr/apps/omarchy-shell.lua	default/hypr/apps/omarchy-shell.lua	v4.6.1	35d73fc833e1a5b66c34022bcdb53986dab18fb0e71bb2ef41b5e24a4e32e951
@@ -450,7 +443,6 @@ default/hypr/toggles/single-window-aspect-ratio.lua	default/hypr/toggles/single-
 default/hypr/toggles/window-glassy.lua	default/hypr/toggles/window-glassy.lua	v4.6.1	e1a00e82c6da5a93ce1f277d2fdb21fd98ef2b36f42129597f5276b528659f5b
 default/hypr/toggles/window-no-gaps.lua	default/hypr/toggles/window-no-gaps.lua	v4.6.1	22d43e72bf5b38e64b82409961c292329997c314f6c8a418b10b19c2193b1dc8
 default/hypr/toggles/window-opaque.lua	default/hypr/toggles/window-opaque.lua	v4.6.1	4dd3f3f2435ee7aa4f958fd7b4c3511215976eb7c29e34983b090ab239562f62
-default/hypr/wide-gamut.lua	default/hypr/wide-gamut.lua	v4.6.1	150c305a1e03e64142f9fc20753f55e79943c920046c344af33bdff51156ba91
 default/hypr/windows.lua	default/hypr/windows.lua	v4.6.1	3a450ff823c82c3af9116beeb66b3589ce4c1fd84a354573a57c6c781a5c2764
 default/hypr/workspace-layouts.lua	default/hypr/workspace-layouts.lua	v4.6.1	5ca6371ef929987ab2a3da2858451cc5243f03666ceb69471edb8b3647bc9b89
 default/hypr/workspace-modes.lua	default/hypr/workspace-modes.lua	v4.6.1	9fb7f3a8cb4d415954e77859ba0d0716cf3432131c77978b97b825cc172170d8
@@ -500,7 +492,6 @@ default/wireplumber/wireplumber.conf.d/alsa-soft-mixer.conf	default/wireplumber/
 default/xcompose	default/xcompose	v4.6.1	ab1881be9c1e54c2a12f5bf028ab71774edad39645d7fa1255aa6ea830129b17
 default/xdg-terminal-exec/hyprland-xdg-terminals.list	default/xdg-terminal-exec/hyprland-xdg-terminals.list	v4.6.1	0010e9cd39a2cafd7b25a48be7189baec19ef8e5117007e574cd0ecb98f11a15
 etc/fastfetch/config.jsonc	etc/fastfetch/config.jsonc	v4.6.1	160a4bb5c7a74d077580a9578d9702723d9d37200c7acb331e92e064cc128758
-etc/mise/conf.d/omarchy-tools.toml	etc/mise/conf.d/omarchy-tools.toml	v4.6.1	0a7098d2e71a6329c58c91c20aa0bd8ad41c5818491327911ed785d3b9705030
 etc/mise/conf.d/omarchy.toml	etc/mise/conf.d/omarchy.toml	v4.6.1	d6244e7d28cfbf6fd2f893aee2ad69e89e9efd715b1872dd57a5671d86cddaba
 icon.png	icon.png	v4.6.1	edd69e61d711d8b423555f27a5afc64935c299f6e7f779112d2ce970ec0236e4
 icon.txt	icon.txt	v4.6.1	5fe8adced2fe67e410e177477a7272d1807b3fedc81fbc3f030dd479bc046b76
@@ -770,7 +761,6 @@ shell/services/desktop-entries.sh	shell/services/desktop-entries.sh	v4.6.1	a8282
 shell/shell.qml	shell/shell.qml	v4.6.1	a4b943244aa023c10f1af4dc933d86903e7b2adc2540326b9031f6b64a8608f2
 shell/startup-cover.qml	shell/startup-cover.qml	v4.6.1	b935362ca881daab0d3447e0c71293ff0cd8b35c262db60eb14c77778454dd04
 themes/anduril-bluechip/colors.toml	themes/anduril-bluechip/colors.toml	v4.6.1	9eb8f05b412c5bb69ed0f2f2d18557529aceeda9f6d5742cc7dc2223dc2538ba
-themes/anduril-bluechip/hardware	themes/anduril-bluechip/hardware	v4.6.1	9975851f9b0bcd4993467488711f9dbb8faaa88f0c365de2c86ffa47ce8d6174
 themes/anduril-bluechip/preview.png	themes/anduril-bluechip/preview.png	v4.6.1	7ca00c7884482f859a9598941e2a5e0f1758e2ce2d1dd8e64bac6ab0736f00ae
 themes/catppuccin-latte/colors.toml	themes/catppuccin-latte/colors.toml	v4.6.1	3de54d9e4f696d9945ff43f5fcbf0847b74ca2f8994f88aaf7e7920e6596cecf
 themes/catppuccin-latte/neovim.lua	themes/catppuccin-latte/neovim.lua	v4.6.1	84e7f929bd414fdd04051dbdf46052cea228b4da4cea074aa3a4084bce21a26d

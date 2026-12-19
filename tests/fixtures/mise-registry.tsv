@@ -1,0 +1,16 @@
+# The mise tools omarchy-install-ai-cli uses: name<TAB>backends, as 'mise registry' prints them
+# (mise 2026.9.5 on Fedora 45). A new agent needs its row here, from that command.
+agy	aqua:google-antigravity/antigravity-cli
+amp	npm:@ampcode/cli
+claude	aqua:anthropics/claude-code http:claude
+codex	aqua:openai/codex npm:@openai/codex
+copilot	aqua:github/copilot-cli github:github/copilot-cli npm:@github/copilot
+crush	aqua:charmbracelet/crush
+cursor-agent	http:cursor-agent
+grok	http:grok aqua:x.ai/cli/grok
+muse	http:muse
+node	core:node
+oh-my-pi	github:can1357/oh-my-pi
+opencode	aqua:anomalyco/opencode
+pi	aqua:earendil-works/pi github:earendil-works/pi npm:@earendil-works/pi-coding-agent
+qwen	npm:@qwen-code/qwen-code

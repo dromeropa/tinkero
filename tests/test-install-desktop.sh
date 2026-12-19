@@ -68,7 +68,7 @@ done
 # the real desktop/
 D=$ROOT/desktop
 assert_eq "$(grep -rl '\[Install\]' "$D/default/systemd/user" "$ROOT/systemd")" "" "no unit has an [Install] section"
-for c in pkg-add pkg-drop pkg-present pkg-missing setup-security-fingerprint remove-security-fingerprint; do
+for c in pkg-add pkg-drop pkg-present pkg-missing setup-security-fingerprint remove-security-fingerprint install-ai-cli version; do
   if [[ -x $D/bin/omarchy-$c ]]; then ok "omarchy-$c is in desktop/bin"; else not_ok "omarchy-$c is in desktop/bin"; fi
   assert_eq "$(grep -c "^bin/omarchy-$c"$'\t' "$D/origin.tsv")" 0 "omarchy-$c is Tinkero's own: no origin row"
 done

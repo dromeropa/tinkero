@@ -10,21 +10,9 @@ end
 
 o.shell_quote = shell_quote
 
--- Chromium-based browsers. Rule classes match the whole name, so their web apps
+-- Chromium-based browsers. Rule classes match the whole name, so web apps
 -- (chrome-<host>_<path>-<profile>) aren't included.
 o.chromium_browsers = "((google-)?[cC]hrom(e|ium)|[bB]rave-(browser|origin)|[mM]icrosoft-edge|Vivaldi-stable|helium)"
-
--- Apps that draw their own header with a close button: those browsers.
--- Floating workspaces give them no titlebar, except a browser set to use the
--- system title bar, which then has no frame of its own. Web apps keep theirs,
--- having no tab strip to drag the window by. GTK apps with a header bar are not
--- here: Omarchy's empty GTK button layout leaves them no close button, so they
--- take the titlebar like any other window.
---
--- Their maximize requests stay suppressed: Hyprland reports every app as
--- maximized and takes any maximize request as a toggle, so Chrome's request to
--- return to "maximized" after leaving fullscreen would maximize a normal window.
-o.self_framed_apps = o.chromium_browsers
 
 local function file_exists(path)
   local file = io.open(path, "r")
@@ -103,7 +91,7 @@ local function shell_dispatcher(kind, target, command)
   return command
 end
 
-local function command_from(value, description)
+local function command_from(value)
   if type(value) ~= "table" then
     return value
   end
@@ -129,12 +117,6 @@ local function command_from(value, description)
     return o.launch_sole(value.focus, value.launch)
   elseif value.launch then
     return o.launch(value.launch)
-  elseif value.webapp then
-    if value.focus then
-      return o.launch_webapp_sole(description, value.webapp)
-    else
-      return o.launch_webapp(value.webapp)
-    end
   elseif value.tui then
     if value.focus then
       return "omarchy-launch-or-focus-tui " .. shell_quote(value.tui)
@@ -183,7 +165,7 @@ function o.bind(keys, description, dispatcher, options)
     opts.description = description
   end
 
-  dispatcher = command_from(dispatcher, description)
+  dispatcher = command_from(dispatcher)
 
   if type(dispatcher) == "string" then
     dispatcher = hl.dsp.exec_cmd(dispatcher)
@@ -235,14 +217,6 @@ function o.launch_on_start(command)
   o.exec_on_start(o.launch(command))
 end
 
-function o.launch_webapp(url)
-  return "omarchy-launch-webapp " .. shell_quote(url)
-end
-
-function o.launch_webapp_sole(name, url)
-  return "omarchy-launch-or-focus-webapp " .. shell_quote(name) .. " " .. shell_quote(url)
-end
-
 function o.launch_sole(match, command)
   return "omarchy-launch-or-focus " .. shell_quote(match) .. " " .. shell_quote(o.launch(command))
 end
@@ -278,7 +252,7 @@ end
 function o.bind_hold(keys, press_description, press, release_description, release, options)
   local held = false
   local marker = hold_marker(keys)
-  press, release = command_from(press, press_description), command_from(release, release_description)
+  press, release = command_from(press), command_from(release)
 
   local function run(dispatcher)
     if type(dispatcher) == "string" then
@@ -356,15 +330,7 @@ function o.software_rendering_defaults()
     and not file_exists(paths.home .. "/.local/state/omarchy/toggles/animations-without-gpu")
 end
 
--- What makes apps float on their own account, so a floating workspace can
--- leave their floating to them: the class and title patterns of rules that
--- float them, the tags rules float, and the patterns of rules that tag them.
-o.floating_apps = { class = {}, title = {}, tags = {}, tagged = {} }
--- Helpers reload before workspace modes, so discard the previous config's hook.
-o.floating_apps_changed = nil
-
 function o.window(match, rules)
-  local floating_changed = false
   rules.match = rules.match or {}
 
   if type(match) == "string" then
@@ -375,36 +341,7 @@ function o.window(match, rules)
     end
   end
 
-  if rules.float == true then
-    -- Only a rule floating a tag alone floats everything with that tag; one
-    -- that also names a class or title floats just those, recorded below.
-    if type(rules.match.tag) == "string" and rules.match.class == nil and rules.match.title == nil then
-      o.floating_apps.tags[rules.match.tag] = true
-      floating_changed = true
-    end
-    for _, key in ipairs({ "class", "title" }) do
-      if type(rules.match[key]) == "string" then
-        table.insert(o.floating_apps[key], rules.match[key])
-        floating_changed = true
-      end
-    end
-  end
-
-  if type(rules.tag) == "string" and rules.tag:sub(1, 1) == "+" then
-    local tag = rules.tag:sub(2)
-    o.floating_apps.tagged[tag] = o.floating_apps.tagged[tag] or {}
-    for _, key in ipairs({ "class", "title" }) do
-      if type(rules.match[key]) == "string" then
-        table.insert(o.floating_apps.tagged[tag], { key = key, pattern = rules.match[key] })
-        floating_changed = true
-      end
-    end
-  end
-
   hl.window_rule(rules)
-  if floating_changed and o.floating_apps_changed then
-    o.floating_apps_changed()
-  end
 end
 
 -- Opt a window in to Omarchy's standard active/inactive transparency. The tag
@@ -413,12 +350,3 @@ function o.transparent_window(match, opacity)
   o.window(match, { opacity = opacity or "0.985 0.96", tag = "+transparent-window" })
 end
 
--- Dynamic tags carry their name; rule-applied tags carry a trailing "*".
-function o.has_tag(window, name)
-  for _, tag in ipairs(window.tags or {}) do
-    if tag == name or tag == name .. "*" then
-      return true
-    end
-  end
-  return false
-end

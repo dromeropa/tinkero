@@ -179,39 +179,12 @@ cmd_use() {
 cmd_defaults() {
   (( $# == 0 )) || fail "defaults does not take arguments"
 
-  local optional_widgets="[]"
-  local service widget
-  for service in dropbox tailscale; do
-    if "omarchy-runs-$service"; then
-      widget=$(jq -cn \
-        --arg id "omarchy.$service" \
-        --arg section "$(bar_widget_default_section "omarchy.$service")" \
-        '{id: $id, section: $section}')
-      optional_widgets=$(jq -c --argjson widget "$widget" '. + [$widget]' <<<"$optional_widgets")
-    fi
-  done
-
   # This remains one file mutation so it also works during the headless
   # Quattro upgrade and cannot race the shell's in-memory config.
   commit "$NORMALIZE
-    | .bar = \$defaults[0].bar
-    | def entry_id: if type == \"object\" then (.id // \"\" | tostring) else tostring end;
-      def anchor_for(\$section): { left: \"omarchy.workspaces\", centerEnd: \"omarchy.weather\", right: \"omarchy.tray\" }[\$section];
-      reduce \$widgets[] as \$widget (.;
-        .bar.layout |= map_values(if type == \"array\" then map(select(entry_id != \$widget.id)) end)
-        | (.bar.layout[\$widget.section] | map(entry_id) | index(anchor_for(\$widget.section))) as \$anchor
-        | (\$anchor | if . == null then (.bar.layout[\$widget.section] | length) else . + 1 end) as \$index
-        | .bar.layout[\$widget.section] = (
-            .bar.layout[\$widget.section][0:\$index]
-            + [{id: \$widget.id}]
-            + .bar.layout[\$widget.section][\$index:]
-          )
-      )
-  " \
-    --slurpfile defaults "$DEFAULTS_FILE" \
-    --argjson widgets "$optional_widgets"
+    | .bar = \$defaults[0].bar" --slurpfile defaults "$DEFAULTS_FILE"
   sync_glass || fail "could not change the blur behind the bar"
-  echo "Restored the default Omarchy bar"
+  echo "Restored the default bar"
 }
 
 cmd_position() {
@@ -296,19 +269,6 @@ sync_glass() {
   fi
 
   omarchy-restart-hyprctl
-}
-
-bar_widget_default_section() {
-  local catalog
-  catalog=$(omarchy-plugin-catalog 2>/dev/null) || {
-    echo "centerEnd"
-    return 0
-  }
-  # A manifest's center means beside the clock, which is centerEnd.
-  jq -r --arg id "$1" '
-    map(select(.id == $id))[0].barWidget.defaultSection // "centerEnd"
-    | if IN("left", "centerBegin", "centerEnd", "tray", "right") then . else "centerEnd" end
-  ' <<<"$catalog"
 }
 
 # Asks the shell to place a widget, waiting out one still coming up. Answers 0

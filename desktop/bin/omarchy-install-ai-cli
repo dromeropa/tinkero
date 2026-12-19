@@ -1,0 +1,81 @@
+#!/bin/bash
+
+# omarchy:summary=Install a coding agent's CLI
+# omarchy:args=[--check|--package] <agent>
+# omarchy:examples=omarchy install ai cli claude | omarchy install ai cli --check codex
+
+# Tinkero's own: every agent is installed with mise, in the user's home and without root.
+# --check answers from this machine alone whether the agent is installed, and --package names
+# its mise tool. tests/fixtures/mise-registry.tsv holds the tool names mise knows.
+
+set -euo pipefail
+
+mode=install
+if [[ ${1:-} == "--check" || ${1:-} == "--package" ]]; then
+  mode=${1#--}
+  shift
+fi
+
+agent=${1:-}
+needs_node=false
+case "$agent" in
+agy | claude | codex | copilot | crush | cursor-agent | grok | muse | opencode | pi) tool=$agent ;;
+omp) tool=oh-my-pi ;;
+amp | qwen) tool=$agent needs_node=true ;;
+*)
+  echo "Usage: omarchy-install-ai-cli [--check|--package] <agent>" >&2
+  exit 1
+  ;;
+esac
+
+if [[ $mode == "package" ]]; then
+  echo "$tool"
+  exit 0
+fi
+
+# A session that started before mise was set up has no shims on PATH yet.
+data=${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}
+export PATH="$PATH:$data/shims"
+
+# The account dispatcher has the agent's name and is not the agent.
+installed() {
+  type -aP "$agent" | grep -vFm1 /omarchy/agent-accounts/bin/
+}
+
+if location=$(installed); then
+  if [[ $mode == "install" ]]; then
+    echo "$agent is already installed at $location"
+    omarchy-agent-account-dispatch "$agent"
+  fi
+  exit 0
+elif [[ $mode == "check" ]]; then
+  exit 1
+fi
+
+add() {
+  mise use -g "$1" || {
+    echo "Could not install $agent: 'mise use -g $1' failed" >&2
+    exit 1
+  }
+}
+
+if [[ $needs_node == "true" ]] && omarchy-cmd-missing node npm; then
+  add node
+fi
+# Amp publishes prereleases only, which mise leaves out unless told otherwise.
+if [[ $tool == "amp" ]]; then
+  add "amp[prerelease=true]"
+else
+  add "$tool"
+fi
+installed >/dev/null || {
+  echo "Could not install $agent: mise added $tool, which has no $agent command" >&2
+  exit 1
+}
+
+# The account dispatcher, herdr's hooks, a launcher beside Agent, and the shared
+# ~/.agents/AGENTS.md from the first session.
+omarchy-agent-account-dispatch "$agent"
+omarchy-agent-integrate-herdr "$agent"
+omarchy-agent-launcher "$agent" || true
+omarchy-agent-instructions "$agent" >/dev/null || true

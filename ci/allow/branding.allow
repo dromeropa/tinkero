@@ -10,4 +10,3 @@ usr/share/omarchy/default/i18n/en/menu.json
 usr/share/omarchy/default/i18n/en/shell.json
 usr/share/omarchy/default/omarchy/omarchy-menu.jsonc
 usr/share/omarchy/shell/services/PluginRegistry.qml
-usr/share/tinkero/fastfetch/config.jsonc

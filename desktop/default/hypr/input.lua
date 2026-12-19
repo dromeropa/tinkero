@@ -2,8 +2,7 @@
 
 local keyboard = require("default.hypr.keyboard")
 
--- Layouts that can't type Latin letters. Keep in sync with the list in
--- etc/mkinitcpio.conf.d/omarchy_hooks.conf.
+-- Layouts that can't type Latin letters, which get a us layout beside them.
 local non_latin_layouts =
   " af am ara bd bg by et ge gr il in iq ir kg kh kz la lk mk mm mn mv np rs ru sy th tj ua "
 -- us variants that can't type Latin letters either: Russian phonetic and Cherokee.
@@ -21,9 +20,8 @@ end
 
 local kb_layout = vconsole.XKBLAYOUT or "us"
 local kb_variant = vconsole.XKBVARIANT or ""
--- Caps Lock is Caps Lock, and Shift + Caps Lock is the compose key. Stock XKB
--- has no such option, so Omarchy defines it in /etc/xkb.
-local kb_options = "omarchy:shift_caps_compose"
+-- Caps Lock is the compose key.
+local kb_options = "compose:caps"
 
 -- Hyprland resolves keybindings against the first entry in kb_layout, not the
 -- layout that's currently active, so Omarchy's Latin-keysym bindings (SUPER + W

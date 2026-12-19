@@ -1,0 +1,281 @@
+#!/bin/bash
+# The commands and the Hyprland configuration as Tinkero cut them for Fedora, run in a scratch home.
+# PATH holds only stubs, desktop/bin and links to the tools needed, so no command of the host's
+# session, package manager or network is reached.
+# shellcheck disable=SC2016  # whole file: stubs and searched texts hold variables of their own
+source "$(dirname "$0")/lib.sh"
+d=$(mktmp); D=$ROOT/desktop; R=$D/bin; export LOG=$d/log
+mkdir -p "$d/bin" "$d/tools" "$d/run"
+for t in awk base64 basename bash cat chmod cksum cmp comm cp curl cut date dirname env find flock grep head id ionice jq ln ls md5sum mkdir mktemp mv nproc paste ps python3 readlink realpath rm rmdir sed seq sha256sum sleep sort stat stty tail tee timeout touch tr uname uniq wc xargs; do
+  if p=$(type -P "$t"); then ln -s "$p" "$d/tools/$t"; fi
+done
+rm -f "$d/tools/curl"   # a stub below
+# stub NAME [SCRIPT]: logs its arguments, then runs SCRIPT
+stub() { printf '#!/bin/bash\necho "%s $*" >> "$LOG"\n%s\n' "$1" "${2:-}" > "$d/bin/$1"; chmod +x "$d/bin/$1"; }
+{
+  stub hyprctl 'case "$*" in *activeworkspace*) echo "{\"id\":3,\"tiledLayout\":\"${LAYOUT:-dwindle}\"}" ;; *getoption*) echo "{\"str\":\"dwindle\"}" ;; *-j*) echo "${CLIENTS:-[]}" ;; *binds*) printf "%s\n" "${BINDS:-}" ;; esac'
+  stub pgrep 'exit 1'; stub pkill 'exit 1'; stub setsid 'exec "$@"'; stub uwsm-app
+  # rpm: -q answers from $RPMS; -qf says on stdout, as rpm does, that nobody owns a file
+  stub rpm 'f=${*: -1}; case $1 in -q) [[ " ${RPMS:-} " == *" $f "* ]] ;; -qf) [[ $f == */owned.desktop ]] && echo owned-package || { echo "file $f is not owned by any package"; exit 1; } ;; esac'
+  stub flatpak '[[ $1 == info && " ${FLATPAKS:-} " == *" ${*: -1} "* ]]'
+  stub nmcli '[[ -f $HOME/browsed ]] && echo full || echo portal'
+  stub quickshell '[[ $* == *startup-cover* ]] || exit 0'
+  stub systemd-cat 'shift 3; exec "$@"'
+  stub systemd-run; stub xkbcli
+}
+for s in curl sudo pkexec dnf gsettings dconf busctl gdbus systemctl notify-send magick ssh logger update-desktop-database xdg-settings brightnessctl dbus-update-activation-environment; do stub "$s"; done
+export TINKERO_PKG_LIB=$ROOT/distro/fedora/lib/pkg.sh TINKERO_PKGMAP=$ROOT/distro/fedora/pkgmap.tsv
+export PATH=$d/bin:$R:$d/tools OMARCHY_PATH=$D XDG_RUNTIME_DIR=$d/run PYTHONDONTWRITEBYTECODE=1
+unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_DATA_DIRS XDG_STATE_HOME XDG_CACHE_HOME WAYLAND_DISPLAY DISPLAY DBUS_SESSION_BUS_ADDRESS HYPRLAND_INSTANCE_SIGNATURE NO_COLOR
+newhome() { export HOME=$d/home; rm -rf "$HOME"; mkdir -p "$HOME/.config" "$HOME/.local/share/applications"; : > "$LOG"; }
+lacks() { if grep -qF -- "$2" <<<"$1"; then not_ok "$3" "found '$2' in: ${1:0:300}"; else ok "$3"; fi; }
+# code FILE...: without whole-line comments
+code() { grep -hvE '^[[:space:]]*(#|--|//)' "$@"; }
+
+# --- themes
+newhome; out=$(OMARCHY_THEME_WAIT=1 omarchy-theme-set nord 2>&1 </dev/null); rc=$?
+assert_eq "$rc" 0 "theme-set nord: succeeds"
+lacks "$out" "retint failed" "theme-set nord: no retint is reported as failed"
+lacks "$out" "not found" "theme-set nord: calls nothing that is missing"
+lacks "$(cat "$LOG")" "not applied" "theme-set nord: no 'not applied' warning"
+assert_eq "$(cat "$HOME/.local/state/omarchy/current/theme.name")" nord "theme-set nord: is the current theme"
+assert_file "$HOME/.local/state/omarchy/current/theme/foot.ini" "theme-set nord: the templates are rendered"
+assert_contains "$(cat "$LOG")" "hyprctl --instance 0 reload" "theme-set nord: Hyprland reloads"
+newhome; out=$(OMARCHY_THEME_HEADLESS=1 omarchy-theme-set nord 2>&1 </dev/null); rc=$?
+assert_eq "$rc:$out" "0:" "theme-set, headless: succeeds and says nothing"
+assert_eq "$(omarchy-theme-default)" tokyo-night "the default theme is tokyo-night"
+assert_file "$D/themes/tokyo-night/colors.toml" "which is held"
+assert_eq "$(omarchy-theme-list --folders | paste -sd' ')" "$(cd "$D/themes" && printf '%s\n' * | sort -u | paste -sd' ')" "every held theme is offered, on any computer"
+newhome; mkdir -p "$HOME/.local/state/omarchy/current"; : > "$HOME/pic.png"
+out=$(omarchy-theme-bg-set "$HOME/pic.png" 2>&1); lacks "$out" "not found" "bg-set: calls nothing that is missing"
+assert_symlink "$HOME/.local/state/omarchy/current/background" "$HOME/pic.png" "bg-set: changes the background without a shell"
+newhome; out=$(omarchy-hyprland-corners rounded 2>&1); rc=$?
+assert_eq "$rc" 0 "corners: succeeds"; lacks "$out" "not found" "corners: calls nothing that is missing"
+
+# --- the default programs: no installing
+for c in "browser firefox" "browser chromium" "terminal kitty" "editor helix" "dictation voxtype"; do
+  newhome; read -r kind name <<<"$c"
+  out=$("omarchy-default-$kind" "$name" 2>&1); rc=$?
+  assert_eq "$rc" 1 "default $kind $name: exits 1 when it is not installed"
+  assert_contains "$out" "is not installed" "default $kind $name: says so"
+  assert_eq "$(cat "$LOG")" "" "default $kind $name: installs and changes nothing"
+  assert_eq "$(find "$HOME" -type f)" "" "default $kind $name: writes nothing"
+done
+mkdir "$d/apps"; for c in firefox chromium-browser kitty hx voxtype; do printf '#!/bin/bash\n' > "$d/apps/$c"; chmod +x "$d/apps/$c"; done
+newhome; PATH=$PATH:$d/apps omarchy-default-browser firefox >/dev/null 2>&1
+assert_contains "$(cat "$LOG")" "xdg-settings set default-web-browser org.mozilla.firefox.desktop" "default browser firefox: Fedora's desktop file"
+newhome; PATH=$PATH:$d/apps omarchy-default-browser chromium >/dev/null 2>&1
+assert_contains "$(cat "$LOG")" "xdg-settings set default-web-browser chromium-browser.desktop" "default browser chromium: Fedora's desktop file"
+newhome; PATH=$PATH:$d/apps omarchy-default-terminal kitty >/dev/null 2>&1
+assert_contains "$(cat "$HOME/.config/xdg-terminals.list")" "kitty.desktop" "default terminal kitty: recorded"
+newhome; PATH=$PATH:$d/apps omarchy-default-editor helix >/dev/null 2>&1
+assert_eq "$(PATH=$PATH:$d/apps omarchy-default-editor)" hx "default editor helix: Fedora's command"
+printf '#!/bin/bash\necho "vi $*" >> "$LOG"\n' > "$d/apps/vi"; chmod +x "$d/apps/vi"
+newhome; PATH=$PATH:$d/apps omarchy-launch-editor --inline note.txt >/dev/null 2>&1
+assert_eq "$(cat "$LOG")" "vi -- note.txt" "editor: vi, which Fedora always has, when nothing is chosen and Neovim is absent"
+newhome; PATH=$PATH:$d/apps omarchy-default-dictation voxtype >/dev/null 2>&1
+assert_eq "$(omarchy-default-dictation)" voxtype "default dictation: recorded"
+for b in hex superwhisper 'x/y'; do
+  newhome; PATH=$PATH:$d/apps omarchy-default-dictation "$b" >/dev/null 2>&1; rc=$?
+  assert_eq "$rc" 1 "default dictation: $b is refused"
+  mkdir -p "$HOME/.config/omarchy/defaults"; echo "$b" > "$HOME/.config/omarchy/defaults/dictation"
+  omarchy-default-dictation >/dev/null 2>&1; rc=$?; assert_eq "$rc" 1 "default dictation: a saved $b is not used"
+done
+newhome; out=$(omarchy-setup-input mozc 2>&1); rc=$?
+assert_eq "$rc" 1 "setup-input: exits 1 when the engine is not installed"
+assert_eq "$out" "fcitx5-mozc is not installed" "setup-input: says so, and nothing else"
+lacks "$(cat "$LOG")" "dnf" "setup-input: installs nothing"
+# a Fcitx on the bus that has mozc and keeps the group it is given
+stub fcitx5-remote '[[ $1 == -q ]] && echo Default; exit 0'
+stub busctl 'case "$*" in *AvailableInputMethods*) echo "{\"data\":[[[\"mozc\",\"Mozc\",\"\",\"\",\"\",\"ja\",true]]]}" ;; *SetInputMethodGroupInfo*) touch "$HOME/has-mozc" ;;
+  *InputMethodGroupInfo*) [[ -f $HOME/has-mozc ]] && m=",[\"mozc\",\"\"]"; echo "{\"data\":[\"us\",[[\"keyboard-us\",\"\"]${m:-}]]}" ;; esac'
+newhome; out=$(RPMS=fcitx5-mozc omarchy-setup-input mozc 2>&1); rc=$?
+assert_eq "$rc" 0 "setup-input: succeeds when the engine is installed"
+lacks "$out" "not found" "setup-input: calls nothing that is missing"; lacks "$out" "is not installed" "setup-input: and does not say it is missing"
+assert_contains "$(cat "$LOG")" "SetInputMethodGroupInfo ssa(ss) Default us 2 keyboard-us  mozc" "setup-input: the engine joins Fcitx's group"
+lacks "$(cat "$LOG")" "dnf" "setup-input: and nothing is installed"
+rm "$d/bin/fcitx5-remote"; stub busctl
+# nothing chosen, or the choice is gone: the command that names the editor and the one that opens it agree
+editors() { omarchy-default-editor 2>&1; : > "$LOG"; omarchy-launch-editor --inline f >/dev/null 2>&1; cat "$LOG"; }
+mkdir "$d/ed1" "$d/ed2"; for c in ed1/vi ed2/vi ed2/nvim ed2/hx; do printf '#!/bin/bash\necho "%s $*" >> "$LOG"\n' "${c#*/}" > "$d/$c"; chmod +x "$d/$c"; done
+choose() { newhome; [[ -z $1 ]] || { mkdir -p "$HOME/.local/state/omarchy/defaults"; echo "$1" > "$HOME/.local/state/omarchy/defaults/editor"; }; }
+for c in ":ed1:vi" ":ed2:nvim" "hx:ed1:vi" "hx:ed2:hx" "zeditor:ed2:nvim"; do IFS=: read -r chosen dir want <<<"$c"
+  choose "$chosen"; assert_eq "$(PATH=$PATH:$d/$dir editors | paste -sd'|')" "$want|$want -- f" "editor: chosen '$chosen' with $(cd "$d/$dir" && echo *) installed is $want, named and opened"
+done
+for p in $(jq -r '.[].packages[]' "$D/default/input-methods/presets.json"); do
+  if grep -q "^$p"$'\tdnf\t' "$ROOT/distro/fedora/pkgmap.tsv"; then ok "setup-input: $p is on the name map"; else not_ok "setup-input: $p is on the name map"; fi
+done
+
+# --- names built at run time
+for f in "$R"/omarchy-agent-usage-*; do [[ ${f##*/} == *-update ]] || readers+="${f##*-} "; done
+assert_eq "$readers" "agy claude codex copilot cursor grok muse opencode qwen " "usage readers: those of the agents offered"
+backends=$(sed -nE 's/^if \[\[ \$backend != "([a-z]+)" \]\].*/\1/p' "$R/omarchy-default-dictation")
+assert_eq "$backends" "voxtype" "dictation: voxtype is the only backend"
+assert_file "$R/omarchy-dictation-voxtype" "dictation: and it has its command"
+verbs=$(sed -nE 's/^# omarchy:args=<([a-z|]+)>.*/\1/p' "$R/omarchy-menu-plugin")
+assert_contains "$verbs" "enable" "plugins: the menu's verbs are read"
+for v in ${verbs//|/ }; do assert_file "$R/omarchy-plugin-$v" "plugins: $v has its command"; done
+for k in touchpad touchscreen; do assert_file "$R/omarchy-hw-$k" "input devices: $k has its command"; done
+newhome; out=$(omarchy-bar defaults 2>&1); lacks "$out" "not found" "bar defaults: calls nothing that is missing"
+lacks "$(code "$R/omarchy-bar")" "omarchy-runs-" "bar: no service's command is built from its name"
+
+# --- root and the host
+writers=$(cd "$R" && grep -lE '^[^#]*(\b(tee|install|cp|mv|rm|ln|mkdir|sed -i)\b[^#]*/etc/|>[[:space:]]*"?/etc/|\b(elevate|sudo|pkexec|as_root) (authselect|systemctl))' -- * | sort | paste -sd' ')
+assert_eq "$writers" "omarchy-apply-lock omarchy-remove-security-fingerprint omarchy-setup-security-fingerprint" "only the lock and the fingerprint pair change /etc"
+assert_eq "$(code "$R/omarchy-apply-lock" | grep -oE '/(etc|usr/lib)/[A-Za-z0-9_./-]+' | sort -u | paste -sd' ')" \
+  "/etc/pam.d/omarchy-lock-fingerprint /etc/pam.d/system-auth" "apply-lock: names the fingerprint file it writes and the host's login it reads"
+assert_eq "$(grep -rhoE '/usr/lib/omarchy-[a-z-]+' "$D/bin" "$D/default" "$D/install" | sort -u)" "/usr/lib/omarchy-screensaver" "the screensaver is the only program under /usr/lib/omarchy-*"
+platform=$(cd "$R" && grep -l '/usr/share/omarchy-platform' -- * | paste -sd' ')
+assert_eq "$platform" "omarchy-brightness-display omarchy-hw-display omarchy-hw-fingerprint omarchy-menu-keybindings" "the commands that read /usr/share/omarchy-platform"
+if [[ -e /usr/share/omarchy-platform ]]; then ok "platform: skipped, the folder is on this host"; else
+  newhome; mkdir -p "$d/light/acpi_video0" "$d/light/intel_backlight" "$d/usb/1-1" "$d/usb-none"; echo "Goodix Fingerprint USB Device" > "$d/usb/1-1/product"
+  out=$(OMARCHY_BACKLIGHT_PATH=$d/light omarchy-hw-display 2>&1); assert_eq "$?:$out" "0:intel_backlight" "hw-display, no platform folder: the panel's backlight"
+  out=$(OMARCHY_USB_DEVICES_PATH=$d/usb omarchy-hw-fingerprint 2>&1); assert_eq "$?:$out" "0:" "hw-fingerprint, no platform folder: finds a reader"
+  out=$(OMARCHY_USB_DEVICES_PATH=$d/usb-none omarchy-hw-fingerprint 2>&1); assert_eq "$?:$out" "1:" "hw-fingerprint, no platform folder: and none"
+  stub omarchy-brightness-display-ddc 'echo 42'
+  out=$(omarchy-brightness-display --monitor DP-1 2>&1); assert_eq "$?:$out" "0:42" "brightness-display, no platform folder: an external monitor answers over DDC"
+  rm "$d/bin/omarchy-brightness-display-ddc"
+  out=$(BINDS=$'bindd\n\tmodmask: 64\n\tsubmap: \n\tkey: T\n\tkeycode: 0\n\tcatchall: false\n\tdescription: Terminal here\n\tdispatcher: exec\n\targ: foot\n' omarchy-menu-keybindings --print 2>&1); rc=$?
+  assert_eq "$rc" 0 "menu-keybindings, no platform folder: succeeds"; assert_contains "$out" "Terminal here" "menu-keybindings, no platform folder: lists a binding"
+fi
+if (($(find "$R" -type f | wc -l) <= 292)); then ok "desktop/bin holds at most 292 commands"; else not_ok "desktop/bin holds at most 292 commands"; fi
+
+# --- the lock screen's fingerprint file (patch 0011)
+lock=$(code "$R/omarchy-apply-lock")
+lacks "$lock" "omarchy-lock-password" "apply-lock: the password file is tinkero-pam-sync's"
+lacks "$lock" "fprintd-resume" "apply-lock: no resume hook"
+lacks "$lock" "system-local-login" "apply-lock: names no Arch PAM stack"
+cp "$R/omarchy-apply-lock" "$d/apply-lock"; mkdir -p "$d/etc/pam.d"
+sed -i "s#/etc/pam.d#$d/etc/pam.d#g; s#/usr/bin/fprintd-list#$d/bin/fprintd-list#g" "$d/apply-lock"
+stub sudo 'exec "$@"'
+pam=$d/etc/pam.d/omarchy-lock-fingerprint
+finger() { printf '#!/bin/bash\necho "%s"\n' "$1" > "$d/bin/fprintd-list"; chmod +x "$d/bin/fprintd-list"; }
+enrolled=" - #0: right-index-finger"
+finger "$enrolled"; printf 'auth  sufficient  pam_fprintd.so\n' > "$d/etc/pam.d/system-auth"; USER=u bash "$d/apply-lock" >/dev/null 2>&1; rc=$?
+assert_eq "$rc" 0 "apply-lock: succeeds"
+assert_eq "$(sed 's/  */ /g' "$pam")" $'#%PAM-1.0\nauth required pam_fprintd.so\naccount include password-auth' "apply-lock: an enrolled finger and the host's own finger login give the file"
+printf '#auth  sufficient  pam_fprintd.so\nauth sufficient pam_unix.so\n' > "$d/etc/pam.d/system-auth"; USER=u bash "$d/apply-lock" >/dev/null 2>&1
+assert_no_path "$pam" "apply-lock: the host's finger login turned off removes it"
+printf -- '-auth  sufficient  pam_fprintd.so\n' > "$d/etc/pam.d/system-auth"; USER=u bash "$d/apply-lock" >/dev/null 2>&1; assert_file "$pam" "apply-lock: an optional line counts"
+finger "failed to claim device"; USER=u bash "$d/apply-lock" >/dev/null 2>&1; assert_file "$pam" "apply-lock: an unreadable reader keeps the file"
+finger "User u has no fingers enrolled for x."; USER=u bash "$d/apply-lock" >/dev/null 2>&1; assert_no_path "$pam" "apply-lock: no enrolled finger removes it"
+stub sudo
+
+# --- removing a launcher entry (patch 0004)
+newhome; share=$d/share; mkdir -p "$share/applications"; export XDG_DATA_DIRS=$share
+printf '[Desktop Entry]\nExec=owned\n' | tee "$share/applications/owned.desktop" > "$share/applications/stray.desktop"
+printf '[Desktop Entry]\nExec=mine\n' > "$HOME/.local/share/applications/mine.desktop"
+printf '#!/bin/bash\necho "terminal $*" >> "$LOG"\n' > "$d/bin/omarchy-launch-floating-terminal-with-presentation"; chmod +x "$d/bin/omarchy-launch-floating-terminal-with-presentation"
+assert_eq "$(omarchy-remove-launcher-entry owned "An App" 2>&1)" terminal "remove entry: a package's entry goes to a terminal"
+for _ in {1..40}; do grep -q '^terminal' "$LOG" && break; sleep 0.05; done
+assert_contains "$(cat "$LOG")" "pkexec dnf remove -y owned-package" "remove entry: removes the package that owns it, with dnf"
+assert_contains "$(cat "$LOG")" "rpm -qf --qf %{NAME}" "remove entry: asks rpm who owns it"
+out=$(omarchy-remove-launcher-entry stray 2>&1); rc=$?; assert_eq "$rc:$out" "1:Don't know how to uninstall stray.desktop" "remove entry: an entry nobody owns is an error"
+: > "$LOG"; assert_eq "$(FLATPAKS=stray omarchy-remove-launcher-entry stray 2>&1)" terminal "remove entry: a Flatpak's entry goes to a terminal"
+for _ in {1..40}; do grep -q '^terminal' "$LOG" && break; sleep 0.05; done
+assert_eq "$(grep '^terminal' "$LOG")" "terminal flatpak uninstall stray" "remove entry: and flatpak removes it, not dnf"
+omarchy-remove-launcher-entry mine >/dev/null 2>&1; assert_no_path "$HOME/.local/share/applications/mine.desktop" "remove entry: a user's own entry is deleted"
+rm "$d/bin/omarchy-launch-floating-terminal-with-presentation"; unset XDG_DATA_DIRS
+
+# --- About
+printf 'version=45.0\nrelease=2\n' > "$d/lock"
+assert_eq "$(TINKERO_LOCK=$d/lock omarchy-version)" 45.0-2 "omarchy-version: the installed lock's version and release"
+assert_fails "omarchy-version: fails without a lock" env TINKERO_LOCK="$d/none" omarchy-version
+ff=$D/etc/fastfetch/config.jsonc
+if jq -e . "$ff" >/dev/null 2>&1; then ok "fastfetch: the config is JSON"; else not_ok "fastfetch: the config is JSON"; fi
+assert_contains "$(cat "$ff")" 'echo \"Tinkero $version, built on Omarchy\"' "fastfetch: names Tinkero and what it is built on"
+assert_contains "$(cat "$ff")" '"type": "os"' "fastfetch: names the Fedora underneath"
+assert_eq "$(grep -oE 'omarchy-[a-z0-9-]+' "$ff" | grep -vx 'omarchy-i18n' | sort -u | paste -sd' ')" "omarchy-theme-current omarchy-version" "fastfetch: no branch, channel or package count"
+for c in theme-current version i18n; do assert_file "$R/omarchy-$c" "fastfetch: omarchy-$c is held"; done
+about=$(code "$R/omarchy-launch-about")
+assert_contains "$about" "/usr/share/tinkero/fastfetch/config.jsonc" "about: runs Tinkero's config"
+lacks "$about" "/etc/fastfetch" "about: leaves the host's alone"
+newhome; sed -n '/^custom_fastfetch_config() {/,/^}/p; /^about_fastfetch() {/,/^}/p; /^ABOUT_CONFIG=/p' "$R/omarchy-launch-about" > "$d/about"
+stub fastfetch '[[ $1 == --list-config-paths ]] && printf "%s\n" "$HOME/.config/fastfetch/" "/etc/fastfetch/ (*)"; true'
+about() { : > "$LOG"; bash -c 'source "$1"; about_fastfetch --logo none' _ "$d/about"; tail -1 "$LOG"; }
+assert_eq "$(about)" "fastfetch -c /usr/share/tinkero/fastfetch/config.jsonc --logo none" "about: without a config of the user's"
+mkdir -p "$HOME/.config/fastfetch"; echo '{}' > "$HOME/.config/fastfetch/config.jsonc"
+assert_eq "$(about)" "fastfetch --logo none" "about: the user's own config wins"
+
+# --- the session
+start=$(code "$D/default/hypr/autostart.lua")
+assert_contains "$start" 'hl.exec_cmd("tinkero-provision --session")' "autostart: first run is tinkero-provision's"
+lacks "$start" "systemctl" "autostart: starts no unit itself"
+while read -r c; do assert_file "$R/$c" "autostart: $c is held"; done < <(grep -oE 'omarchy-[a-z-]+' <<<"$start" | sort -u)
+env10=$(bash -c '. "$1"; env' _ "$D/default/uwsm/env.d/10-omarchy" 2>&1)
+lacks "$env10" "not found" "uwsm: the session's environment calls nothing that is missing"
+lacks "$env10" "AQ_SPLASH_ADOPT" "uwsm: no boot splash to adopt"
+assert_contains "$env10" "TERMINAL=xdg-terminal-exec" "uwsm: the defaults are read"
+newhome; out=$(timeout 10 omarchy-launch-shell 2>&1); rc=$?
+assert_eq "$rc" 0 "launch-shell: ends with a clean exit of the shell"
+assert_contains "$(cat "$LOG")" "quickshell -n -p $D/shell/startup-cover.qml" "launch-shell: the first shell of a session has its cover"
+lacks "$(code "$R/omarchy-launch-shell")" "setup" "launch-shell: no owner setup to take a picture from"
+
+# Every module that the configuration requires is held: a missing one stops Hyprland's config.
+while read -r m; do assert_file "$D/${m//.//}.lua" "hyprland: $m is held"; done \
+  < <(grep -rhvE '^[[:space:]]*--' "$D/default/hypr" --include='*.lua' | grep -oE 'require\("default\.hypr\.[a-z0-9.-]+[a-z0-9]"\)' | cut -d'"' -f2 | sort -u)
+while read -r m; do assert_file "$D/default/hypr/apps/$m.lua" "hyprland: the rules for $m are held"; done < <(sed -nE 's/^  "([a-z0-9-]+)",$/\1/p' "$D/default/hypr/apps.lua")
+assert_eq "$(sed -nE 's/^  "([a-z0-9-]+)",$/\1/p' "$D/default/hypr/apps.lua" | sort | paste -sd' ')" "$(cd "$D/default/hypr/apps" && printf '%s\n' *.lua | sed 's/\.lua$//' | sort | paste -sd' ')" "hyprland: and every held one is used"
+hypr=$(code "$D"/default/hypr/*.lua "$D"/default/hypr/apps/*.lua "$D"/default/hypr/toggles/*.lua)
+for w in webapp hyprbars titlebar minimize shift_caps_compose floating_apps floating-workspace mode-floated omarchy-dock omarchy-network-qr aarch64; do lacks "$hypr" "$w" "hyprland: no $w"; done
+
+# --- windows and workspaces
+printf '#!/bin/bash\n[[ $* == *"-p"* ]] && echo 7; exit 0\n' > "$d/bin/omarchy-notification-send"; chmod +x "$d/bin/omarchy-notification-send"
+newhome; omarchy-hyprland-workspace-layout-toggle >/dev/null 2>&1
+assert_contains "$(cat "$LOG")" 'mode = "scrolling"' "layout: next after tiling is scrolling"
+newhome; LAYOUT=scrolling omarchy-hyprland-workspace-layout-toggle >/dev/null 2>&1
+assert_contains "$(cat "$LOG")" 'mode = "dwindle"' "layout: next after scrolling is tiling"
+newhome; omarchy-hyprland-workspace-layout-toggle back >/dev/null 2>&1
+assert_contains "$(cat "$LOG")" 'mode = "scrolling"' "layout: back goes to the other one too"
+for c in toggle default; do
+  newhome; omarchy-hyprland-workspace-layout-$c floating >/dev/null 2>&1; rc=$?
+  assert_eq "$rc" 1 "layout $c: floating is refused"; assert_eq "$(cat "$LOG")" "" "layout $c: and changes nothing"
+done
+cp "$d/bin/hyprctl" "$d/hyprctl"; saved=.local/state/omarchy/workspace-layouts
+newhome; mkdir -p "$HOME/$saved"; echo two > "$HOME/$saved/2.lua"; echo five > "$HOME/$saved/5.lua"
+stub hyprctl 'case "$*" in *workspaces*) echo "[{\"id\":2,\"windows\":1,\"tiledLayout\":\"dwindle\"},{\"id\":5,\"windows\":0}]" ;; esac'
+omarchy-hyprland-workspace-layout-default scrolling >/dev/null 2>&1
+assert_eq "$(cd "$HOME/$saved" && echo *)" "2.lua default.lua" "layout default: a busy workspace keeps its own layout, an empty one follows the default"
+newhome; mkdir -p "$HOME/$saved"; echo two > "$HOME/$saved/2.lua"; stub hyprctl 'exit 1'
+omarchy-hyprland-workspace-layout-default scrolling >/dev/null 2>&1; rc=$?
+assert_eq "$rc:$(cd "$HOME/$saved" && echo *)" "1:2.lua" "layout default: without Hyprland's answer nothing changes"
+mv "$d/hyprctl" "$d/bin/hyprctl"; rm "$d/bin/omarchy-notification-send"
+assert_eq "$(grep -rliE 'special:minimized|window-minimize|Minimize window|shift_caps_compose' "$D" --exclude-dir=shell | paste -sd' ')" "" "nothing names the minimize command, its workspace or upstream's own XKB option"
+assert_contains "$(code "$D/default/hypr/input.lua")" 'local kb_options = "compose:caps"' "input: Caps Lock is the compose key, which stock XKB knows"
+
+# --- locking, time, keys, files, portal
+newhome; printf '#!/bin/bash\necho lock >> "$LOG"\n' > "$d/bin/omarchy-system-lock"; printf '#!/bin/bash\nexit 0\n' > "$d/bin/omarchy-hw-laptop-closed"; printf '#!/bin/bash\nexit 1\n' > "$d/bin/omarchy-hw-external-monitors"
+chmod +x "$d/bin"/omarchy-*; out=$(omarchy-system-lid-close 2>&1)
+assert_contains "$(cat "$LOG")" lock "lid close: locks"; lacks "$out" "not found" "lid close: calls nothing that is missing"
+printf '#!/bin/bash\nexit 0\n' > "$d/bin/omarchy-hw-external-monitors"; stub omarchy-hyprland-monitor-clamshell
+newhome; omarchy-system-lid-close; assert_eq "$(cat "$LOG")" "omarchy-hyprland-monitor-clamshell " "lid close: docked, it only arranges the displays"
+rm "$d/bin"/omarchy-*
+printf '#!/bin/bash\necho "shell $*" >> "$LOG"; [[ $2 == status ]] && echo "{\\"secure\\":true}"; exit 0\n' > "$d/bin/omarchy-shell"; chmod +x "$d/bin/omarchy-shell"
+newhome; out=$(omarchy-system-sleep-lock 2000 2>&1); rc=$?
+assert_eq "$rc:$out" "0:" "sleep lock: succeeds once the shell is secure"; assert_contains "$(cat "$LOG")" "shell lock lock" "sleep lock: asks for the lock"
+stub omarchy-notification-send; stub omarchy-shell '[[ $2 == status ]] && echo "{\"secure\":false,\"requested\":true}"; exit 0'
+newhome; out=$(omarchy-system-sleep-lock 300 2>&1); rc=$?
+assert_eq "$rc" 1 "sleep lock: fails when the shell never becomes secure"; assert_contains "$out" "did not secure the session within 300ms" "sleep lock: and says so"
+assert_contains "$(cat "$LOG")" "omarchy-notification-send -u critical" "sleep lock: and notifies"
+stub omarchy-shell '[[ $2 == lock ]] && echo missing-pam; exit 0'
+newhome; out=$(omarchy-system-sleep-lock 2000 2>&1); rc=$?
+assert_eq "$rc" 1 "sleep lock: fails when the lock has no PAM file"; assert_contains "$out" "no lock screen is configured" "sleep lock: and says so"
+rm "$d/bin/omarchy-notification-send"
+rm "$d/bin/omarchy-shell"
+printf '#!/bin/bash\nprintf "%%s\\n" "$@" > "$HOME/note"\n' > "$d/bin/omarchy-notification-send"; chmod +x "$d/bin/omarchy-notification-send"
+newhome; out=$(LC_ALL=C omarchy-notification-time 2>&1); assert_eq "$out" "" "notification time: calls nothing that is missing"
+assert_contains "$(cat "$HOME/note" 2>/dev/null)" "$(LC_ALL=C date +%A)" "notification time: names the day"
+rm "$d/bin/omarchy-notification-send"
+newhome; out=$(omarchy-menu-keybindings --print 2>&1); lacks "$out" "not found" "keybindings menu: calls nothing that is missing"
+newhome; omarchy-launch-files >/dev/null 2>&1; omarchy-launch-files-cwd >/dev/null 2>&1
+assert_eq "$(grep -c '^uwsm-app -- nautilus --new-window' "$LOG")" 2 "files: GNOME Files, in a new window"
+printf '#!/bin/bash\necho "browser $*" >> "$LOG"; touch "$HOME/browsed"; exit "${BROWSER_RC:-0}"\n' > "$d/bin/omarchy-launch-browser"; chmod +x "$d/bin/omarchy-launch-browser"
+newhome; timeout 20 omarchy-network-captive-portal http://portal.test/ >/dev/null 2>&1; rc=$?
+assert_eq "$rc" 0 "captive portal: ends once online"; assert_contains "$(cat "$LOG")" "browser http://portal.test/" "captive portal: opens in the default browser"
+newhome; BROWSER_RC=1 timeout 20 omarchy-network-captive-portal http://portal.test/ >/dev/null 2>&1; rc=$?
+assert_eq "$rc" 1 "captive portal: without a browser it stops"
+rm "$d/bin/omarchy-launch-browser"
+for f in "$R"/omarchy-brightness-display "$D"/default/hypr/wide-gamut.lua; do [[ ! -f $f ]] || lacks "$(code "$f")" "apple" "no Apple hardware in ${f##*/}"; done
+assert_no_path "$D/etc/mise/conf.d/omarchy-tools.toml" "mise: only the file that ships is held"
+
+rm -rf "$d"; finish

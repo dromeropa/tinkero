@@ -3,8 +3,6 @@
 # omarchy:summary=Launch the default editor selected via Omarchy defaults.
 # omarchy:args=[--inline|--terminal] <path>
 
-default_editor="$HOME/.local/state/omarchy/defaults/editor"
-
 # --inline waits for the editor; --terminal also keeps it in the calling
 # terminal, so a window editor gives way to vi.
 inline=false
@@ -16,16 +14,7 @@ esac
 
 terminal_editors="nvim vim vi nano micro hx helix fresh"
 
-if [[ -f $default_editor ]]; then
-  read -r editor <"$default_editor"
-else
-  editor="plain"
-fi
-
-# sublime-text-4 ships `subl` on PATH, not `sublime_text`.
-[[ $editor == sublime_text ]] && editor=subl
-
-omarchy-cmd-present "$editor" || editor="nvim"
+editor=$(omarchy-default-editor)
 
 # A window editor can't open in a terminal, nor in a session without a display
 # (SSH, a TTY), so those edit in vi, which works everywhere.
@@ -34,15 +23,6 @@ if [[ $terminal == "true" || -z ${WAYLAND_DISPLAY:-} ]] && [[ " $terminal_editor
 fi
 
 case "${editor##*/}" in
-plain)
-  # Plain runs until its window closes, so $EDITOR (git commit, sudoedit)
-  # waits for it inline.
-  if [[ $inline == "true" ]]; then
-    exec "$editor" -- "$@"
-  else
-    exec setsid uwsm-app -- "$editor" -- "$@"
-  fi
-  ;;
 nvim | vim | vi | nano | micro | hx | helix | fresh)
   if [[ $inline == "true" ]]; then
     exec "$editor" -- "$@"
