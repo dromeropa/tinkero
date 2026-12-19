@@ -5,6 +5,8 @@
 //   pause     a second without input after that
 //   resume    the compositor ends the idle state although nobody touched anything, as Hyprland does
 //             when a layer that held the keyboard goes away
+//   refocus   a window gets the keyboard and fcitx5 sends it the modifiers: for both monitors that is
+//             activity, right after Hyprland has told of the focus
 //   exit:N    the screensaver's command ends with N
 //   unlock    the session is unlocked without input, as a finger does it
 //   awake     stay-awake is turned on
@@ -34,7 +36,7 @@ const inScope = code => new Function("scope", "with (scope) { return " + code + 
 const block = id => (qml.match(new RegExp("\\n    id: " + id + "\\n([^]*?)\\n  }")) || [])[1]
 // the code of a handler: a block, or the rest of its line
 const handler = (text, name, args = "", indent = "    ") => {
-  const found = text && text.match(new RegExp("\\n" + indent + name + ": (?:function\\([^)]*\\) )?(\\{\\n[^]*?\\n" + indent + "\\}|.*)"))
+  const found = text && text.match(new RegExp("\\n" + indent + name + ":? (?:function\\([^)]*\\) )?(\\{\\n[^]*?\\n" + indent + "\\}|.*)"))
   return found ? inScope("function(" + args + ") { " + found[1] + " }") : () => {}
 }
 
@@ -85,6 +87,10 @@ for (const step of steps) {
   else if (step === "input") set(monitors, false)
   else if (step === "pause") set(monitors.filter(m => m.inputOnly), true)
   else if (step === "resume") set(monitors.filter(m => !m.inputOnly), false)
+  else if (step === "refocus") {
+    handler(qml.slice(qml.indexOf("target: Hyprland")), "function onRawEvent\\(event\\)", "event")({ name: "activewindowv2", data: "5592643049e0" })
+    set(monitors, false)
+  }
   else if (step.startsWith("exit:")) { scope.screensaverProcess.running = false; scope.screensaverProcess.exited(Number(step.slice(5)), 0) }
   else if (step === "unlock") handler(qml, "onSessionLockedChanged", "", "  ")()
   else if (step === "awake") scope.applyStayAwake(true, false, "test")

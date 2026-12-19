@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import "IdleModel.js" as IdleModel
@@ -155,7 +156,14 @@ Item {
   // goes away, as a crashed screensaver does, or a window opens. Only input means the user is back,
   // or a screensaver that keeps crashing would put the lock off for ever.
   function userIsBack() {
-    return root.inputDuringLaunch || (!idleMonitor.isIdle && !inputMonitor.isIdle)
+    return root.inputDuringLaunch || (!idleMonitor.isIdle && !inputMonitor.isIdle && !focusSettleTimer.running)
+  }
+
+  // A window that gets the keyboard gets the modifiers from fcitx5 too, through a virtual keyboard,
+  // and Hyprland takes those for input. So what starts right after the focus moved is judged once it
+  // has settled: fcitx5 is quiet by then, a user is not. A key that moves the focus is seen before it.
+  function noteFocusMoved() {
+    if (root.idledThisCycle && inputMonitor.isIdle) focusSettleTimer.restart()
   }
 
   function handleActiveSignal() {
@@ -314,6 +322,21 @@ Item {
     respectInhibitors: false
     // Turned off, it stops being idle too, which is no input.
     onIsIdleChanged: if (!isIdle && root.idleEnabled && root.idleTimersEnabled) root.handleActiveSignal()
+  }
+
+  Connections {
+    target: Hyprland
+    function onRawEvent(event) {
+      if (event && String(event.name) === "activewindowv2" && String(event.data) !== "") root.noteFocusMoved()
+    }
+  }
+
+  // Longer than the input monitor needs to be idle again.
+  Timer {
+    id: focusSettleTimer
+    interval: 1500
+    repeat: false
+    onTriggered: root.handleActiveSignal()
   }
 
   Timer {
