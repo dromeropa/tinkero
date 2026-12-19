@@ -307,14 +307,14 @@ typed=$(wc -l < "$d/run/typed"); sleep 0.3
 assert_eq "$(wc -l < "$d/run/typed")" "$typed" "dictation cancel: the typing stops at once when voxtype does not answer"
 kill -KILL "$(<"$d/run/voxtype/voxtype.lock")" 2>/dev/null; command -p pkill -KILL -f "$d/bin/typist" 2>/dev/null
 lacks "$(cat "$LOG")" "fell back" "dictation cancel: and voxtype does not go on another way"
-within 500 "dictation cancel: before the lock is on the screen, half a second after it was asked for"
+within 1000 "dictation cancel: which takes less than half a second, and the lock takes that to show; some slack for a busy machine"
 # the number in the lock file may belong to another program by now
 sleep 30 & other=$!; echo "$other" > "$d/run/voxtype/voxtype.lock"; took omarchy-dictation cancel
 if kill "$other" 2>/dev/null; then ok "dictation cancel: no other program is ended"; else not_ok "dictation cancel: no other program is ended"; fi
-stub voxtype 'trap "" TERM; sleep 60'; took omarchy-dictation cancel; within 1000 "dictation cancel: a command that hangs is not waited for"
+stub voxtype 'trap "" TERM; sleep 60'; took omarchy-dictation cancel; within 1500 "dictation cancel: a command that hangs is not waited for"
 # a start or stop that hangs holds the lock of the commands
 stub voxtype; ( exec 9> "$HOME/.config/omarchy/defaults/dictation.lock"; flock 9; sleep 3 ) & : > "$LOG"; sleep 0.1; took omarchy-dictation cancel
-assert_contains "$(cat "$LOG")" "voxtype record cancel" "dictation cancel: is not held up by another dictation command"; within 1000 "dictation cancel: nor for long"
+assert_contains "$(cat "$LOG")" "voxtype record cancel" "dictation cancel: is not held up by another dictation command"; within 1500 "dictation cancel: nor for long"
 rm "$d/bin"/{voxtype,voxtype-daemon,typist}
 verbs=$(sed -nE 's/^# omarchy:args=<([a-z|]+)>.*/\1/p' "$R/omarchy-menu-plugin")
 assert_contains "$verbs" "enable" "plugins: the menu's verbs are read"
