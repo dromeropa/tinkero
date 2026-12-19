@@ -57,7 +57,7 @@ def check_path(p, seen):
 def read_archive(archive, paths):
     """Return {path: (data, executable)} for every listed path, or raise Finding."""
     try:
-        tf = tarfile.open(archive, "r:*")
+        tf = tarfile.open(archive, "r|*")
     except (OSError, tarfile.TarError) as e:
         usage("cannot read archive %s: %s" % (archive, e))
     wanted = set(paths)
@@ -118,7 +118,7 @@ def write_all(desktop, tag, paths, files, rows):
             target = os.path.join(desktop, *p.split("/"))
             parent = os.path.dirname(target)
             missing = []
-            while not os.path.isdir(parent):
+            while parent and not os.path.isdir(parent):
                 missing.append(parent)
                 parent = os.path.dirname(parent)
             for d in reversed(missing):

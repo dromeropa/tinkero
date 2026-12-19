@@ -61,6 +61,11 @@ printf 'LICENSE\nnot/there\n' > "$d/bad"
 "$IMP" "$d/a.tar.gz" v9.9.9 "$d/bad" "$F" >/dev/null 2>&1
 assert_no_path "$F" "a missing path into a fresh folder creates nothing"
 
+# a relative DESKTOP, as ./dev will pass it
+printf 'LICENSE\nbin/omarchy-hi\n' > "$d/l4"
+( cd "$d" && timeout 20 "$IMP" a.tar.gz v1 l4 rel >/dev/null 2>&1 ); assert_eq "$?" 0 "a relative DESKTOP works"
+assert_file "$d/rel/bin/omarchy-hi" "and the file arrives"
+
 # usage errors
 "$IMP" >/dev/null 2>&1; assert_eq "$?" 2 "no arguments exit 2"
 "$IMP" "$d/nope.tar.gz" v1 "$d/list" "$d/o2" >/dev/null 2>&1; assert_eq "$?" 2 "an unreadable archive exits 2"
