@@ -22,19 +22,18 @@
 # (no external repos required). Confirmed locally via build-local.sh on
 # fedora:44 with only Fedora-main BuildRequires.
 #
-# PRIVILEGE / KMS capture: gsr ships a small helper binary `gsr-kms-server` that
-# needs CAP_SYS_ADMIN to read the KMS framebuffer for monitor capture on
-# amd/intel + nvidia-wayland (the main binary stays unprivileged and talks to the
-# helper). It is a FILE CAPABILITY, not setuid. Upstream's meson would setcap at
-# install time (-Dcapabilities=true), which fails under rpmbuild's fakeroot — so
-# we build with -Dcapabilities=false and apply the capability in %post instead
-# (mirrors the brycensranch/gpu-screen-recorder-git COPR spec). Without the cap,
-# gsr falls back to a polkit prompt; NVIDIA / window / portal capture never need
-# it.
+# PRIVILEGE: gsr ships a helper, `gsr-kms-server`, that reads the KMS framebuffer
+# for `-w <monitor>` and `-w region`. Upstream, and release 1 of this package,
+# gave it CAP_SYS_ADMIN as a file capability, which any user of the machine could
+# then run. Tinkero adds no such rights (design spec, section 5), so the helper is a
+# plain program: for those two modes gsr starts it through pkexec, which asks for
+# an administrator's password each time. `-w portal`, which the desktop uses
+# (omarchy-capture-screenrecording), needs neither the helper nor a password.
+# -Dcapabilities=false keeps meson from adding the capability by itself.
 
 Name:           gpu-screen-recorder
 Version:        5.14.1
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        GPU-accelerated screen/replay recorder (NVENC/VAAPI/Vulkan)
 
 License:        GPL-3.0-only
@@ -66,7 +65,7 @@ BuildRequires:  pkgconfig(libva-drm)
 BuildRequires:  pkgconfig(libdrm)
 # Vulkan Video encode path.
 BuildRequires:  vulkan-headers
-# CAP_SYS_ADMIN capability plumbing for gsr-kms-server (built against libcap).
+# gsr asks libcap whether its helper needs pkexec.
 BuildRequires:  pkgconfig(libcap)
 # Wayland capture (wayland-client) + EGL on Wayland (wayland-egl -> libglvnd).
 BuildRequires:  pkgconfig(wayland-client)
@@ -88,10 +87,7 @@ BuildRequires:  pkgconfig(dbus-1)
 
 # --- Runtime ---------------------------------------------------------------
 # RPM auto-detects the binaries' link-time .so deps (ffmpeg-free-libs, libva,
-# libdrm, pipewire, libglvnd, X libs, libpulse, libcap ...). setcap in %post
-# comes from libcap; require it explicitly so the scriptlet's /usr/sbin/setcap
-# is present.
-Requires(post): libcap
+# libdrm, pipewire, libglvnd, X libs, libpulse, libcap ...).
 
 %description
 GPU Screen Recorder is a lightweight, GPU-accelerated screen recorder and
@@ -108,9 +104,7 @@ engine behind `omarchy screenrecord` and the desktop bar's recording indicator.
 %autosetup -c -n %{name}-%{version}
 
 %build
-# -Dcapabilities=false: upstream's default would run setcap during `meson
-# install`, which fails under rpmbuild's fakeroot. We disable that and apply the
-# CAP_SYS_ADMIN file capability in %post instead. All other options stay at their
+# -Dcapabilities=false: see PRIVILEGE above. All other options stay at their
 # defaults (systemd unit, nvidia suspend-fix modprobe drop-in, portal + app-audio
 # capture all ON).
 %meson -Dcapabilities=false
@@ -123,13 +117,6 @@ engine behind `omarchy screenrecord` and the desktop bar's recording indicator.
 # Upstream defines no meson tests, so this is a trivial no-op; kept to mirror
 # upstream and to catch a future test suite regressing the build.
 %meson_test
-
-# Grant gsr-kms-server the CAP_SYS_ADMIN file capability so KMS monitor capture
-# on amd/intel + nvidia-wayland works without a polkit/password prompt. `|| :`
-# keeps the scriptlet non-fatal on filesystems without capability support (the
-# tool still works via its polkit fallback).
-%post
-setcap cap_sys_admin+ep %{_bindir}/gsr-kms-server || :
 
 %files
 %license LICENSE
@@ -146,6 +133,10 @@ setcap cap_sys_admin+ep %{_bindir}/gsr-kms-server || :
 %{_mandir}/man1/gsr-kms-server.1*
 
 %changelog
+* Sun Dec 20 2026 Tinkero <noreply@tinkero.invalid> - 5.14.1-2
+- gsr-kms-server has no file capability any more: recording goes through the
+  desktop portal, and monitor capture without it asks for a password.
+
 * Fri Jul 03 2026 omedora <noreply@omedora> - 5.14.1-1
 - Initial from-source (Meson) build of gpu-screen-recorder
   (git.dec05eba.com/gpu-screen-recorder, GPL-3.0-only), the GPU-accelerated

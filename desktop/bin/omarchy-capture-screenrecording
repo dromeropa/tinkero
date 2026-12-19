@@ -6,13 +6,15 @@
 # omarchy:examples=omarchy screenrecord | omarchy capture screenrecording --with-desktop-audio
 # omarchy:aliases=omarchy screenrecord
 #
-# Env: OMARCHY_SCREENRECORD_USE_PORTAL=true skips the built-in slurp picker and
-# uses gpu-screen-recorder's xdg-desktop-portal capture backend instead. The
-# portal backend was originally added (PR #3401) for HDR-aware capture, support
-# for monitors driven by external GPUs, and window capture — enable it if any
-# of those matter to you. Off by default because the portal path can fail EGL
-# DMA-BUF modifier import on some configurations, leaving recording unable to
-# start.
+# What to record is picked in the desktop portal's window: a screen, a window or
+# a region. The portal needs no privilege, so that is the only question.
+#
+# Env: OMARCHY_SCREENRECORD_USE_PORTAL=false uses the built-in slurp picker, or
+# the focused monitor with --fullscreen, and the recorder's own kms backend,
+# which reads the screen as root: polkit asks for an administrator's password
+# each time, and the recording has to start within 15 seconds. It is there for
+# graphics cards on which the portal's pictures cannot be imported (EGL DMA-BUF
+# modifiers), and for who gives gsr-kms-server its capability themselves.
 #
 # Env: OMARCHY_SCREENRECORD_DEBUG=true appends the recorder's stderr (and the
 # picker target it was launched with) to $XDG_RUNTIME_DIR/omarchy-screenrecord.log
@@ -367,11 +369,7 @@ start_screenrecording() {
   local capture_args=()
   local target
 
-  # Opt-in path for HDR, external-GPU monitors, and window capture (all things
-  # the portal backend supports and the kms backend doesn't). Default flow uses
-  # slurp + the kms backend, which avoids the EGL DMA-BUF modifier import
-  # failures the portal path can hit on some configurations.
-  if [[ ${OMARCHY_SCREENRECORD_USE_PORTAL:-false} == "true" ]]; then
+  if [[ ${OMARCHY_SCREENRECORD_USE_PORTAL:-true} == "true" ]]; then
     target="portal"
     capture_args=(-w portal -s "${RESOLUTION:-$(default_resolution)}")
   elif [[ $FULLSCREEN == "true" ]]; then
@@ -456,8 +454,12 @@ start_screenrecording() {
       return 0
     fi
 
+    wait "$pid"
+    local status=$?
     wf_audio_cleanup
     rm -f "$filename"
+    # gpu-screen-recorder's status for a portal picker that was closed.
+    [[ $target == "portal" && $status == 60 ]] && return 1
   done
 
   omarchy-notification-send -u critical "$(omarchy-i18n capture.recordingError)" "$(omarchy-i18n capture.recordingNotStarted)"

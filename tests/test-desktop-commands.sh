@@ -400,8 +400,20 @@ assert_contains "$(cat "$LOG")" "gpu-screen-recorder" "screen recording, no reco
 lacks "$(cat "$LOG")" "omarchy-capture-region" "screen recording, no recorder: before a region is picked"
 stub gpu-screen-recorder 'exit 1'; newhome; mkdir -p "$HOME/Videos"; omarchy-capture-screenrecording >/dev/null 2>&1
 assert_contains "$(cat "$LOG")" "omarchy-notification-send -u critical" "screen recording, the recorder ends at once: notifies"
-stub omarchy-capture-region 'exit 1'; newhome; mkdir -p "$HOME/Videos"; omarchy-capture-screenrecording >/dev/null 2>&1
-lacks "$(cat "$LOG")" "omarchy-notification-send" "screen recording, no region picked: says nothing"
+# the portal's picker is the only question: a monitor by name or a region is the helper's, which asks for a password
+record() { newhome; mkdir -p "$HOME/Videos"; omarchy-capture-screenrecording "$@" >/dev/null 2>&1; }
+for a in "" --fullscreen --with-desktop-audio; do
+  record ${a:+"$a"}; assert_contains "$(grep '^gpu-screen-recorder' "$LOG")" "gpu-screen-recorder -w portal " "screen recording ${a:-alone}: through the portal"
+  lacks "$(cat "$LOG")" "omarchy-capture-region" "screen recording ${a:-alone}: no region is asked for first"
+done
+stub gpu-screen-recorder 'exit 60'; record
+assert_contains "$(cat "$LOG")" "gpu-screen-recorder -w portal" "screen recording, the picker is closed: it was asked"
+lacks "$(cat "$LOG")" "omarchy-notification-send" "screen recording, the picker is closed: says nothing"
+stub gpu-screen-recorder 'exit 1'; OMARCHY_SCREENRECORD_USE_PORTAL=false record
+assert_contains "$(grep '^gpu-screen-recorder' "$LOG")" "gpu-screen-recorder -w 5x5+1+1 " "screen recording without the portal, for who sets it: a region"
+stub omarchy-capture-region 'exit 1'; OMARCHY_SCREENRECORD_USE_PORTAL=false record
+assert_contains "$(cat "$LOG")" "omarchy-capture-region" "screen recording without the portal, no region picked: it was asked"
+lacks "$(cat "$LOG")" "omarchy-notification-send" "screen recording without the portal, no region picked: says nothing"
 # Fedora's ffmpeg-free has no x264 or x265
 stub file 'case $* in *.png) echo image/png ;; *) echo video/mp4 ;; esac'
 stub ffmpeg '[[ $* == *-encoders* ]] && printf " V....D %s  x\n" $ENCODERS; exit "${FFMPEG_RC:-0}"'

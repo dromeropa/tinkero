@@ -306,4 +306,4 @@ This skill does not cover developing the desktop itself. Do not use it for editi
 - "Change how workspace labels are rendered" -> Clone `omarchy.workspaces`, which switches the bar to `<username>.workspaces`, then edit the clone
 - "Lock after ten minutes" -> Set `idle.lock` to `600` in `~/.config/omarchy/shell.json`
 - "Reset shell/bar to defaults" -> `omarchy refresh shell`
-- "Record my screen" -> `omarchy screenrecord --fullscreen`, then `omarchy screenrecord --stop-recording` (see `capture.md`)
+- "Record my screen" -> `omarchy screenrecord`, where the user picks the screen, then `omarchy screenrecord --stop-recording` (see `capture.md`)

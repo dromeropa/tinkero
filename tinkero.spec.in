@@ -35,7 +35,9 @@ Requires:       grim slurp wl-clipboard wtype omasnap hyprland-preview-share-pic
 Requires:       omarchy-screensaver
 # Screen recording, text recognition, transcoding and the pictures the shell reads. ffmpeg is
 # named by its path: Fedora's ffmpeg-free and RPM Fusion's ffmpeg both have it.
-Requires:       gpu-screen-recorder v4l-utils /usr/bin/ffmpeg tesseract tesseract-langpack-eng ImageMagick vips-tools file
+# The recorder's release floor is the build whose helper has no file capability.
+Requires:       gpu-screen-recorder >= 5.14.1-2
+Requires:       v4l-utils /usr/bin/ffmpeg tesseract tesseract-langpack-eng ImageMagick vips-tools file
 # Programs that the keys, the panels and the commands run. Workstation has most of them today.
 Requires:       nautilus vim-minimal ripgrep pulseaudio-utils pipewire-utils upower iw iproute iputils hostname
 Requires:       dbus-tools libxkbcommon-utils dconf libsecret procps-ng gawk python3 python3-gobject-base

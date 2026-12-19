@@ -19,14 +19,15 @@ The first argument picks the Omasnap mode (`smart|region|windows|fullscreen|scro
 ## Screen Recording
 
 ```bash
-omarchy screenrecord --fullscreen             # Start recording the full screen
+omarchy screenrecord                          # Start; the user picks a screen, window or region
 # ...exercise whatever you want on film...
 omarchy screenrecord --stop-recording         # Stop; prints the saved path
 ```
 
 Optional flags: `--with-desktop-audio`, `--with-microphone-audio`,
 `--with-webcam` (plus `--webcam-device=` and `--webcam-size=`), and
-`--resolution=<size>`. Without `--fullscreen` a region picker opens first.
+`--resolution=<size>`. The desktop portal's picker opens first and waits for the
+user, so say that it will. `--fullscreen` has no effect with it.
 Recordings land in the configured Videos directory (override with
 `OMARCHY_SCREENRECORD_DIR`). Resize a live webcam overlay with
 `omarchy capture webcam resize <smaller|larger|reset|small|medium|large>`.
