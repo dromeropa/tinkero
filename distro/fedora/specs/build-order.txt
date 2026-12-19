@@ -28,5 +28,5 @@ hyprland-guiutils
 hyprpicker
 hyprsunset
 xdg-desktop-portal-hyprland
-# tinkero, the desktop package, returns here when tinkero.spec.in builds the Fedora 45 desktop
-# (stage 2). Until then it would publish the 4.0.4 desktop for Fedora 45.
+# tinkero, the desktop package, returns here in stage 3: it builds the Fedora 45 desktop already,
+# but provisioning and install.sh are not ready for it, so it must not be published yet.

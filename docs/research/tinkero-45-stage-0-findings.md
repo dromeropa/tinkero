@@ -3,7 +3,7 @@
 **Date:** 2026-12-19. **Plan:** `docs/superpowers/plans/2026-12-18-tinkero-45-stage-0-spike.md`.
 **Result: go.** None of the stop conditions was met. One check missed its limit (the shell's recovery time), one panel could not be tested in a VM (power), and the command count is close to its limit (292 of 300). An independent review on the same day corrected this document.
 
-Everything here was measured in one Fedora 45 Workstation VM (4 virtual CPUs, 8 GB, virtio graphics, SELinux enforcing, Secure Boot on) with RPMs built locally in `fedora:45` containers. Nothing was published. A VM says nothing about the NVIDIA card, real monitors, Wi-Fi, Bluetooth or suspend; those wait for stage 5.
+Everything here was measured in one Fedora 45 Workstation VM (4 virtual CPUs, 8 GB, virtio graphics, SELinux enforcing, Secure Boot on) with RPMs built locally in `fedora:45` containers. Nothing was published during this stage. A VM says nothing about the NVIDIA card, real monitors, Wi-Fi, Bluetooth or suspend; those wait for stage 5.
 
 ## Questions
 
@@ -97,7 +97,7 @@ glaze, hyprwayland-scanner, hyprlang, hyprwire, hyprland-guiutils and uwsm built
 
 ## Stage 1: the packages, built and installed
 
-Added 2026-12-19, after the set above was committed to `distro/fedora/specs/`. Still local, nothing published.
+Added 2026-12-19, after the set above was committed to `distro/fedora/specs/`. Local builds then; the set has since been published in the COPR `dromero/tinkero`.
 
 - All 23 packages build on Fedora 45 from the committed specs, by an ordinary user and without network, as COPR does. omasnap's own test suite passes during its build.
 - On a clean Fedora 45 Workstation they install together: 40 packages added, none removed, `gnome-keyring` not pulled in, no missing library, no user unit enabled. Four of the 40 are `fc44` builds, all Fedora's own packages that Fedora has not rebuilt. Our versions win over Fedora's older ones without any repository priority.

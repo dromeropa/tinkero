@@ -1,5 +1,7 @@
 # Phase 0 spike: a Fedora 44 VM, the desktop by hand, and the questions a reading cannot answer
 
+> **Historical:** the Fedora 44 spike for Tinkero 4.0.4. Its build no longer exists. For Fedora 45 see `docs/research/tinkero-45-stage-2-vm-check.md`.
+
 Companion to the design spec, section 7 (Phase 0). Budget: one to two days. Nothing here touches your real machine beyond running a VM.
 
 **Status: executed 2026-09-20 to 2026-09-21; findings in `docs/research/phase-0-findings.md`.** The corrections that run found are folded in below (marked "Phase 0:"). Originally derived, not executed: Every command below was written from the upstream tree at `v4.0.4`, the research doc's section 4.4, the audit, and Fedora's documentation. None of it has been run end to end. Expect to correct it as you go, and record the corrections in the findings note (section 9): those corrections are part of what the spike is for.

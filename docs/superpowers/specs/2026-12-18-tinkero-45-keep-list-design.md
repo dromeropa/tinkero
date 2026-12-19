@@ -1,6 +1,6 @@
 # Tinkero 45: a desktop made of what we choose
 
-**Status:** approved by Diego, 2026-12-18, after an independent review (section 12). Corrected on 2026-12-19 where stage 0 proved it wrong; each change points to `docs/research/tinkero-45-stage-0-findings.md` ("findings").
+**Status:** approved by Diego, 2026-12-18, after an independent review (section 12). Corrected on 2026-12-19 where stage 0 proved it wrong; each change points to `docs/research/tinkero-45-stage-0-findings.md` ("findings"). Brought up to date on 2026-12-20 with what stage 2 decided and found; its plan's Deviations have the reasons.
 **Replaces:** in `2026-09-17-tinkero-design.md`, the parts that make Tinkero a patched copy of a pinned Omarchy tag (4.2 to 4.5, 4.12, 4.13's build-time machinery), the Fedora 44 target, and the package names in its 4.1 and 6 where section 5 here differs. Everything that document says about the host (4.6 to 4.9, section 5) stays binding unless this one says otherwise.
 **How to read it:** "Decided" means Diego said so in the 2026-12-18 discussion. "Call" means the writer filled it in and gives the reason; correct any of them.
 
@@ -66,11 +66,13 @@ Decided: A, starting from v4.6.1, on Fedora 45, abandoning the 4.0 base.
 - Call: voxtype comes from its own project's RPM (1.3.2 is on the laptop), which has the NVIDIA builds. Tinkero's older fork (1.0.1) is dropped, so it can never replace it.
 
 **Rest of the shell**
+- The screensaver (Diego, 2026-12-19): upstream's separate program `omarchy-screensaver`, drawing Tinkero's logo, from the menu and after idling.
+- `Caps Lock` locks capitals, and compose sits on `Right Ctrl` (Diego, 2026-12-19). `Right Ctrl` no longer works as Ctrl.
 - The rebuilt notifications, launcher and menu, clipboard, emoji picker, on-screen display, lock, idle, polkit dialog, wallpaper, theme switching, screenshots (with `omasnap`, which replaced `tensaku` in v4.6.1; findings, item 2) and recording, and the plugin system with `omarchy plugin add`, `clone` and `validate`.
 
 ### 3.2 Left out
 
-Dock, titlebars, icon sets, video backgrounds and theme intros; language packs other than English; Elsewhen, weather, Tailscale, Dropbox, camera, Shure and speed-test panels; sharing models between machines; the DNS switcher; theme colours pushed into Chromium browsers; gaming, web apps, Omarchy's own apps, Secure Boot, boot splash, regions, kernels, snapshots, migrations and Omarchy's updater. Each can come back through section 6.
+Dock (and with it minimizing), titlebars, icon sets, video backgrounds (issue #95 asks for them as a later feature) and theme intros; language packs other than English; Elsewhen, weather, Tailscale, Dropbox, camera, Shure and speed-test panels; sharing models between machines; the DNS switcher; theme colours pushed into Chromium browsers; gaming, web apps, Omarchy's own apps, Secure Boot, boot splash, regions, kernels, snapshots, migrations and Omarchy's updater. Each can come back through section 6.
 
 ### 3.3 Default apps
 
@@ -103,7 +105,7 @@ Rejected: keeping a download plus a keep list and patches. Every local change wo
 - **Branding** stays as decided: nothing on screen says Omarchy. The edits are made once, in the files.
 - **Licence.** Omarchy is MIT; its licence text and attribution ship as today.
 
-**Size.** About 292 commands, the trimmed menu included (findings, "The count"). The first estimate here was 223, from a text search that missed the menu and names built at run time. It is a ceiling: stage 2 trims from there.
+**Size.** 286 commands after stage 2, under a ceiling of 292 (findings, "The count"; the first estimate here was 223, from a text search that missed the menu and names built at run time).
 
 **Cut points.** Some kept files call things we exclude. Each call is removed or replaced in the kept file, never satisfied by importing more. The known ones:
 
@@ -125,9 +127,9 @@ Rejected: keeping a download plus a keep list and patches. Every local change wo
 | `omarchy-launch-versions` from the app library | removed |
 | `/etc/pam.d` writes in `omarchy-apply-lock` | Tinkero's `tinkero-pam-sync`, as today |
 
-**Menu.** The menu file is trimmed by hand to rows that work, and edited like any other file.
+**Menu.** The menu file is trimmed by hand to rows that work, from 492 rows to 187, and edited like any other file. A row for a program or a device the machine lacks is hidden.
 
-**Themes.** The bundled colour themes are kept. Wallpapers now come from upstream's separate `omarchy-themes-backgrounds` package: fetch it pinned by checksum at source-build time, and ship only images with a reviewed row in `branding/images.tsv`. Images already approved for 4.0.4 whose checksum still matches carry over; others stay out until looked at. A theme left with none gets a generated Tinkero wordmark.
+**Themes.** The bundled colour themes are kept. Wallpapers come from upstream's separate `omarchy-themes-backgrounds`, one commit pinned by checksum and fetched when the source package is built. Only pictures with a person's verdict in `branding/images.tsv` ship. Of its 101 pictures, 74 are kept, 20 flat wordmarks are drawn anew from Tinkero's, and 7 are deleted. The build refuses a picture nobody has looked at. A theme left with none gets a generated Tinkero wordmark.
 
 ## 5. Fedora 45 packages
 
@@ -137,13 +139,15 @@ Fedora 45 has Qt 6.12.1. Its Quickshell is too old, and it has no Hyprland, so T
 |---|---|---|
 | Hyprland | 0.57.2 | upstream's current version, with the libraries it needs |
 | Quickshell | commit `2b4501a282689792b62e94f3fb30d8f512324fe6` | Tinkero's PAM patch applies to it unchanged |
+| omarchy-screensaver | 1.3.1 | new: the screensaver (Rust, MIT), built with Tinkero's logo |
 | omasnap | 1.27.0 | new: what v4.6.1 takes screenshots with. `tensaku` is dropped |
 | Others in `distro/fedora/specs/` | rebuilt for 45 | drop any the new set does not need, or that Fedora 45 now ships |
 
 - **Upstream's extra patches.** Omarchy carries nine patches on Hyprland and three on Quickshell. None is carried: stage 0 ran the shell without any. One is added only when a chosen feature fails without it, with the reason in the spec file.
 - **The load pragma.** `shell/shell.qml` starts with `//@ pragma OmarchyLoadPatch`, meant for upstream's patched Quickshell. Stock Quickshell warns and loads everything (findings, Q2). Stage 2 deletes the line.
 - **Keyring.** Fedora 45 moved from `gnome-keyring` to `oo7`. Tinkero stops requiring `gnome-keyring`, which breaks `oo7` in GNOME too, and its session starts `oo7-daemon.service` (findings, item 1).
-- **Licences.** `omarchy-themes-backgrounds` is MIT. The per-image review still applies: a licence file does not clear third-party marks in a picture.
+- **Licences.** `omarchy-themes-backgrounds` is MIT, but it does not say where its pictures come from, and four of the kept ones carry other artists' signatures. Diego accepted that risk on 2026-12-19, to be confirmed once more just before publishing.
+- **What the package requires.** Every program that an offered feature needs is required, not recommended: the screen recorder, text recognition with its English data, ffmpeg, ImageMagick, the webcam tools, Perl's JSON module for the clipboard history, and `adw-gtk3-theme`, without which GTK 3 programs stay light in dark themes. Only `ddcutil` is recommended. This replaces the weak dependencies of the master spec's section 6. Optional apps (btop, LocalSend) stay guarded rows.
 - **Version.** Call: Tinkero gets its own version, `45.0`, then `45.1` and so on: the Fedora release it targets, then a counter. It sorts above 4.0.4.
 - **Pins.** As now, the RPM requires the exact Quickshell build and the matching Hyprland minor version. `upstream.lock` becomes `versions.lock`, with no Omarchy tag in it.
 - **COPR.** Same project, new `fedora-45-x86_64` chroot. The build script and workflow select no chroot today, so adding one would send every build to both. Builds therefore name `fedora-45-x86_64` explicitly, and the packages are limited to it. The existing Fedora 44 builds are left alone and not rebuilt. Publishing still needs an approved issue.
@@ -153,9 +157,9 @@ Fedora 45 has Qt 6.12.1. Its Quickshell is too old, and it has no Hyprland, so T
 ## 6. Adding a feature later
 
 1. Diego names the feature. It gets an issue saying what it is for.
-2. `build/feature-scope <upstream-ref> <path>...` prints which files the feature needs that we lack, which of our files it would change, and which commands it calls that we excluded. It changes nothing.
+2. `build/feature-scope <upstream-ref> <path>...` prints which files the feature needs that we lack, which of our files it would change, and which commands it calls that we excluded. It changes nothing. It is not written yet: until the first feature needs it, this step is done by hand.
 3. The issue says what to import and where to cut. If that is far larger than the feature, the answer may be to write our own plugin.
-4. Files are imported byte for byte in one commit, with their `origin.tsv` rows. Fedora changes follow.
+4. Files are imported byte for byte in one commit, with their `origin.tsv` rows (`build/import-desktop`). Fedora changes follow.
 
 **Fixes.** Nothing arrives by itself. `build/origin-diff <upstream-ref>` lists held files that changed upstream since import. It is run by hand, with one exception: a monthly CI job runs it for a short list of security-sensitive files (lock, polkit dialog, agent accounts, anything run through `pkexec`) and opens or updates one issue when they change. The job reports file names and commit links only; no fetched text reaches an agent (master spec, section 5).
 
