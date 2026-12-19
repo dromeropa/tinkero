@@ -225,7 +225,7 @@ measure_layout() {
 
   # Find the logo in what fastfetch drew rather than working it out from the
   # padding this file was written against. The config that runs is the installed
-  # one, which a checkout does not replace, so the two can disagree — and a logo
+  # one, which a checkout does not replace, so the two can disagree, and a logo
   # measured two rows above where it was drawn is a logo the sheen moves. Not
   # finding it at all is the same answer as finding it somewhere unexpected:
   # whatever is on screen is not the text in the file, so leave it alone.
