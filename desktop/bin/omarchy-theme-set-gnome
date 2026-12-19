@@ -25,12 +25,13 @@ set_if_changed() {
   gsettings set org.gnome.desktop.interface "$key" "$value"
 }
 
+# GTK 4 programs follow color-scheme; GTK 3 ones need a theme, and Fedora has no Adwaita-dark.
 if [[ $mode == "light" ]]; then
   set_if_changed color-scheme "prefer-light"
-  set_if_changed gtk-theme "Adwaita"
+  set_if_changed gtk-theme "adw-gtk3"
 else
   set_if_changed color-scheme "prefer-dark"
-  set_if_changed gtk-theme "Adwaita-dark"
+  set_if_changed gtk-theme "adw-gtk3-dark"
 fi
 
 # Every theme uses the Adwaita icons, which GTK brings along.

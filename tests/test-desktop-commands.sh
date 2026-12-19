@@ -41,6 +41,12 @@ lacks "$(cat "$LOG")" "not applied" "theme-set nord: no 'not applied' warning"
 assert_eq "$(cat "$HOME/.local/state/omarchy/current/theme.name")" nord "theme-set nord: is the current theme"
 assert_file "$HOME/.local/state/omarchy/current/theme/foot.ini" "theme-set nord: the templates are rendered"
 assert_contains "$(cat "$LOG")" "hyprctl --instance 0 reload" "theme-set nord: Hyprland reloads"
+# GTK 3 has no dark Adwaita on Fedora: adw-gtk3-theme brings one
+for t in "nord adw-gtk3-dark" "catppuccin-latte adw-gtk3"; do
+  newhome; DBUS_SESSION_BUS_ADDRESS=none OMARCHY_THEME_WAIT=1 omarchy-theme-set "${t% *}" >/dev/null 2>&1 </dev/null
+  assert_eq "$(grep -c "gsettings set org.gnome.desktop.interface gtk-theme ${t#* }\$" "$LOG")" 1 "theme-set ${t% *}: GTK 3 programs get ${t#* }"
+done
+assert_contains "$(grep '^Requires:' "$ROOT/tinkero.spec.in")" "adw-gtk3-theme" "which the package requires"
 # desktop/ holds no wallpapers and no logo: those are the build's. Give the theme a picture, as it has in the payload.
 newhome; mkdir -p "$HOME/.config/omarchy/backgrounds/nord"; echo x > "$HOME/.config/omarchy/backgrounds/nord/1-sea.png"
 out=$(OMARCHY_THEME_HEADLESS=1 omarchy-theme-set nord 2>&1 </dev/null); rc=$?
