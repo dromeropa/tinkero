@@ -156,6 +156,31 @@ assert_eq "$writers" "omarchy-apply-lock omarchy-remove-security-fingerprint oma
 assert_eq "$(code "$R/omarchy-apply-lock" | grep -oE '/(etc|usr/lib)/[A-Za-z0-9_./-]+' | sort -u | paste -sd' ')" \
   "/etc/pam.d/omarchy-lock-fingerprint /etc/pam.d/system-auth" "apply-lock: names the fingerprint file it writes and the host's login it reads"
 assert_eq "$(grep -rhoE '/usr/lib/omarchy-[a-z-]+' "$D/bin" "$D/default" "$D/install" | sort -u)" "/usr/lib/omarchy-screensaver" "the screensaver is the only program under /usr/lib/omarchy-*"
+# --- the screensaver: a package of its own, started and stopped from here
+spec=$ROOT/distro/fedora/specs/omarchy-screensaver.spec
+prog=$(sed -nE 's/^exec (\S+) "\$@"$/\1/p' "$R/omarchy-launch-screensaver")
+assert_eq "$prog" "/usr/lib/omarchy-screensaver/omarchy-screensaver" "screensaver: the launcher hands its arguments to the program"
+held=$(sed '1,/^%files/d; /^%changelog/,$d; s#%{_prefix}#/usr#' "$spec" | grep -xF "$prog")
+assert_eq "$held" "$prog" "screensaver: the package holds it at that path"
+flag=.local/state/omarchy/toggles/screensaver-off; newhome; stub omarchy-notification-send
+omarchy-toggle-screensaver; assert_file "$HOME/$flag" "screensaver: its toggle turns it off in the file the program reads"
+assert_contains "$(cat "$LOG")" "Screensaver disabled" "screensaver: and says so"
+omarchy-toggle-screensaver; assert_no_path "$HOME/$flag" "screensaver: and turns it on again"
+rm "$d/bin/omarchy-notification-send"
+# a screensaver that ignores SIGTERM: the lock is asked for first, then the program is killed
+newhome; stub omarchy-shell; stub pkill; stub pidwait 'exec sleep 30'
+start=$SECONDS; omarchy-system-lock; took=$((SECONDS - start))
+assert_eq "$(grep -E '^(omarchy-shell|pkill|pidwait)' "$LOG" | head -4)" "omarchy-shell lock lock
+pkill -f [/]usr/lib/omarchy-screensaver/omarchy-screensaver
+pidwait -f [/]usr/lib/omarchy-screensaver/omarchy-screensaver
+pkill -KILL -f [/]usr/lib/omarchy-screensaver/omarchy-screensaver" "lock: the session locks before anything waits for the screensaver"
+if ((took < 10)); then ok "lock: a screensaver that does not end is killed"; else not_ok "lock: a screensaver that does not end is killed" "took ${took}s"; fi
+assert_contains "$(cat "$LOG")" "invisible = false" "lock: and the pointer it hid is shown again"
+rm "$d/bin/"{omarchy-shell,pidwait}; stub pkill 'exit 1'
+newhome; omarchy-system-wake >/dev/null 2>&1
+assert_contains "$(cat "$LOG")" "invisible = false" "wake: a pointer that a crashed screensaver hid is shown again"
+newhome; stub pgrep; omarchy-system-wake >/dev/null 2>&1; stub pgrep 'exit 1'
+lacks "$(cat "$LOG")" "invisible" "wake: and left alone while the screensaver runs, which shows it when it ends"
 platform=$(cd "$R" && grep -l '/usr/share/omarchy-platform' -- * | paste -sd' ')
 assert_eq "$platform" "omarchy-brightness-display omarchy-hw-display omarchy-hw-fingerprint omarchy-menu-keybindings" "the commands that read /usr/share/omarchy-platform"
 if [[ -e /usr/share/omarchy-platform ]]; then ok "platform: skipped, the folder is on this host"; else

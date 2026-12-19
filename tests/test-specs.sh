@@ -3,8 +3,8 @@
 source "$(dirname "$0")/lib.sh"
 D=$ROOT/distro/fedora/specs
 mapfile -t order < <(grep -vE '^\s*(#|$)' "$D/build-order.txt")
-assert_eq "${#order[@]}" 23 "build-order.txt lists 23 packages"
-specs=("$D"/*.spec); assert_eq "${#specs[@]}" 23 "there are 23 spec files in distro/fedora/specs (tinkero.spec.in is at the root)"
+assert_eq "${#order[@]}" 24 "build-order.txt lists 24 packages"
+specs=("$D"/*.spec); assert_eq "${#specs[@]}" 24 "there are 24 spec files in distro/fedora/specs (tinkero.spec.in is at the root)"
 for s in "${specs[@]}"; do
   n=$(basename "$s" .spec)
   name=$(grep -m1 -E '^Name:' "$s" | awk '{print $2}')
@@ -28,7 +28,9 @@ for s in "${specs[@]}"; do
 done
 ok "per-spec checks ran"
 in_order() { printf '%s\n' "${order[@]}" | grep -qx "$1"; }
-if in_order omasnap; then ok "omasnap is in build-order.txt"; else not_ok "omasnap is in build-order.txt"; fi
+for p in omasnap omarchy-screensaver; do
+  if in_order "$p"; then ok "$p is in build-order.txt"; else not_ok "$p is in build-order.txt"; fi
+done
 # the desktop itself is not one of them: .copr/Makefile builds it from tinkero.spec.in
 for p in tensaku voxtype ttfx tinkero; do
   if in_order "$p"; then not_ok "$p is not in build-order.txt"; else ok "$p is not in build-order.txt"; fi
@@ -38,9 +40,21 @@ assert_file "$D/srpm.sh" "srpm.sh present"; assert_file "$D/macros.hyprland" "hy
 assert_file "$D/herdr-libvt-only.patch" "herdr patch present"
 assert_file "$D/quickshell-pam-acct-mgmt.patch" "quickshell patch present"
 assert_contains "$(cat "$D/quickshell.spec")" "Patch0:             quickshell-pam-acct-mgmt.patch" "quickshell.spec applies the pam_acct_mgmt patch"
+# the screensaver: what it draws when the user has no file of their own says Tinkero, and its effects
+# library, which Cargo takes from git, is built from the vendored copy and ships its licence
+ss=$(cat "$D/omarchy-screensaver.spec")
+if cmp -s "$ROOT/branding/logo.txt" "$D/omarchy-screensaver-logo.txt"; then ok "the screensaver's drawing is branding/logo.txt"; else not_ok "the screensaver's drawing is branding/logo.txt"; fi
+logo=$(sed -nE 's/^Source([0-9]+):\s+omarchy-screensaver-logo\.txt$/\1/p' <<<"$ss")
+assert_contains "$ss" "cp -f %{SOURCE${logo:-none}} assets/screensaver.txt" "omarchy-screensaver.spec replaces the drawing that says omarchy"
+assert_contains "$ss" '[source."git+https://github.com/omacom/ttfx?tag=v0.5.1"]' "omarchy-screensaver.spec takes ttfx from the vendored crates"
+assert_contains "$ss" "%license LICENSE.ttfx" "omarchy-screensaver.spec ships the licence of ttfx"
+assert_contains "$ss" "%license NOTICE.ttfx" "omarchy-screensaver.spec ships the notice of ttfx, which credits the effects"
+if sed -n '/^%check/,/^%files/p' <<<"$ss" | grep -v '^#' | grep -q '|'; then not_ok "omarchy-screensaver.spec: %check hides no exit status in a pipe"; else ok "omarchy-screensaver.spec: %check hides no exit status in a pipe"; fi
+assert_contains "$ss" "Requires:       fontconfig" "omarchy-screensaver.spec requires what finds its font"
 t=$(cat "$ROOT/tinkero.spec.in"); req=$(grep -E '^Requires:' <<<"$t" | tr ' ' '\n')
-if grep -qx omasnap <<<"$req"; then ok "tinkero requires omasnap"; else not_ok "tinkero requires omasnap"; fi
-if grep -qx libatomic <<<"$req"; then ok "tinkero requires libatomic"; else not_ok "tinkero requires libatomic"; fi
+for p in omasnap omarchy-screensaver libatomic; do
+  if grep -qx "$p" <<<"$req"; then ok "tinkero requires $p"; else not_ok "tinkero requires $p"; fi
+done
 # what the features of the menu, the keys and the panels run, also where Workstation has it already
 for p in gpu-screen-recorder tesseract tesseract-langpack-eng ImageMagick v4l-utils /usr/bin/ffmpeg file nautilus ripgrep \
     vim-minimal pulseaudio-utils pipewire-utils upower iw iproute iputils dbus-tools libxkbcommon-utils dconf procps-ng gawk \
