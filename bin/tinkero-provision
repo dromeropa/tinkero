@@ -465,6 +465,7 @@ remove_choices() {
     find "$HOME" -maxdepth 4 -type l -lname "$f" -delete 2>/dev/null || true
     rm -f -- "$f"
   fi
+  rm -f -- "$config_home"/omarchy/fontconfig/{50-input-method,60-font}.conf
   # The theme files for other programs. One that the user's own settings name stays.
   if same_text ~/.pi/agent/settings.json '{"theme":"omarchy-system"}'; then rm -f -- ~/.pi/agent/settings.json; fi
   if ! grep -qs omarchy-system ~/.pi/agent/settings.json; then rm -f -- ~/.pi/agent/themes/omarchy-system.json; fi

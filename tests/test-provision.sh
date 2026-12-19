@@ -480,6 +480,7 @@ real "$T" --remove > "$d/out"; assert_eq "$(listing | diff "$d/before" -)" "" "s
 for n in 33 34; do
   used $n; real "$T" --yes >/dev/null; glass
   real omarchy-theme-set-glass; real omarchy-default-browser chromium >/dev/null; real omarchy-default-terminal foot >/dev/null
+  mkdir -p "$HOME/.config/omarchy/fontconfig"; echo x > "$HOME/.config/omarchy/fontconfig/60-font.conf"
   real omarchy-agent-launcher claude; real omarchy-agent-instructions claude pi >/dev/null; real omarchy-powerprofiles-set ac performance >/dev/null
   mkdir -p "$HOME/.config/systemd/user/graphical-session.target.wants"; echo x > "$HOME/.config/systemd/user/omarchy-agent-resume.service"
   ln -s ../omarchy-agent-resume.service "$HOME/.config/systemd/user/graphical-session.target.wants/"

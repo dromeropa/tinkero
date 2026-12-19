@@ -253,3 +253,4 @@ Task 2, other choices:
 - Compose: `é` and an emoji came out right in foot, a GTK 4 and a Qt program, so `~/.XCompose` is not written. A user's own one is still used.
 - `omarchy-cmd-own-list` is new: it remembers the two Hyprland lists as they were before Tinkero's choices, so that `--remove` gives them back with the user's later edits.
 - `--remove` also deletes the theme Tinkero rendered, which it used to name as kept, unless a kept settings file includes it.
+- The glassy block leaves `gtk.css` in one move. A restart in the VM cut the old two-step edit short and left a line end too many in the user's file.

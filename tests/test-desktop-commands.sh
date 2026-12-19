@@ -486,6 +486,9 @@ for mine in 'window { margin: 0 }\n' '@import "a.css";\nlabel { color: red }'; d
   omarchy-theme-set-glass --clear-gtk; if cmp -s "$css" "$d/mine.css"; then ok "clear-gtk: the user's lines stay, byte for byte"; else not_ok "clear-gtk: the user's lines stay, byte for byte" "$(cat "$css")"; fi
   omarchy-theme-set-glass --clear-gtk; assert_eq "$(cmp "$css" "$d/mine.css" 2>&1)" "" "clear-gtk: nothing to take out, nothing changed"
 done
+newhome; glassy; printf 'a { }' > "$css"; omarchy-theme-set-glass; cp "$css" "$d/whole.css"; mv "$d/bin/truncate" "$d/truncate.real"; stub truncate 'kill -9 $PPID'
+omarchy-theme-set-glass --clear-gtk 2>/dev/null; rm "$d/bin/truncate"; mv "$d/truncate.real" "$d/bin/truncate"; assert_eq "$(cmp "$css" "$d/whole.css" 2>&1)" "" "clear-gtk: stopped halfway, as by a shutdown, it has changed nothing"
+omarchy-theme-set-glass --clear-gtk; assert_eq "$(printf 'a { }' | cmp - "$css" 2>&1)" "" "clear-gtk: and the next time it finishes"
 newhome; glassy; omarchy-theme-set-glass; omarchy-theme-set-glass --clear-gtk; assert_no_path "$css" "clear-gtk: a file that held only the block is gone"
 assert_file "$HOME/.local/state/omarchy/toggles/hypr/window-glassy.lua" "clear-gtk: glassy stays chosen"
 omarchy-theme-set-glass --set-gtk; assert_contains "$(cat "$css")" "omarchy-glass begin" "set-gtk: the block is back"

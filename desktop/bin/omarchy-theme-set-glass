@@ -42,10 +42,17 @@ remove_block() {
 
   local added_newline=false
   grep -qxF "$open omarchy-glass begin after a line without a newline$close" "$file" && added_newline=true
-  sed --follow-symlinks -i "/^$begin/,/^$end\$/d" "$file" || return 1
-  if [[ $added_newline == "true" && -s $file && -z $(tail -c 1 "$file") ]]; then
-    truncate -s -1 "$file" || return 1
+
+  # In one move: the end of a session may be cut short by a shutdown.
+  local real new
+  real=$(readlink -f "$file") && new=$(mktemp "$real.XXXXXX") || return 1
+  if cp -p "$real" "$new" && sed "/^$begin/,/^$end\$/d" "$real" >"$new" &&
+    { [[ $added_newline != "true" || ! -s $new || -n $(tail -c 1 "$new") ]] || truncate -s -1 "$new"; } &&
+    mv -f "$new" "$real"; then
+    return 0
   fi
+  rm -f "$new"
+  return 1
 }
 
 append_block() {
