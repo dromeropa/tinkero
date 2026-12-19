@@ -161,9 +161,20 @@ Item {
 
   // A window that gets the keyboard gets the modifiers from fcitx5 too, through a virtual keyboard,
   // and Hyprland takes those for input. So what starts right after the focus moved is judged once it
-  // has settled: fcitx5 is quiet by then, a user is not. A key that moves the focus is seen before it.
+  // has settled: fcitx5 is quiet by then, a user is not. Another window meanwhile, as a program after
+  // its splash, starts the wait again, for a few seconds at most: someone switching windows is back.
+  // For a key binding, and a first click or motion, Hyprland tells of the focus before it counts the
+  // input. So one of those with nothing after it passes for fcitx5, and the cycle goes on until the
+  // next input.
   function noteFocusMoved() {
-    if (root.idledThisCycle && inputMonitor.isIdle) focusSettleTimer.restart()
+    if (!root.idledThisCycle) return
+
+    if (!focusSettleTimer.running) {
+      if (!inputMonitor.isIdle) return
+      focusSettleLimitTimer.restart()
+    } else if (!focusSettleLimitTimer.running) return
+
+    focusSettleTimer.restart()
   }
 
   function handleActiveSignal() {
@@ -337,6 +348,13 @@ Item {
     interval: 1500
     repeat: false
     onTriggered: root.handleActiveSignal()
+  }
+
+  // Counted from the first of several changes of focus.
+  Timer {
+    id: focusSettleLimitTimer
+    interval: 5000
+    repeat: false
   }
 
   Timer {

@@ -5,8 +5,9 @@
 //   pause     a second without input after that
 //   resume    the compositor ends the idle state although nobody touched anything, as Hyprland does
 //             when a layer that held the keyboard goes away
-//   refocus   a window gets the keyboard and fcitx5 sends it the modifiers: for both monitors that is
-//             activity, right after Hyprland has told of the focus
+//   focus     Hyprland tells that a window got the keyboard, and nothing more
+//   refocus   the same, and fcitx5 sends the window the modifiers: activity for both monitors, right
+//             after it. Repeated before a pause, it is one window after the other
 //   exit:N    the screensaver's command ends with N
 //   unlock    the session is unlocked without input, as a finger does it
 //   awake     stay-awake is turned on
@@ -87,9 +88,9 @@ for (const step of steps) {
   else if (step === "input") set(monitors, false)
   else if (step === "pause") set(monitors.filter(m => m.inputOnly), true)
   else if (step === "resume") set(monitors.filter(m => !m.inputOnly), false)
-  else if (step === "refocus") {
+  else if (step === "focus" || step === "refocus") {
     handler(qml.slice(qml.indexOf("target: Hyprland")), "function onRawEvent\\(event\\)", "event")({ name: "activewindowv2", data: "5592643049e0" })
-    set(monitors, false)
+    if (step === "refocus") set(monitors, false)
   }
   else if (step.startsWith("exit:")) { scope.screensaverProcess.running = false; scope.screensaverProcess.exited(Number(step.slice(5)), 0) }
   else if (step === "unlock") handler(qml, "onSessionLockedChanged", "", "  ")()

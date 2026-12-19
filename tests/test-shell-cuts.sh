@@ -168,6 +168,15 @@ assert_eq "$(cycle idle +1 refocus +1 pause +200)" "$on_time" "idle: nor when a 
 assert_eq "$(cycle idle +10 refocus +3 +200)" "screensaver@150 screensaverStop@161.5 wake@161.5" "idle: input that goes on after that is the user"
 assert_eq "$(cycle idle +10 refocus +1 pause +20 input +200)" "screensaver@150 screensaverStop@181 wake@181" "idle: and so is input later"
 assert_eq "$(cycle idle +10 input refocus exit:0 +200)" "screensaver@150 screensaverStop@160 wake@160" "idle: a key that closes the screensaver comes before the focus"
+for gap in 0.7 0.9; do
+  assert_eq "$(cycle idle +10 refocus +$gap refocus +1 pause +200)" "$on_time" "idle: two windows $gap s apart, a splash and its program, are no user either"
+done
+assert_eq "$(cycle idle +10 refocus +1 refocus +1 refocus +1 refocus +1 pause +200)" "$on_time" "idle: nor are four in a row"
+read -ra switching <<<"$(printf 'refocus +1 %.0s' {1..10})"
+assert_eq "$(cycle idle +10 "${switching[@]}" +200)" "screensaver@150 screensaverStop@165.5 wake@165.5" "idle: who keeps switching windows is back after a few seconds, not once they stop"
+# the accepted limit: one key or click that moves the focus, with nothing after it, looks like fcitx5
+assert_eq "$(cycle idle +10 focus +0.1 input +1 pause +200)" "$on_time" "idle: a single input as the focus settles, then nothing, does not count as coming back"
+assert_eq "$(cycle idle +10 focus +0.1 input +3 +200)" "screensaver@150 screensaverStop@161.5 wake@161.5" "idle: the same input that goes on does"
 assert_eq "$(cycle idle +10 input exit:0 +200)" "screensaver@150 screensaverStop@160 wake@160" "idle: a key ends the cycle, and nothing locks"
 assert_eq "$(cycle idle +10 input +200)" "screensaver@150 screensaverStop@160 wake@160" "idle: input the screensaver does not see stops it"
 assert_eq "$(cycle idle +1 input exit:0 +200)" "screensaver@150 wake@151" "idle: a key in the first seconds does too"
