@@ -48,6 +48,19 @@ and each stage has its own plan under `docs/superpowers/plans/`.
   how it was fixed therefore lives in the plan's `## Deviations` section (and the PR). A
   Deviations line, when anything deviated, is part of every task's definition of done.
 
+## A new version
+
+`install.sh` is fetched from a tag, so the README on `master` names a tag that does not exist yet
+between steps 1 and 4. Keep that time short.
+
+1. One PR changes `version` (and `release=1`) in `versions.lock`, `TINKERO_REF` in `install.sh` and
+   the address in the README together. `tests/test-install.sh` fails when they differ.
+2. The check in a VM passes on the source that will be built.
+3. `copr-build` builds it from `master`, on an issue that says so.
+4. The commit that was built gets the tag `v<version>`, pushed as soon as the build is in the COPR.
+
+A rebuild of the same version raises only `release`, and the tag stays where it is.
+
 ## Labels
 
 | Label | Meaning |
