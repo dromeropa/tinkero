@@ -1,5 +1,6 @@
 #!/bin/bash
-# branding/render-wallpapers, branding/contact-sheet and assemble step 3d against fixtures.
+# branding/render-wallpapers, branding/contact-sheet, the branding step of build/install-desktop and
+# the wordmark check of ci/gate-branding, against fixtures.
 # Needs ImageMagick and python3-fonttools; without them the file skips itself (CI has both).
 source "$(dirname "$0")/lib.sh"
 if ! command -v magick >/dev/null || ! python3 -c 'import fontTools' 2>/dev/null; then
@@ -69,8 +70,29 @@ assert_eq "$rc" 0 "sheet: renders"
 assert_eq "$(magick identify -format '%m' "$d/sheet.png")" PNG "sheet: a PNG"
 assert_contains "$out" "3 wallpapers on $d/sheet.png" "sheet: counts the wallpapers"
 
-# 4. assemble step 3d on the fixture tree, with a private root that has branding/ (Task 7)
-tb=$("$ROOT/tests/fixtures/make-tree.sh" "$d/src"); src=$d/src/omarchy-fixture
+# 4. A theme without a picture gets a wordmark in its own colours; so does every theme of a tree
+# that has none at all, and then the reviewed rows of pictures that are elsewhere do not matter
+nb=$t/themes/bare; mkdir -p "$nb"; printf 'accent = "#FF9F0A"\nbackground = "#1c1c1e"\n' > "$nb/colors.toml"
+"$B/inventory-images" "$t" "$tsv" >/dev/null; sed -i 's/\treview$/\tkeep/' "$tsv"
+out=$(render) && rc=0 || rc=$?
+assert_eq "$rc" 0 "wordmark: a theme without a picture is no error"
+assert_eq "$(magick identify -format '%w %h' "$nb/backgrounds/tinkero.png" 2>&1)" "3840 2160" "wordmark: it gets one, 3840 by 2160"
+colours() { magick "$1" -format %c histogram:info:- | sort -rn | head -n2 | grep -oE '#[0-9A-Fa-f]{6}' | tr '[:upper:]' '[:lower:]' | sort | paste -sd' '; }
+assert_eq "$(colours "$nb/backgrounds/tinkero.png")" "#1c1c1e #ff9f0a" "wordmark: in the theme's background and accent"
+assert_contains "$out" "1 theme(s) without a picture got a wordmark" "wordmark: and the summary says so"
+assert_eq "$(find "$th/backgrounds" -type f | wc -l)" 3 "wordmark: a theme that has pictures gets nothing more"
+t2=$d/tree2; mkdir -p "$t2/themes/one" "$t2/themes/two"; cp "$nb/colors.toml" "$t2/themes/one/"; cp "$th/colors.toml" "$t2/themes/two/"
+out=$("$B/render-wallpapers" "$t2" "$tsv" "$d/wordmark.svg" 2>&1) && rc=0 || rc=$?
+assert_eq "$rc" 0 "wordmark: a tree with no picture at all renders, whatever rows there are"
+assert_eq "$(find "$t2/themes" -name '*.png' | wc -l)" 2 "wordmark: one for each theme"
+rm -r "$t2"/themes/*/backgrounds; echo 'mode = "dark"' > "$t2/themes/two/colors.toml"
+out=$("$B/render-wallpapers" "$t2" "$tsv" "$d/wordmark.svg" 2>&1) && rc=0 || rc=$?
+assert_eq "$rc" 1 "wordmark: a theme without colours is refused"
+assert_contains "$out" "themes/two/colors.toml: no 6-digit hex 'accent'" "wordmark: and named"
+assert_eq "$(find "$t2/themes" -name '*.png' | wc -l)" 0 "wordmark: before anything is written"
+
+# 5. install-desktop's branding step, on a fixture root that has branding/
+r=$("$ROOT/tests/fixtures/make-root.sh" "$d/root"); src=$r/desktop
 python3 - "$src/default/fonts/omarchy/omarchy.ttf" <<'PY'
 import sys
 from fontTools.fontBuilder import FontBuilder
@@ -83,33 +105,40 @@ fb.setupGlyf({".notdef": TTGlyphPen(None).glyph(), "omarchy": square(0, 0, 1024,
 fb.setupHorizontalMetrics({".notdef": (1024, 0), "omarchy": (1024, 0), "pi": (1024, 64)}); fb.setupHorizontalHeader(ascent=1024, descent=0)
 fb.setupNameTable({"familyName": "omarchy", "styleName": "Regular"}); fb.setupOS2(); fb.setupPost(); fb.save(sys.argv[1])
 PY
-mkdir -p "$src/shell/plugins/menu" "$src/themes/tokyo/backgrounds" "$src/default/hypr/bindings"
+mkdir -p "$src/shell/plugins/menu" "$src/themes/tokyo" "$r/branding"
 printf '{\n  "id": "omarchy.menu",\n  "name": "Omarchy menu",\n  "author": "Omarchy"\n}\n' > "$src/shell/plugins/menu/manifest.json"
-cp "$th/colors.toml" "$src/themes/tokyo/colors.toml"
-magick -size 64x36 xc:'#1a1b26' "$src/themes/tokyo/backgrounds/omarchy.png"; magick -size 16x9 xc:red "$src/themes/tokyo/backgrounds/1-keep.png"
-printf 'o.bind("SUPER + SPACE", "Omarchy menu", "omarchy-menu toggle")\n' > "$src/default/hypr/bindings/utilities.lua"
+cp "$th/colors.toml" "$src/themes/tokyo/"
 for f in logo.txt icon.txt logo.svg icon.png; do echo upstream > "$src/$f"; done
-tar -C "$d/src" -czf "$tb" omarchy-fixture
-r=$d/root; mkdir -p "$r"/{build,session/uwsm-env.d,distro/fedora/lib,branding}
-printf 'migrations\n' > "$r/build/drop.list"; cp "$ROOT/session/tinkero.desktop" "$r/session/"
-printf 'export DCONF_PROFILE=tinkero\n' > "$r/session/uwsm-env.d/20-tinkero"
-printf '# lib\n' > "$r/distro/fedora/lib/pkg.sh"; printf 'foot\tdnf\tfoot\n' > "$r/distro/fedora/pkgmap.tsv"; printf 'omarchy_tag=v0\n' > "$r/upstream.lock"
-mkdir -p "$r/distro/fedora/dconf/profile"; echo 'user-db:tinkero' > "$r/distro/fedora/dconf/profile/tinkero"
-cp "$B"/rebuild-font "$B"/rewrite-manifests "$B"/apply-strings "$B"/render-wallpapers "$B"/inventory-images "$B"/mark.svg "$r/branding/"
-cp "$d/wordmark.svg" "$r/branding/wordmark.svg"; echo 'T logo' > "$r/branding/logo.txt"; echo 'T icon' > "$r/branding/icon.txt"
-printf 'default/hypr/bindings/utilities.lua\t"Omarchy menu"\t"Tinkero menu"\t1\netc/fastfetch/config.jsonc\tOmarchy\tTinkero\t1\n' > "$r/branding/strings.tsv"
-"$B/inventory-images" "$src" "$r/branding/images.tsv" >/dev/null
-sed -i 's|^\(themes/tokyo/backgrounds/omarchy.png\t[0-9a-f]*\t\)review$|\1regenerate|; s/\treview$/\tkeep/' "$r/branding/images.tsv"
-out=$(TINKERO_ROOT=$r "$ROOT/build/assemble" "$tb" "$d/dest" 2>&1) && rc=0 || rc=$?
+cp "$B"/{rebuild-font,rewrite-manifests,render-wallpapers,mark.svg,images.tsv} "$r/branding/"
+cp "$d/wordmark.svg" "$r/branding/"; echo 'T logo' > "$r/branding/logo.txt"; echo 'T icon' > "$r/branding/icon.txt"
+out=$(TINKERO_ROOT=$r "$ROOT/build/install-desktop" "$d/dest" 2>&1) && rc=0 || rc=$?
 o=$d/dest/usr/share/omarchy
-assert_eq "$rc" 0 "assemble: step 3d runs on a root with branding/"
-assert_eq "$(python3 -c 'from fontTools.ttLib import TTFont; import sys; g=TTFont(sys.argv[1])["glyf"]["omarchy"]; print(g.numberOfContours, g.xMin)' "$d/dest/usr/share/fonts/omarchy/omarchy.ttf" 2>/dev/null)" "1 148" "assemble: the shipped font carries the mark at U+E900"
-assert_eq "$(grep -c '"author": "Tinkero (from Omarchy)"' "$o/shell/plugins/menu/manifest.json" 2>/dev/null)" 1 "assemble: manifests rewritten"
-assert_eq "$(grep -c 'Tinkero menu' "$o/default/hypr/bindings/utilities.lua" 2>/dev/null)" 1 "assemble: substitution list applied"
-assert_eq "$(cat "$d/dest/usr/share/tinkero/fastfetch/config.jsonc" 2>/dev/null)" '{"text":"Tinkero"}' "assemble: the fastfetch row is applied before the relocation"
-assert_file "$o/themes/tokyo/backgrounds/tinkero.png" "assemble: the wallpaper is rendered"
-assert_no_path "$o/themes/tokyo/backgrounds/omarchy.png" "assemble: and the source is gone"
-assert_eq "$(cat "$o/logo.txt" 2>/dev/null)" "T logo" "assemble: logo.txt replaced"
-assert_eq "$(magick identify -format '%w %h %m' "$o/icon.png" 2>/dev/null)" "300 300 PNG" "assemble: icon.png rendered from the mark"
-assert_contains "$out" "apply-strings: 2 row(s), 2 replacement(s) in 2 file(s)" "assemble: the build log reports the substitutions"
+assert_eq "$rc" 0 "install: the branding step runs on a root with branding/"
+mark() { python3 -c 'from fontTools.ttLib import TTFont; import sys; g=TTFont(sys.argv[1])["glyf"]["omarchy"]; print(g.numberOfContours, g.xMin)' "$1" 2>&1; }
+assert_eq "$(mark "$d/dest/usr/share/fonts/omarchy/omarchy.ttf")" "1 148" "install: the shipped font carries the mark at U+E900"
+assert_eq "$(mark "$o/default/fonts/omarchy/omarchy.ttf")" "1 148" "install: the tree's copy too"
+assert_eq "$(grep -c '"author": "Tinkero (from Omarchy)"' "$o/shell/plugins/menu/manifest.json" 2>/dev/null)" 1 "install: manifests rewritten"
+assert_file "$o/themes/tokyo/backgrounds/tinkero.png" "install: the theme has a wordmark wallpaper"
+assert_eq "$(cat "$o/logo.txt" "$o/icon.txt" 2>/dev/null)" $'T logo\nT icon' "install: logo.txt and icon.txt replaced"
+if cmp -s "$d/wordmark.svg" "$o/logo.svg"; then ok "install: logo.svg is the wordmark"; else not_ok "install: logo.svg is the wordmark"; fi
+assert_eq "$(magick identify -format '%w %h %m' "$o/icon.png" 2>/dev/null)" "300 300 PNG" "install: icon.png rendered from the mark"
+assert_eq "$(cat "$src/logo.txt")" upstream "install: desktop/ itself is not touched"
+
+# 6. the gate takes a wordmark only when it is one: the name alone is not enough
+: > "$d/allow"
+gate() { out=$("$ROOT/ci/gate-branding" "$d/dest" "$B/images.tsv" "$d/allow" 2>&1) && rc=0 || rc=$?; }
+gate; assert_eq "$rc" 0 "gate: a rendered wordmark passes"; assert_contains "$out" "1 wordmark(s)" "gate: and is counted"
+w=$o/themes/tokyo/backgrounds/tinkero.png; cp "$w" "$d/w.bak"
+magick -size 64x36 gradient:red-blue "$w"
+gate; assert_eq "$rc" 1 "gate: another picture under the wordmark's name fails"
+assert_contains "$out" "not a wordmark in the theme's colours: themes/tokyo/backgrounds/tinkero.png" "gate: and is named"
+cp "$d/w.bak" "$o/themes/tokyo/backgrounds/2-tinkero.png"; cp "$d/w.bak" "$w"
+gate; assert_contains "$out" "no row in $B/images.tsv: themes/tokyo/backgrounds/2-tinkero.png" "gate: a wordmark under a name nothing renders fails"
+rm "$o/themes/tokyo/backgrounds/2-tinkero.png"
+mkdir -p "$o/themes/tinkero-t/backgrounds"; cp "$o/themes/tokyo/colors.toml" "$o/themes/tinkero-t/"
+cp "$d/w.bak" "$o/themes/tinkero-t/backgrounds/3-tinkero.png"
+printf 'themes/tinkero-t/backgrounds/3-omarchy.png\t0\tregenerate\n' > "$d/images2.tsv"
+out=$("$ROOT/ci/gate-branding" "$d/dest" "$d/images2.tsv" "$d/allow" 2>&1) && rc=0 || rc=$?
+assert_eq "$rc" 0 "gate: a file rendered for a regenerate row passes, in a theme named for Tinkero too"
+assert_contains "$out" "2 wordmark(s)" "gate: and the summary counts the wordmarks"
 rm -rf "$d"; finish

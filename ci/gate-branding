@@ -1,23 +1,23 @@
 #!/bin/bash
-# gate-branding DEST IMAGES STRINGS ALLOW: nothing a user sees in the payload says or
-# shows Omarchy (design spec 4.13, section 8 item 4a). Four checks:
+# gate-branding DEST IMAGES ALLOW: nothing a user sees in the payload says or
+# shows Omarchy (design spec 4.13, section 8 item 4a). Three checks:
 #   1. no capitalised "Omarchy" inside a string literal of a QML, JS, Lua, JSON, JSONC or
 #      .desktop file, comment lines skipped, outside ALLOW (findings are file paths, and the
 #      allowlist may only shrink, like the other gates);
 #   2. no file named *omarchy* under a theme's backgrounds/;
-#   3. every wallpaper in the payload is a `keep` row of IMAGES with the recorded sha256, or
-#      a file rendered for a `regenerate` row; no `delete` or `regenerate` source is present;
-#      no row is `review`;
-#   4. no upstream string of STRINGS remains in its file, and its replacement is there.
+#   3. every wallpaper in the payload is a `keep` row of IMAGES with the recorded sha256, or a
+#      wordmark the build rendered: named tinkero.png, or for a `regenerate` row, and with the
+#      theme's background and accent as its two main colours. No row is `review`. A row whose
+#      picture is not in the payload is not a finding: desktop/ holds no wallpapers.
+# Needs ImageMagick (magick) when there is a wordmark to look at.
 set -euo pipefail
 export LC_ALL=C
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); # shellcheck source=ci/lib-gate.sh
 source "$here/lib-gate.sh"
-[[ $# -eq 4 ]] || { echo "usage: gate-branding DEST IMAGES STRINGS ALLOW" >&2; exit 2; }
-dest=$1; images=$2; strings=$3; allow=$4
+[[ $# -eq 3 ]] || { echo "usage: gate-branding DEST IMAGES ALLOW" >&2; exit 2; }
+dest=$1; images=$2; allow=$3
 [[ -d $dest/usr/bin ]] || { echo "FAIL: no payload at DEST (run ./dev payload first)"; exit 2; }
 [[ -r $images ]] || { echo "FAIL: cannot read the image list: $images"; exit 2; }
-[[ -r $strings ]] || { echo "FAIL: cannot read the substitution list: $strings"; exit 2; }
 tree=$dest/usr/share/omarchy
 rc=0
 
@@ -44,7 +44,15 @@ while IFS=$'\t' read -r p h v; do
   [[ -z $p || $p == \#* ]] && continue
   verdict[$p]=$v; sha[$p]=$h
 done < "$images"
-bad=""
+# is_wordmark FILE THEME: its two most frequent colours are the theme's background and accent
+# (counted on every tenth pixel: the whole picture takes most of a minute, and -sample mixes none)
+is_wordmark() {
+  local want got
+  want=$(sed -nE 's/^(accent|background)[[:space:]]*=[[:space:]]*"#([0-9A-Fa-f]{6})".*/\2/p' "$tree/themes/$2/colors.toml" | tr '[:lower:]' '[:upper:]' | sort)
+  got=$(magick "$1" -sample '384x216>' -depth 8 -format %c histogram:info:- 2>/dev/null | sort -rn | sed -nE '1,2s/.*#([0-9A-Fa-f]{6}).*/\1/p' | tr '[:lower:]' '[:upper:]' | sort)
+  [[ -n $want && $want == "$got" ]]
+}
+bad=""; n=0
 while IFS= read -r f; do
   rel=${f#"$tree"/}
   if [[ -n ${verdict[$rel]:-} ]]; then
@@ -55,7 +63,12 @@ while IFS= read -r f; do
   else
     dir=${rel%/*}; base=${rel##*/}
     src=$dir/${base//tinkero/omarchy}
-    [[ $src != "$rel" && ${verdict[$src]:-} == regenerate ]] || bad+="  no row in $images: $rel"$'\n'
+    if [[ $base != tinkero.png ]] && [[ $src == "$rel" || ${verdict[$src]:-} != regenerate ]]; then
+      bad+="  no row in $images: $rel"$'\n'; continue
+    fi
+    command -v magick >/dev/null || { echo "FAIL: ImageMagick (magick) is needed to look at $rel"; exit 2; }
+    theme=${dir#themes/}; theme=${theme%%/*}
+    if is_wordmark "$f" "$theme"; then n=$((n + 1)); else bad+="  not a wordmark in the theme's colours: $rel"$'\n'; fi
   fi
 done < <(find "$tree/themes" -path '*/backgrounds/*' -type f 2>/dev/null | sort)
 for p in "${!verdict[@]}"; do
@@ -63,17 +76,5 @@ for p in "${!verdict[@]}"; do
 done
 if [[ -n $bad ]]; then echo "FAIL: wallpapers:"; printf '%s' "$bad"; rc=1; fi
 
-# 4. The substitution list took effect (the build already failed if a count was off). Rows
-#    under etc/ are looked up where assemble step 4 relocated the file.
-while IFS=$'\t' read -r file old new _; do
-  [[ -z $file || $file == \#* ]] && continue
-  case $file in etc/*) target=$dest/usr/share/tinkero/${file#etc/} ;; *) target=$tree/$file ;; esac
-  if [[ ! -f $target ]]; then echo "FAIL: strings.tsv names a file the payload lacks: $file"; rc=1; continue; fi
-  n=$(grep -cF -- "$old" "$target" || true)
-  if (( n > 0 )); then echo "FAIL: $file still contains the upstream string ($n line(s)): $old"; rc=1; fi
-  n=$(grep -cF -- "$new" "$target" || true)
-  if (( n == 0 )); then echo "FAIL: $file lacks the replacement: $new"; rc=1; fi
-done < "$strings"
-
-[[ $rc -eq 0 ]] && echo "PASS: branding (string literals, wallpaper names, $(grep -vc '^#' "$images") reviewed wallpapers, $(grep -vc '^#' "$strings") substitutions)"
+[[ $rc -eq 0 ]] && echo "PASS: branding (string literals, wallpaper names, $n wordmark(s), $(grep -vc '^#' "$images") reviewed pictures)"
 exit $rc
