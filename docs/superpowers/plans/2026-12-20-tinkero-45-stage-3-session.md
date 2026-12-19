@@ -207,10 +207,10 @@ Added on 2026-12-20, after the plan's own review. It comes first, because two of
 This task triggers `copr-build` for `gpu-screen-recorder` (without its capability, Task 0), `omarchy-screensaver` and `tinkero`, Fedora 45 only. It starts only when Task 5 is merged and passed.
 
 **Files:**
-- Modify: `README.md` (status: can be installed), `docs/guides/workflow.md` (stage 3 done), the design's status line, the results document
+- Modify: `docs/guides/workflow.md` (stage 3 done), the design's status line, the results document
 
 - [ ] **Step 1: Before.** `master` is the source Task 5 passed on, `git diff --quiet <tested commit> master -- . ':!docs'` says so, CI is green, the COPR's package list is written down.
-- [ ] **Step 2: Publish.** `gh workflow run copr-build --ref master -f packages="gpu-screen-recorder omarchy-screensaver tinkero" -f command=all`. Expected: all three builds succeed for `fedora-45-x86_64`; the Fedora 44 packages are what they were. The last two are not in the Fedora 45 repository yet, so a failed build publishes nothing of them. Then tag the built commit: `git tag v45.0 <commit>` and push that tag.
+- [ ] **Step 2: Publish.** `gh workflow run copr-build --ref master -f packages="gpu-screen-recorder omarchy-screensaver tinkero" -f command=all`. Expected: all three builds succeed for `fedora-45-x86_64`; the Fedora 44 packages are what they were. The last two are not in the Fedora 45 repository yet, so a failed build publishes nothing of them. Then tag the built commit: `git tag v45.0 <commit>` and push that tag at once. The README needs no change: its status is worded to be true before, at the tag and after, and its command shows that `tinkero` is there.
 - [ ] **Step 3: Install as a stranger would.** From the clean checkpoint: the README's command, word for word, then a login, the lock, a theme, one agent installed, a GNOME login with the comparison, and removal. If it fails, fix it through the same loop, raise `release` in `versions.lock` and publish again. The tag moves only if nobody but this check has used it; otherwise the fix is 45.1.
 - [ ] **Step 4: Documents**, through a PR with `Closes #N`, with the build numbers and the results.
 
@@ -271,3 +271,16 @@ Task 3:
 - `cancel` tells voxtype also when no backend was chosen, for somebody who starts it with a key of their own.
 - The second user's `tinkero-pam-sync --tally` was not in the README yet, so it is now.
 - `tinkero-pam-sync` and its PAM files are unchanged: every check of them passed.
+
+Task 4:
+
+- The preflight tells four things apart, not two: no packages for this Fedora, packages but no `tinkero` (the COPR today), an error of the COPR's server, and no network. curl asks first, because dnf takes a repository that does not answer for an empty one.
+- `TINKERO_REPO_URL` names another place for that question. Task 5 needs it: its `tinkero` is in a repository inside the VM, and the COPR has none yet. What is enabled and installed from does not change with it.
+- `TINKERO_REF` is no longer read from the environment: it is the tag the script was fetched from, as `TINKERO_FEDORA` is the release.
+- A failed `tinkero-pam-sync` or `tinkero-provision` also says that the package is installed and that a second run continues.
+- The README asks for `tinkero-provision --remove` from GNOME, because the next Tinkero login would set everything up again.
+- The README's status does not say "published" or "not published": the tagged commit is older than any change Task 6 could make, so it says how to see it, and Task 6 no longer edits the README.
+- dnf counts a no to its own question about the repository as a success, so the script looks whether the repository is enabled afterwards.
+- `tinkero-provision --remove` says what the two folders it leaves hold, and names the backups that a reset made. It no longer names `~/.config/omarchy/themes` by itself.
+- The README has what master spec section 5 asks about the agents panel and voxtype, which no task had.
+- The README keeps a line for 4.0.4 on Fedora 44: its package does not delete the lockout file.

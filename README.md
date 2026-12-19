@@ -8,17 +8,85 @@ It is pronounced tin-KEH-ro. It is deliberately not an "omakase" project: Omarch
 
 ## Status
 
-**Fedora 45 cannot be installed yet.** The packages build and the desktop runs in a virtual machine ([what was checked](docs/research/tinkero-45-stage-2-vm-check.md)), but the installer, the first setup and the published package come with the next stage. `install.sh` still accepts only Fedora 44, for the older Tinkero 4.0.4.
+Tinkero 45 can be installed once its package is in the [COPR](https://copr.fedorainfracloud.org/coprs/dromero/tinkero/), Fedora's service for packages made by its users. This command tells you, and changes nothing: it prints a line that begins with `tinkero` when the package is there for Fedora 45, and nothing when it is not.
+
+```bash
+dnf repoquery --quiet --repofrompath=tinkero,https://download.copr.fedorainfracloud.org/results/dromero/tinkero/fedora-45-x86_64/ --repo=tinkero tinkero
+```
+
+Without the package, the command under Install stops before it changes anything. What was checked in a virtual machine is in [docs/research](docs/research/).
+
+Tinkero 4.0.4, for Fedora 44, is no longer developed. Remove it as described under Remove, then delete `/etc/tmpfiles.d/tinkero-lockout-USER.conf`, where USER is your login name.
 
 The [design](docs/superpowers/specs/2026-12-18-tinkero-45-keep-list-design.md) says what is in, what is out, and the stages. [How work lands](docs/guides/workflow.md) is the contribution loop.
 
+## Install
+
+You need Fedora 45 Workstation on an x86_64 computer, with its own login screen (GDM), and an account that may use `sudo`. In a terminal, as yourself and not as root:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/dromeropa/tinkero/v45.0/install.sh && bash install.sh
+```
+
+The script first checks the computer and changes nothing. Then it shows what it will do and asks, twice: before it adds the repository and the packages, and before it writes settings into your home folder. `sudo` asks for your password, and `dnf` asks too: whether to enable the repository, perhaps how to treat packages from different sources (press `Enter` for its suggestion), then whether to install the packages it lists. A no to any of these stops the script, which says what was done until then. A settings file you already have is never overwritten.
+
+If it stops halfway, it says what failed. Run it again: it goes on from there. On a finished installation it changes nothing.
+
+## First steps
+
+1. Log out. At the login screen choose your name, then **Tinkero** with the gear in the corner, and log in. The same gear brings you back to GNOME.
+2. Press `Super` + `K` for the list of all keys. `Super` is the key with the Windows logo, or Command on a Mac keyboard.
+3. These are enough to begin:
+
+| Keys | What |
+|---|---|
+| `Super` + `Space` | Tinkero's menu: settings, themes, installing programs, logging out |
+| `Super` + `Alt` + `Space` | your programs |
+| `Super` + `Return` | a terminal |
+| `Super` + `Shift` + `Return` | the browser |
+| `Super` + `W` | close the window |
+| `Super` + `Ctrl` + `T` | change the theme |
+| `Super` + `Ctrl` + `L` | lock the screen |
+| `Super` + `Escape` | lock, log out, restart, shut down |
+
+A coding agent is installed from the menu, under Install > AI > CLI. The default browser, terminal and editor are under Setup > Defaults, and count in Tinkero only. Your own keys go into `~/.config/hypr/bindings.lua`.
+
+If something goes wrong, log into GNOME: it is as you left it. After a crash, Hyprland starts once in a safe mode without your settings; `Super` + `M` leaves it.
+
+## Update
+
+Run `tinkero-update` in a terminal, or choose Update > Packages in the menu. It updates Fedora's packages with Tinkero's among them, the tools that mise installed, and your Flatpaks. Then log out and in: the first login after an update brings your settings up to date. A file you changed is kept; `tinkero-provision` in a terminal names those whose default has changed.
+
 ## More than one user
 
-Every user sets up their own Tinkero. For each one besides the user who installed it, run `sudo tinkero-pam-sync --tally USER` once. Without it the lock screen does not count that user's wrong passwords, so it never makes anyone wait after ten of them.
+Everybody with an account on the computer can choose Tinkero at the login screen. Their first Tinkero login sets up their settings by itself and keeps the files they already have. Two things are left to do once for each person besides the one who ran `install.sh`:
+
+- **An administrator** runs `sudo tinkero-pam-sync --tally USER`, where USER is the other person's login name. Without it the lock screen does not count that person's wrong passwords, so it never makes anyone wait after ten of them.
+- **That person** runs `tinkero-provision` in a terminal and answers yes. This adds one line to their `~/.bashrc`, which gives bash Tinkero's setup in a Tinkero session. Everything else works without it.
 
 ## Remove
 
-On a machine with Tinkero 4.0.4: `tinkero-provision --remove`, then `sudo dnf remove tinkero` and `sudo dnf copr remove dromero/tinkero`. Files you changed are listed and kept. Your GNOME session was never touched; logging into it is always a way back.
+Log into GNOME first. Then, in this order:
+
+1. Every person who used Tinkero runs `tinkero-provision --remove`. It comes first because the command goes away with the package.
+2. An administrator runs `sudo dnf remove tinkero` and `sudo dnf copr remove dromero/tinkero`.
+
+What stays in a home folder is yours to delete, and the command lists it:
+
+- **`~/.local/state/omarchy`, which holds private data:** what you copied (the last 500 entries, with pictures), the notifications you got, the sign-ins of agent accounts you added in Tinkero, and the token counts of your agents.
+- **`~/.config/omarchy`:** plugins, wallpapers, themes and hooks you added, and your choices, such as the default agent.
+- Settings files you changed, and backups of them with `.bak.` and a number in their names.
+- `~/Work`, and the commands in `~/.local/bin` of agents and tools that mise installed.
+
+To delete the first two, with everything in them:
+
+```bash
+rm -rf ~/.local/state/omarchy ~/.config/omarchy
+```
+
+Two things to know before that. With several accounts of one agent, the sign-in you had first may be in there, so you may have to sign in again. And if the command listed a terminal's settings as changed, take out the line in them that names `~/.local/state/omarchy`.
+
+Not listed, and left too: programs you installed from the menu, and what mise itself keeps in `~/.local/share/mise`.
 
 ## What Tinkero shares with GNOME
 
@@ -44,6 +112,20 @@ Both desktops use the same home folder and the same computer. Tinkero keeps its 
 ## Screen recording
 
 The desktop portal asks what to record, and nothing else. The recorder's authors report that this fails with AMD graphics under Hyprland, and it has not been tried on such a machine here. When the portal fails, the notification offers to record directly, which asks for an administrator's password each time. To record directly always, put `hl.env("OMARCHY_SCREENRECORD_USE_PORTAL", "false")` in `~/.config/hypr/hyprland.lua`.
+
+## What the agents panel asks
+
+The agents panel in the bar shows how much of your plans is used. For every agent you are signed in to, it asks that agent's own provider: Anthropic for Claude Code, OpenAI for Codex, xAI for Grok, Cursor, GitHub for Copilot, Meta for Muse, Google for Antigravity, and OpenCode for its Go plan. The question carries your sign-in and nothing of your conversations. To count tokens the panel also reads the sessions these agents, Qwen Code, Pi and omp keep on this computer, and those counts stay here.
+
+It asks at login, every 15 minutes, and when you open the panel. With several accounts of one agent it asks every 3 minutes while the one in use is nearly used up. A provider that cannot be reached is asked again after half a minute. In a terminal in the Tinkero session:
+
+- All off, and the panel with it: `omarchy plugin disable omarchy.agents`. `enable` brings it back.
+- One off: `omarchy bar set omarchy.agents providers '{"codex": {"enabled": false}}' --json`. Name every agent you want off in the same command, because the next one replaces it. The names are `claude`, `codex`, `grok`, `cursor`, `copilot`, `muse`, `agy`, `qwen` and `opencode`.
+- Less often: `omarchy bar set omarchy.agents refreshIntervalSec 3600 --json` is once an hour.
+
+## Dictation
+
+Dictation needs [voxtype](https://github.com/peteonrails/voxtype), which Tinkero does not install. It records the microphone only while you dictate: from `Alt` + `Space` until you press it again, or while you hold the right `Alt` key. As it comes, it turns speech into text on this computer and keeps neither. It downloads the speech model you choose once, when you set it up. Its own settings can change this: they can name a server to send the recordings to, or turn on a history.
 
 ## Web searches of Pi
 

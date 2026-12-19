@@ -372,6 +372,23 @@ assert_contains "$(cat "$LOG")" "systemctl --user stop omarchy-keep.service" "re
 assert_no_path "$HOME/.local/state/tinkero" "remove: the state directory is gone"
 assert_contains "$out" "sudo dnf remove tinkero" "remove: says what comes next"
 
+# the user's own data is kept, and said in words; the folders alone are not worth a line
+newhome 50; "$T" --yes >/dev/null 2>&1; out=$("$T" --remove 2>&1)
+if grep -q 'omarchy, with' <<<"$out"; then not_ok "remove: no data, no word of it" "$out"; else ok "remove: no data, no word of it"; fi
+newhome 51; "$T" --yes >/dev/null 2>&1
+mkdir -p "$HOME"/.local/state/omarchy/{clipboard-images,notifications,agents/accounts/claude/two,agents/usage} "$HOME"/.config/omarchy/{plugins/alice.counter,backgrounds/nord,themes/mine,defaults}
+echo '[]' > "$HOME/.local/state/omarchy/clipboard-history.json"; echo '[]' > "$HOME/.local/state/omarchy/notifications/history.json"; echo k > "$HOME/.local/state/omarchy/agents/accounts/claude/two/.credentials.json"
+for f in plugins/alice.counter/a.qml backgrounds/nord/a.png themes/mine/colors.toml defaults/agent; do echo x > "$HOME/.config/omarchy/$f"; done
+echo old > "$HOME/.config/hypr/hyprland.lua.bak.1797720566"
+out=$("$T" --remove 2>&1)
+said=$(grep -F 'kept (yours to delete): .local/state/omarchy, with' <<<"$out")
+for w in "what you copied" "notifications" "sign-ins of the agent accounts you added"; do assert_contains "$said" "$w" "remove: the state folder: $w"; done
+if grep -q "token counts" <<<"$said"; then not_ok "remove: what is not there is not named"; else ok "remove: what is not there is not named"; fi
+said=$(grep -F 'kept (yours to delete): .config/omarchy, with' <<<"$out")
+for w in plugins wallpapers themes "default agent"; do assert_contains "$said" "$w" "remove: the settings folder: $w"; done
+assert_contains "$out" "kept (a backup, yours to delete): .config/hypr/hyprland.lua.bak.1797720566" "remove: a backup from a reset is named"
+assert_file "$HOME/.local/state/omarchy/clipboard-history.json" "remove: the data itself stays"; assert_file "$HOME/.config/omarchy/plugins/alice.counter/a.qml" "remove: and the plugins"
+
 # 11b. Robustness (review of plan 2E, Task 4)
 # (1) a theme staged headless before a full in-session provision is still applied for real
 newhome 16
