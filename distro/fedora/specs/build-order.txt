@@ -10,6 +10,7 @@ uwsm
 gpu-screen-recorder
 hyprland-preview-share-picker
 omasnap
+omarchy-screensaver
 herdr
 # the Hyprland stack, in dependency order
 glaze

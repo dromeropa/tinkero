@@ -30,6 +30,8 @@ Requires:       polkit pipewire wireplumber pipewire-pulseaudio pamixer brightne
 Requires:       ppd-service bluez bluez-tools NetworkManager udiskie socat inotify-tools jq gum git-core fcitx5 diffutils fastfetch
 Requires:       foot xdg-terminal-exec tmux herdr mise
 Requires:       grim slurp wl-clipboard wtype omasnap hyprland-preview-share-picker
+# The screensaver that omarchy-launch-screensaver starts, from distro/fedora/specs/ too.
+Requires:       omarchy-screensaver
 # Screen recording, text recognition, transcoding and the pictures the shell reads. ffmpeg is
 # named by its path: Fedora's ffmpeg-free and RPM Fusion's ffmpeg both have it.
 Requires:       gpu-screen-recorder v4l-utils /usr/bin/ffmpeg tesseract tesseract-langpack-eng ImageMagick vips-tools file

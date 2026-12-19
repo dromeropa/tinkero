@@ -18,7 +18,7 @@ S
 chmod +x "$d/bin/copr-cli"; export PATH=$d/bin:$PATH EXISTING=$d/existing; : > "$EXISTING"
 T=$ROOT/build/tinkero-copr
 assert_eq "$("$T" order | head -n1)" tinkero-nerd-fonts "order: first package"
-assert_eq "$("$T" order | wc -l)" 23 "order: all 23"
+assert_eq "$("$T" order | wc -l)" 24 "order: all 24"
 "$T" build tinkero >/dev/null 2>&1; assert_eq "$?" 1 "the desktop package cannot be built until it is back in the order"
 assert_eq "$("$T" order hyprutils glaze | paste -sd' ')" "glaze hyprutils" "order: subset keeps canonical order"
 "$T" build nope >/dev/null 2>&1; assert_eq "$?" 1 "unknown package is an error"
@@ -57,7 +57,7 @@ else
 fi
 : > "$LOG"; TINKERO_ROOT=$fx "$T" build tinkero >/dev/null
 assert_contains "$(cat "$LOG")" "copr-cli build-package dromero/tinkero --name tinkero" "build tinkero: one build-package for tinkero"
-assert_eq "$(TINKERO_COPR_DRY_RUN=1 "$T" all 2>&1 | grep -c '^copr-cli ')" 46 "dry run: all prints 23 register and 23 build commands"
+assert_eq "$(TINKERO_COPR_DRY_RUN=1 "$T" all 2>&1 | grep -c '^copr-cli ')" 48 "dry run: all prints 24 register and 24 build commands"
 out=$(FAIL_ALL=1 "$T" register glaze 2>&1); rc=$?
 assert_eq "$rc" 1 "register: both calls failing is an error"
 assert_contains "$out" "add-package-scm said: auth failed" "register: shows add's own error when both calls fail"

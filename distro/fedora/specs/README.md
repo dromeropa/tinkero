@@ -14,8 +14,9 @@ commit `9672f96fd49addfcc953a7c4ac3b7c9a5b45bca5`, directory `omedora/packaging/
 describe history.
 
 The Fedora 45 set (2026-12-19) moved Hyprland to 0.57.2 and Quickshell to commit `2b4501a`,
-added `omasnap`, and dropped `tensaku` (replaced by omasnap), `ttfx` (nothing kept uses it) and
-`voxtype` (its own project publishes an RPM). Each spec's changelog has the details.
+added `omasnap` and `omarchy-screensaver`, and dropped `tensaku` (replaced by omasnap), `ttfx`
+(the screensaver has its library built in) and `voxtype` (its own project publishes an RPM). Each
+spec's changelog has the details.
 
 ## Layout
 
@@ -28,8 +29,10 @@ added `omasnap`, and dropped `tensaku` (replaced by omasnap), `ttfx` (nothing ke
 - `build-order.txt`: the order `build/tinkero-copr` submits builds in. The Hyprland stack
   has deep intra-stack BuildRequires; each `-devel` must be published before the next
   package builds.
-- `macros.hyprland`, `herdr-libvt-only.patch`, `quickshell-pam-acct-mgmt.patch`: local
-  sources three specs need.
+- `macros.hyprland`, `herdr-libvt-only.patch`, `quickshell-pam-acct-mgmt.patch`,
+  `omarchy-screensaver-logo.txt`: local sources four specs need. The last is a copy of
+  `branding/logo.txt`, because `srpm.sh` takes local sources from this folder alone; the tests
+  fail when the two differ.
 
 ## Where builds go
 
@@ -45,6 +48,8 @@ disable it:
 1. Change `Version:` (and any pinned commit macro) in the spec; add a changelog entry.
 2. Download the new source tarball(s) with `spectool -g -R <spec>` into a scratch
    directory, compute `sha256sum`, and replace the lines in `<name>.spec.sources`.
+   A crate that `Cargo.lock` takes from git needs its own source entry in `%prep`, with the
+   tag it names (`omarchy-screensaver.spec`, for ttfx).
 3. `./dev check` (the static checks) and push: CI lints the spec and builds one SRPM.
 4. Build on COPR: the `copr-build` workflow, or `build/tinkero-copr build <name>` locally
    with a token in `~/.config/copr`. Dependents of a bumped library need rebuilding too.
