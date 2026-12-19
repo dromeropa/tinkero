@@ -1,11 +1,11 @@
 #!/bin/bash
 
-# omarchy:summary=Set the current background image or video
-# omarchy:args=<path-to-media>
+# omarchy:summary=Set the current background picture
+# omarchy:args=<path-to-picture>
 # omarchy:examples=omarchy theme bg set ~/Pictures/background.png
 
 if [[ -z $1 ]]; then
-  echo "Usage: omarchy-theme-bg-set <path-to-media>" >&2
+  echo "Usage: omarchy-theme-bg-set <path-to-picture>" >&2
   exit 1
 fi
 
@@ -14,6 +14,11 @@ CURRENT_BACKGROUND_LINK="$HOME/.local/state/omarchy/current/background"
 
 if [[ ! -f $BACKGROUND ]]; then
   echo "File does not exist: $BACKGROUND" >&2
+  exit 1
+fi
+
+if [[ ! ${BACKGROUND,,} =~ \.(png|jpe?g|webp|gif|bmp)$ ]]; then
+  echo "Not a picture (png, jpg, webp, gif or bmp): $BACKGROUND" >&2
   exit 1
 fi
 

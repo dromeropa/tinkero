@@ -49,6 +49,34 @@ assert_eq "$(omarchy-theme-list --folders | paste -sd' ')" "$(cd "$D/themes" && 
 newhome; mkdir -p "$HOME/.local/state/omarchy/current"; : > "$HOME/pic.png"
 out=$(omarchy-theme-bg-set "$HOME/pic.png" 2>&1); lacks "$out" "not found" "bg-set: calls nothing that is missing"
 assert_symlink "$HOME/.local/state/omarchy/current/background" "$HOME/pic.png" "bg-set: changes the background without a shell"
+cp "$HOME/pic.png" "$HOME/PIC 2.JPG"; omarchy-theme-bg-set "$HOME/PIC 2.JPG" >/dev/null 2>&1
+assert_symlink "$HOME/.local/state/omarchy/current/background" "$HOME/PIC 2.JPG" "bg-set: a picture's name may be in capitals"
+# pictures only: there is no video background
+for f in clip.mp4 CLIP.WEBM notes.txt plain; do
+  : > "$HOME/$f"; : > "$LOG"; out=$(omarchy-theme-bg-set "$HOME/$f" 2>&1); rc=$?
+  assert_eq "$rc" 1 "bg-set $f: fails"; assert_contains "$out" "Not a picture" "bg-set $f: says why"
+  assert_symlink "$HOME/.local/state/omarchy/current/background" "$HOME/PIC 2.JPG" "bg-set $f: the background stays"
+  assert_eq "$(cat "$LOG")" "" "bg-set $f: and the shell is told nothing"
+done
+# (a thumbnailer for videos is at hand, so that nothing but the cut leaves them out)
+stub ffmpegthumbnailer 'while [[ $# -gt 0 ]]; do [[ $1 != -o ]] || : > "$2"; shift; done'
+# a theme's pictures are offered and its videos are not, whatever was chosen before
+newhome; current=$HOME/.local/state/omarchy/current; own=$HOME/.config/omarchy/backgrounds/nord
+mkdir -p "$own" "$current" "$HOME/.local/state/omarchy/theme-backgrounds"; : > "$own/0.mp4"; : > "$own/1.png"
+echo "$own/0.mp4" > "$HOME/.local/state/omarchy/theme-backgrounds/nord"; ln -s "$own/0.mp4" "$current/background"
+out=$(OMARCHY_THEME_WAIT=1 omarchy-theme-set nord 2>&1 </dev/null); rc=$?
+assert_eq "$rc" 0 "theme-set over a video background: succeeds"
+assert_symlink "$current/background" "$own/1.png" "theme-set: takes a picture, not the video remembered for the theme"
+assert_eq "$(find "$HOME/.cache/omarchy/background-transitions" -name '*.mp4' 2>/dev/null)" "" "theme-set: no video is copied for the transition"
+assert_eq "$(omarchy-menu-images --lazy-thumbnails --print-rows --selected "$own/0.mp4" "$own" 2>/dev/null | cut -f1)" "$own/1.png" "menu-images: pictures only"
+assert_eq "$("$D/shell/plugins/image-picker/list.sh" "$own" 2>/dev/null | cut -f1)" "$own/1.png" "image picker: pictures only"
+t=$HOME/.config/omarchy/themes/mine; mkdir -p "$t/backgrounds"; : > "$t/preview.mp4"; : > "$t/backgrounds/0.webm"; : > "$t/backgrounds/1.png"
+assert_eq "$(omarchy-theme-switcher --print-rows 2>/dev/null | cut -f1 | grep /mine)" "$HOME/.cache/omarchy/theme-selector/previews/mine.png" "theme-switcher: a theme is shown by a picture"
+assert_eq "$(readlink "$HOME/.cache/omarchy/theme-selector/previews/mine.png")" "$t/backgrounds/1.png" "theme-switcher: the first picture it has"
+ln -nsf "$own/0.mp4" "$current/background"; : > "$LOG"
+assert_eq "$(omarchy-bar-text-color top 26 '#ffffff' '#000000' --screen 1920x1080)" "#ffffff" "bar-text-color: a link at a video answers as a missing one"
+lacks "$(cat "$LOG")" "magick" "bar-text-color: and no video is decoded"
+rm "$d/bin/ffmpegthumbnailer"
 newhome; out=$(omarchy-hyprland-corners rounded 2>&1); rc=$?
 assert_eq "$rc" 0 "corners: succeeds"; lacks "$out" "not found" "corners: calls nothing that is missing"
 

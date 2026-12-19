@@ -19,9 +19,9 @@ Item {
   property bool startupPending: !sessionConsumed
   readonly property bool desktopReady: !host || (!host.pluginReloading && (!host.pluginRegistry || !host.pluginRegistry.scanning) && (!("bar" in host) || !!host.bar))
   readonly property string startupBackgroundPath: Quickshell.env("OMARCHY_STARTUP_BACKGROUND")
-  property string coverBackground: sessionConsumed && !Util.isVideoPath(startupBackgroundPath) ? startupBackgroundPath : ""
+  property string coverBackground: sessionConsumed ? startupBackgroundPath : ""
   readonly property var backgroundService: host && host.services ? host.firstPartyServiceFor("omarchy.background") : null
-  readonly property bool backgroundReady: !!backgroundService && !backgroundService.suspended && backgroundService.ready !== false
+  readonly property bool backgroundReady: !!backgroundService && backgroundService.ready !== false
 
   function finishStartup() {
     if (!cover) return
@@ -135,7 +135,7 @@ Item {
     stdout: StdioCollector { id: startupBackgroundOut }
     onExited: function(exitCode) {
       var path = String(startupBackgroundOut.text || "").trim()
-      if (exitCode === 0 && root.cover && !root.startupPending && !Util.isVideoPath(path))
+      if (exitCode === 0 && root.cover && !root.startupPending)
         root.coverBackground = path
     }
   }

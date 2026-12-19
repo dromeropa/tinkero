@@ -116,7 +116,7 @@ lacks "$(cat "$S/plugins/polkit/PolkitAgent.qml")" '[dD]rive|udisksctl' "polkit:
 
 # --- backgrounds: a command moves the link and tells the shell
 export HOME=$d/home; mkdir -p "$HOME/.local/state/omarchy/current/theme/backgrounds"
-touch "$HOME/.local/state/omarchy/current/theme/backgrounds/"{a,b}.png; echo t > "$HOME/.local/state/omarchy/current/theme.name"
+touch "$HOME/.local/state/omarchy/current/theme/backgrounds/"{a.png,a2.mp4,b.png}; echo t > "$HOME/.local/state/omarchy/current/theme.name"
 printf '#!/bin/bash\necho "omarchy-shell $*" >> "$LOG"\n' > "$d/bin/omarchy-shell"; chmod +x "$d/bin/omarchy-shell"
 for n in a b a; do
   : > "$LOG"; PATH=$d/bin:$D/bin:$PATH omarchy-theme-bg-next >/dev/null 2>&1
@@ -124,6 +124,11 @@ for n in a b a; do
   assert_eq "$(readlink "$HOME/.local/state/omarchy/current/background")" "$b" "background: next moves the link to $n"
   assert_eq "$(cat "$LOG")" "omarchy-shell -q background set $b" "background: and has the shell show $n"
 done
+# pictures only: no video background, and none of the program that drew them
+lacks "$(grep -rniE 'isVideo|videoPoster|videoBackground|is_video|pending_video|\.?(mp4|webm)\b|\bowe\b[^ ]*(-| owns|.s |manages| draws)' "$S/Commons" "$S/Ui" "$S/services" "$S/plugins/background" "$S/plugins/lock" "$S/plugins/image-picker" \
+  "$D"/bin/omarchy-{theme-*,menu-images,bar-text-color} "$D/default/hypr")" . "backgrounds: no video, its stills or its renderer"
+lacks "$(grep -rnE '[sS]uspended' "$S/plugins/background" "$S/services/BackgroundIntro.qml")" . "backgrounds: the layer is never handed over"
+lacks "$(find "$S/plugins/lock" -name 'poster*'; grep poster "$D/origin.tsv")" . "lock: no still taken from a video"
 # every function a command calls on the shell itself is one it has
 functions=$(awk '/target: "shell"$/ {on=1} on' "$S/shell.qml" | sed -nE 's/^    function ([A-Za-z]+)\(.*/\1/p')
 called=$(grep -rhoE '(omarchy-shell|shell_ipc)( -q)? shell [a-z][A-Za-z]+' "$D/bin" "$D/default" | awk '{print $NF}' | sort -u)
@@ -139,6 +144,24 @@ assert_eq "$(XDG_DATA_DIRS=$d/none "$S/services/desktop-entries.sh" Hyprland:oma
 lacks "$(cat "$S/services/AppLibrary.qml" "$S/services/desktop-entries.sh")" '[dD]ock|[vV]ersion' "apps: no dock clicks or package versions"
 
 if ! command -v node >/dev/null; then ok "skipped: node is not installed"; rm -rf "$d"; finish; exit; fi
+
+# --- backgrounds: what the desktop shows for the link, run as the panel runs it
+# resolve TARGET [BACKGROUND...]: the answer for a link at TARGET and a theme with these
+resolve() {
+  rm -rf "$d/bg"; mkdir -p "$d/bg/theme"; ln -s "$d/bg/$1" "$d/bg/link"; touch "$d/bg/"{pic.PNG,clip.mp4,"two words.jpg"}; shift
+  for b in "$@"; do touch "$d/bg/theme/$b"; done
+  node -e '
+    const list = require("fs").readFileSync(process.argv[1], "utf8").match(/resolveCommand: (\[[^]*?\n  \])/)
+    const currentBackgroundLink = process.argv[2] + "/link", currentThemeBackgrounds = process.argv[2] + "/theme"
+    const [command, ...args] = eval(list[1])
+    process.stdout.write(require("child_process").execFileSync(command, args, { encoding: "utf8" }).trim())
+  ' "$S/plugins/background/Background.qml" "$d/bg" 2>/dev/null | sed "s|^$d/bg/||"
+}
+assert_eq "$(resolve pic.PNG a.png)|$(resolve 'two words.jpg' a.png)" "pic.PNG|two words.jpg" "background: a link at a picture shows it"
+assert_eq "$(resolve gone.png b.gif c.png)" "theme/b.gif" "background: a link at a missing file shows the theme's first"
+assert_eq "$(resolve clip.mp4 a.webm b.png)" "theme/b.png" "background: a link at a video too, and no video is the first"
+assert_eq "$(resolve clip.mp4 a.webm)" "" "background: with no picture at all there is none"
+assert_eq "$(grep -c 'command: root.resolveCommand' "$S/plugins/background/Background.qml")" 2 "background: at the start and when a picture fails to load"
 
 # --- agents panel: what counts as set up
 # setup JSON: the panel's own two expressions, with these facts

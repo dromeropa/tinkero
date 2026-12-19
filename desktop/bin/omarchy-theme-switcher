@@ -25,7 +25,7 @@ find_preview() {
   local -a matches=()
 
   shopt -s nullglob nocaseglob
-  for ext in png jpg jpeg webp gif bmp mp4 m4v mov webm mkv avi; do
+  for ext in png jpg jpeg webp gif bmp; do
     matches=("$theme_path/"[p]review."$ext")
     for match in "${matches[@]}"; do
       if [[ -f $match ]]; then
@@ -37,7 +37,7 @@ find_preview() {
   done
 
   if [[ -d $theme_path/backgrounds ]]; then
-    for ext in jpg jpeg png gif bmp webp mp4 m4v mov webm mkv avi; do
+    for ext in jpg jpeg png gif bmp webp; do
       for match in "$theme_path/backgrounds"/*."$ext"; do
         [[ -f $match ]] || continue
         if [[ -z $best || $match < $best ]]; then
@@ -76,7 +76,7 @@ for theme_dir in "$USER_THEMES_PATH" "$OMARCHY_THEMES_PATH"; do
   fi
 done
 
-fast_signature="v2"$'\n'
+fast_signature="v3"$'\n'
 if (( ${#sig_dirs[@]} > 0 )); then
   fast_signature+="$(stat -Lc '%n:%Y' "${sig_dirs[@]}" 2>/dev/null)"$'\n'
 fi
@@ -101,7 +101,7 @@ fi
 
 current_theme=$(cat "$HOME/.local/state/omarchy/current/theme.name" 2>/dev/null)
 selected_preview=""
-for extension in png jpg jpeg webp gif bmp mp4 m4v mov webm mkv avi; do
+for extension in png jpg jpeg webp gif bmp; do
   if [[ -e $preview_dir/$current_theme.$extension ]]; then
     selected_preview="$preview_dir/$current_theme.$extension"
     break

@@ -8,7 +8,6 @@ Item {
   id: root
 
   property string backgroundPath: ""
-  property string videoPosterPath: ""
   property int backgroundVersion: 0
   property string backgroundVersionPrefix: "v"
   property size wallpaperDecodeSize: Qt.size(0, 0)
@@ -43,9 +42,6 @@ Item {
   readonly property var inputBorderSpec: errorState
     ? Border.surfaceSpec("lock", "border-error", Commons.Color.lock.borderError, root.outlineThickness, "border-alpha")
     : Border.surfaceSpec("lock", "border-active", Commons.Color.lock.borderActive, root.outlineThickness, "border-alpha")
-
-  // A video wallpaper shows its still poster: nothing plays behind the lock.
-  readonly property bool video: Util.isVideoPath(root.backgroundPath)
 
   signal submitPassword(string password)
   signal passwordTextEdited(string password)
@@ -124,7 +120,7 @@ Item {
       id: wallpaper
       objectName: "lockWallpaper"
       anchors.fill: parent
-      path: root.loadBackground ? (root.video ? root.videoPosterPath : root.backgroundPath) : ""
+      path: root.loadBackground ? root.backgroundPath : ""
       version: root.backgroundVersion
       versionPrefix: root.backgroundVersionPrefix
       // Decode only once sized, at the lock's own size: an unsized first
