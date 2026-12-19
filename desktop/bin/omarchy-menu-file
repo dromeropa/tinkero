@@ -26,11 +26,14 @@ if (( ${#paths[@]} == 0 || ${#formats[@]} == 0 )); then
   exit 1
 fi
 
+# Exit 3 says that there is nothing to pick from, for the caller to tell.
+found=()
 for path in "${paths[@]}"; do
-  [[ -e $path ]] || { echo "Path not found: $path" >&2; exit 1; }
+  if [[ -e $path ]]; then found+=("$path"); else echo "Path not found: $path" >&2; fi
 done
+(( ${#found[@]} )) || exit 3
 
-find_args=("${paths[@]}" "(" -type d -name ".*" ! -name "." -prune ")" -o -type f ! -name ".*" "(")
+find_args=("${found[@]}" "(" -type d -name ".*" ! -name "." -prune ")" -o -type f ! -name ".*" "(")
 first_format=true
 for format in "${formats[@]}"; do
   if [[ $first_format == "true" ]]; then
@@ -44,5 +47,7 @@ for format in "${formats[@]}"; do
 done
 find_args+=(")" -printf '%T@\t%p\n')
 
-find "${find_args[@]}" 2>/dev/null | sort -rn | cut -f2- |
-  omarchy-menu-select "$label" -- --width 800 --maxheight 500 "$@"
+# find fails when it may not read some folder, and the rest is still to be offered.
+files=$({ find "${find_args[@]}" 2>/dev/null || true; } | sort -rn | cut -f2-)
+[[ -n $files ]] || { echo "No such files in: ${found[*]}" >&2; exit 3; }
+omarchy-menu-select "$label" -- --width 800 --maxheight 500 "$@" <<<"$files"

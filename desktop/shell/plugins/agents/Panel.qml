@@ -1968,7 +1968,7 @@ Panel {
               function onAddStageChanged() { if (root.addStage !== "running") pasteField.text = "" }
               function onAddNeedsPasteChanged() { if (!root.addNeedsPaste) pasteField.text = "" }
             }
-            Component.onDestruction: if (root.pasteFieldItem === pasteField) root.pasteFieldItem = null
+            Component.onDestruction: if (root && root.pasteFieldItem === pasteField) root.pasteFieldItem = null
             Keys.onEscapePressed: function(event) { root.cancelAdd(); event.accepted = true }
 
             FieldConfirm {

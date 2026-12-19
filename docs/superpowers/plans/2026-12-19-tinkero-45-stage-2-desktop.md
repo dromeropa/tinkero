@@ -262,4 +262,23 @@ Source: `https://github.com/omacom/omarchy-screensaver`, v1.3.1, commit `b3026b6
 
 ## Deviations
 
-None yet.
+Rulings made while the stage was built, in order.
+
+- **`origin.tsv`:** deleting a file deletes its row; the import list stays as the record.
+- **Gate findings** name paths in the installed payload, not under `desktop/`.
+- **`gate-branding`** has its final form, `DEST IMAGES ALLOW`, from Task 2 on.
+- **Counts:** the tests check properties of the tree, not the number 854.
+- **Four commands the list had missed** were imported, because kept keys call them: `omarchy-launch-files`, `-launch-files-cwd`, `-launch-terminal-tmux` and `omarchy-toggle-fullscreen-desktop`.
+- **Compose** went back to `compose:caps` as upstream, and was then changed by Diego: Caps Lock stays Caps Lock and compose sits on Right Ctrl. The Korean kr104 layout loses its Hanja key to it.
+- **`libatomic`** is required: the Node that mise installs does not start without it.
+- **Minimizing** (`Super + M`) is gone, because only the dock brought a window back.
+- **`omarchy-setup-keyboard`** stays, with a held copy of the layout table it used to take from elsewhere.
+- **Video backgrounds** are cut from the pickers, from setting one and from the background itself. Issue #95 keeps the idea.
+- **The menu** went from 492 rows to 187.
+- **Required programs:** the spec requires whatever an offered feature needs, where the design had weak dependencies. btop and LocalSend stay optional.
+- **Qt programs** use the desktop portal's platform theme and follow Adwaita: upstream's `qtengine` is not in Fedora.
+- **Wallpapers:** 74 kept, 20 drawn anew, 7 deleted, none left to review. `anduril-bluechip/1-fury` is one of the deleted; several others were renamed upstream and keep their verdict under the new name. Diego accepted that the archive names no picture sources; confirm once more just before publishing.
+- **Screensaver:** `omarchy-screensaver` 1.3.1 is its own package, required by `tinkero`.
+- **Idling:** a program that asks the screen to stay on while the lock is already counting down, with no input, does not stop the lock.
+- **Publishing** is allowed in stage 3 only, through an issue that says so (Diego, 2026-12-19).
+- **Task 8** fixed what the VM showed; `docs/research/tinkero-45-stage-2-vm-check.md` lists it. GTK 3's dark look needed one more required package, `adw-gtk3-theme`.

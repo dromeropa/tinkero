@@ -1,7 +1,7 @@
 [Metadata]
 Name=Tinkero
 Version=1
-Author=Tinkero
+Author=Tinkero (from Omarchy)
 Description=Generated from the current Tinkero theme
 ScaleWithDPI=True
 

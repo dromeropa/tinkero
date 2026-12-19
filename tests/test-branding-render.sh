@@ -66,6 +66,9 @@ assert_eq "$(cd "$made" && find . -type f | sort | paste -sd' ')" "./backgrounds
 env -u TINKERO_WALLPAPER_SIZE "$B/render-wallpapers" "$t3" "$d/empty.tsv" "$B/wordmark.svg" >/dev/null 2>&1   # has a picture: nothing new
 rm "$t3/themes/one/backgrounds/tinkero.png"; env -u TINKERO_WALLPAPER_SIZE "$B/render-wallpapers" "$t3" "$d/empty.tsv" "$B/wordmark.svg" >/dev/null 2>&1
 assert_eq "$(magick compare -metric AE "$made/backgrounds/tinkero.png" "$t3/themes/one/backgrounds/tinkero.png" null: 2>&1 | cut -d' ' -f1)" 0 "bg-generate: the same picture as the build's wordmark"
+sed -i 's|^accent = .*|accent = "rgb(122 162 247 / 100%)"|' "$made/colors.toml"; rm -r "$made/backgrounds"
+out=$(env -i HOME="$d/home" PATH="$ROOT/desktop/bin:/usr/bin:/bin" OMARCHY_PATH="$d/omarchy" "$ROOT/desktop/bin/omarchy-theme-bg-generate" "$made" 2>&1) && rc=0 || rc=$?
+assert_eq "$rc:$(find "$made/backgrounds" -type f 2>/dev/null | wc -l)" "0:1" "bg-generate: an accent may hold a slash"
 
 # 5. install-desktop's branding step, on a fixture root that has branding/
 r=$("$ROOT/tests/fixtures/make-root.sh" "$d/root"); src=$r/desktop

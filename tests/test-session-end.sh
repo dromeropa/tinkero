@@ -107,6 +107,10 @@ assert_file "$di" "the shutdown-target drop-in exists"
 assert_eq "$(grep -cx 'Type=oneshot' "$u")" 1 "unit: a plain oneshot"
 assert_eq "$(grep -c '^RemainAfterExit=' "$u")" 0 "unit: does not remain active, so it runs at every session end"
 assert_eq "$(grep -cx 'After=wayland-session-shutdown.target' "$u")" 1 "unit: ordered after the shutdown target"
+# else exit.target would have to cancel its job, which uwsm queues as irreversible: the user manager
+# then refuses to exit, and every shutdown from Tinkero waits a minute. app.slice, where a unit is
+# put by default, passes its own stop on, so the unit sits in the root slice, as GNOME's do.
+assert_eq "$(grep -cx 'DefaultDependencies=no' "$u")|$(grep -c '^Conflicts=' "$u")|$(grep -cx 'Slice=-.slice' "$u")" "1|0|1" "unit: a shutdown does not have to stop it"
 assert_eq "$(grep -cx 'ExecStart=/usr/bin/tinkero-session-end' "$u")" 1 "unit: runs the command"
 assert_eq "$(grep -c '\[Install\]' "$u" "$di" | awk -F: '{s+=$2} END {print s}')" 0 "no [Install] in either file"
 assert_eq "$(grep -cx 'Wants=tinkero-session-end.service' "$di")" 1 "drop-in: the shutdown target wants the sweep"

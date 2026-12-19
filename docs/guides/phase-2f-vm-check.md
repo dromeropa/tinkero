@@ -1,5 +1,7 @@
 # Phase 2F VM check: the packaged session on a clean Fedora 44
 
+> **Historical:** the check of Tinkero 4.0.4 on Fedora 44. Its build no longer exists. For Fedora 45 see `docs/research/tinkero-45-stage-2-vm-check.md`.
+
 Companion to plan 2F (`docs/superpowers/plans/2026-09-24-phase-2f-session-integration.md`, Task 9) and its design (`docs/superpowers/specs/2026-09-24-phase-2f-session-design.md`, section 7). It re-runs Phase 0's GNOME cycle against the real `tinkero` package from the COPR, with the session's own dconf database, and checks what 2F wired: the session units, the power key, the lock screen's PAM variants, removal. Budget: half a day, plus an hour if the VM has to be built from the ISO. Nothing here touches your real machine beyond running a VM.
 
 **Status: written 2026-09-24; first run 2026-09-26 (#27, did not pass); corrected from that run (#36) for the re-run (#37). The second run (2026-09-28, #37) stopped in section 3 at #46 (no password unlocked the lock); section 3's lock check was rewritten for #46's fix.** Record every command that had to change in the issue, as Phase 0 and #27 did; those corrections are part of the result.

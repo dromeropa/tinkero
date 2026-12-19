@@ -2,39 +2,35 @@
 
 **A tinkerable desktop for Hyprland, bring your own distro.**
 
-Tinkero brings the desktop experience of [Omarchy](https://omarchy.org) (Hyprland tiling, the Quickshell shell and its plugin system, themes, and an agent as a first-class citizen) to distributions that are not Arch, starting with Fedora, without any of the Arch parts. It vendors the distro-neutral part of Omarchy at a pinned release and replaces the Arch substrate with the host distro's own packaging.
+Tinkero is a desktop for Fedora 45 Workstation, installed beside GNOME: Hyprland tiling, a Quickshell shell with panels and plugins, themes, and an agent as part of the desktop. It is made of parts chosen from [Omarchy](https://omarchy.org) v4.6.1, adapted to Fedora and kept in this repository. It does not follow Omarchy's releases: a feature comes in when someone wants it.
 
 It is pronounced tin-KEH-ro. It is deliberately not an "omakase" project: Omarchy is the chef's choice, Tinkero is the kit you cook with.
 
 ## Status
 
-Build under way; the roadmap is [`docs/superpowers/plans/2026-09-17-phase-2-roadmap.md`](docs/superpowers/plans/2026-09-17-phase-2-roadmap.md) and the contribution loop is [`docs/guides/workflow.md`](docs/guides/workflow.md). See [`docs/superpowers/specs/2026-09-17-tinkero-design.md`](docs/superpowers/specs/2026-09-17-tinkero-design.md) for the architecture and the decision log, [`docs/research/omarchy-research.md`](docs/research/omarchy-research.md) for the research on Omarchy it is based on, [`docs/research/arch-coupling-audit.md`](docs/research/arch-coupling-audit.md) for the classified audit of the pinned upstream tag, and [`docs/spec-review.md`](docs/spec-review.md) for the review that led to revision 2.
+**Fedora 45 cannot be installed yet.** The packages build and the desktop runs in a virtual machine ([what was checked](docs/research/tinkero-45-stage-2-vm-check.md)), but the installer, the first setup and the published package come with the next stage. `install.sh` still accepts only Fedora 44, for the older Tinkero 4.0.4.
 
-## Install
-
-On Fedora 44 Workstation with GDM, as your own user:
-
-    bash <(curl -fsSL https://raw.githubusercontent.com/dromeropa/tinkero/master/install.sh)
-
-The script checks the host first (Fedora release, x86_64, GDM, no Hyprland from another repository), prints its plan and asks before each of its two stages: `sudo dnf copr enable dromero/tinkero` plus `sudo dnf install tinkero`, then `tinkero-provision`, which seeds Tinkero's configuration into your home directory without overwriting anything you already have. Log out and choose Tinkero at the login screen. `tinkero-provision --plan` shows what provisioning would do; `--reset <path>` restores a packaged default with a backup.
-
-Until the first release is tagged, the URL above installs from `master`. Releases attach a pinned `install.sh`.
+The [design](docs/superpowers/specs/2026-12-18-tinkero-45-keep-list-design.md) says what is in, what is out, and the stages. [How work lands](docs/guides/workflow.md) is the contribution loop.
 
 ## Remove
 
-`tinkero-provision --remove`, then `sudo dnf remove tinkero` and `sudo dnf copr remove dromero/tinkero`. Files you changed are listed and kept. Removing the package also removes the lock screen's two PAM files; a fingerprint setup made from the menu stays as the host's authselect setting, and the menu's Remove > Fingerprint entry is how to turn it off. Your GNOME session was never touched; logging into it is always a way back, and after a crash Hyprland starts in Safe Mode (`Super+M` leaves it).
+On a machine with Tinkero 4.0.4: `tinkero-provision --remove`, then `sudo dnf remove tinkero` and `sudo dnf copr remove dromero/tinkero`. Files you changed are listed and kept. Your GNOME session was never touched; logging into it is always a way back.
 
 ## Principles
 
 - Keep the host distro's conventions: dnf, RPM, SELinux enforcing, GDM, GRUB, firewalld, the stock kernel.
 - Updates stay `tinkero-update`: `dnf upgrade`, `mise up`, `flatpak update`. Nothing rolls under you.
-- Vendor upstream, do not rewrite it. Patches are shims, not surgery.
-- The default agent is part of the desktop: it customizes it, builds plugins for it, and tells you when maintenance is due.
+- Hold what was chosen and own it. A new Omarchy release creates no work.
+- The default agent is part of the desktop: it customizes it and builds plugins for it.
 
 ## Branding
 
-Nothing on screen says or shows Omarchy: the mark, the wallpapers, the About screen and the menu are Tinkero's, generated at build time from `branding/` (a placeholder mark until the real one exists). Every command, path and plugin id keeps upstream's name, because they are identifiers, not branding. Tinkero is built on [Omarchy](https://omarchy.org) and says so in the About screen, in every plugin's author line and in this README; Omarchy's license ships in `/usr/share/licenses/tinkero/`.
+Nothing on screen says Omarchy, apart from the attribution. The mark and the wordmark are Tinkero's, still placeholders, and live in `branding/`. Commands, paths and plugin ids keep Omarchy's names, because they are identifiers. Tinkero says that it is built on Omarchy in the About screen, in every plugin's author line and here.
+
+## Wallpapers
+
+Most wallpapers come from [`omarchy-themes-backgrounds`](https://github.com/omacom/omarchy-themes-backgrounds), which is published under the MIT licence and does not say where its pictures come from. The build fetches one pinned commit of it and ships the 74 pictures a person approved, listed in `branding/images.tsv`. Another 20, flat wordmarks, are drawn at build time from Tinkero's own.
 
 ## License
 
-MIT. Omarchy, which Tinkero packages, is MIT licensed by its authors.
+MIT. Omarchy and `omarchy-themes-backgrounds` are MIT licensed by their authors; both licences ship in `/usr/share/licenses/tinkero/`.

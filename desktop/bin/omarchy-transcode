@@ -178,7 +178,12 @@ main() {
   search_path="${search_path:-$HOME/Pictures:$HOME/Videos}"
 
   if [[ -z $input ]]; then
-    input=$(omarchy-menu-file "$(omarchy-i18n transcode.pickInput)" "$search_path" "jpg jpeg png webp gif heic avif mp4 mov m4v mkv webm avi")
+    input=$(omarchy-menu-file "$(omarchy-i18n transcode.pickInput)" "$search_path" "jpg jpeg png webp gif heic avif mp4 mov m4v mkv webm avi") || {
+      if (( $? == 3 )); then
+        omarchy-notification-send "$(omarchy-i18n transcode.nothing)" "$(omarchy-i18n transcode.nothingBody)"
+      fi
+      return 1
+    }
   fi
 
   [[ -n $input ]] || return 1

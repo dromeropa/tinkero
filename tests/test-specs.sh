@@ -31,7 +31,7 @@ in_order() { printf '%s\n' "${order[@]}" | grep -qx "$1"; }
 for p in omasnap omarchy-screensaver; do
   if in_order "$p"; then ok "$p is in build-order.txt"; else not_ok "$p is in build-order.txt"; fi
 done
-# the desktop itself is not one of them: .copr/Makefile builds it from tinkero.spec.in
+# tinkero itself returns to the order in stage 3: .copr/Makefile builds it from tinkero.spec.in
 for p in tensaku voxtype ttfx tinkero; do
   if in_order "$p"; then not_ok "$p is not in build-order.txt"; else ok "$p is not in build-order.txt"; fi
 done

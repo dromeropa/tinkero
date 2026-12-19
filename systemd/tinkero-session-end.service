@@ -5,8 +5,14 @@ Description=Tinkero: refresh user services still on the session's dconf profile 
 # A service left running with DCONF_PROFILE=tinkero would serve a later GNOME login from the
 # Tinkero dconf database (issue #30, spec 4.9).
 After=wayland-session-shutdown.target
+# uwsm starts that target, and this unit with it, as irreversible jobs. By default a unit conflicts
+# with shutdown.target, so when the machine powers off the user manager could not cancel this one,
+# refused to exit, and was killed after a minute. Its slice would pass a stop on as well, hence the
+# root slice below. GNOME's gnome-session-restart-dbus.service does the same.
+DefaultDependencies=no
 
 [Service]
 Type=oneshot
+Slice=-.slice
 ExecStart=/usr/bin/tinkero-session-end
 TimeoutStartSec=60
