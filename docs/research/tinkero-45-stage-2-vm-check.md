@@ -6,10 +6,12 @@
 ## What was tested
 
 - A Fedora 45 Workstation VM: 4 virtual CPUs, 8 GB, virtio graphics, 1280x800, UEFI, SELinux enforcing, kernel 7.3.9. No battery, no Wi-Fi, no Bluetooth, no video encoder.
-- `tinkero-45.0-1` built in a `fedora:45` container from the branch `task/45-vm-check`, and rebuilt and reinstalled after the fixes, the last time at `c923e70`. `omarchy-screensaver-1.3.1-1` was a local build too.
+- `tinkero-45.0-1` built in a `fedora:45` container from the branch `task/45-vm-check`, and rebuilt and reinstalled after the fixes, the last time at `6f03d56`. `omarchy-screensaver-1.3.1-1` was a local build too.
 - From the COPR `dromero/tinkero`: hyprland 0.57.2-1, quickshell 0.3.2^7.git2b4501a-1, xdg-desktop-portal-hyprland 1.5.0-1, omasnap 1.27.0-1, uwsm 0.26.5-2, herdr 0.8.0^13.git0766aa5-1, mise 2026.9.5-1.
+- The VM is a clone of an earlier checkpoint, which held the stage 1 packages from the COPR. Those two transactions were undone with `dnf history undo`, and the files they had left in the home were removed, before GNOME's settings were recorded and Tinkero was installed.
 - Installed with one `dnf install` of the two local files, then `tinkero-provision --yes`, then a login through GDM. No file was placed by hand.
 - Keys were pressed as a keyboard would (from outside the VM) and rows were opened through the menu. Pictures were taken inside the session and looked at. GDM and GNOME cannot be photographed in this VM, so those were checked by their processes and settings.
+- For the panels, the pickers, the look of a theme, the dictation bubble and most menu rows and keys, the only evidence is such a picture or what was seen to happen: no test repeats them.
 
 ## Results
 
@@ -17,7 +19,7 @@
 |---|---|
 | Install, `tinkero-provision --yes` | Pass: exit 0, nothing in the way |
 | Session starts from GDM, `hyprctl configerrors` | Pass, empty, no failed unit |
-| Shell log: missing file, type or command | Pass, with two harmless kinds of line: four agents have no icon file and show a glyph instead, and while the theme changes the old wallpaper's path is asked for once more |
+| Shell log: missing file, type or command | Pass: no type, command or file is missing, apart from four agent icons. All that remains is under "The shell's log" |
 | Panels: network, display, audio, Bluetooth, agents, calendar | Pass: open by key, close with `Esc`. Bluetooth says there is no adapter |
 | Power panel | Not shown without a battery: laptop |
 | Network panel by keyboard alone | Pass, on a simulated Wi-Fi network: choose, connect, disconnect, Wi-Fi off |
@@ -33,6 +35,7 @@
 | Lock after suspend | Locked on waking, and the password opens it. The picture stays black, because the VM's graphics driver loses its memory (`virtio_gpu` errors): look at it on the laptop |
 | Screensaver from the menu and after idling | Pass: animates Tinkero's logo, ends on a key, gives way to the lock; its toggle turns it off |
 | Screensaver killed while it shows, window open | Failed, fixed: the lock now comes on time |
+| Two windows opened 0.7 s apart with nobody there, after the screensaver was killed | Pass: both took the keyboard, and the lock came at 60 s |
 | Password prompt (polkit): right, wrong, cancelled | Pass: runs, says "Wrong" and asks again, "Request dismissed" |
 | Dictation bubble | Pass, with voxtype 1.3.2: floats over tiled and full-screen windows, no window moves |
 | Agent install, network off | Pass: the terminal says what failed and why |
@@ -47,6 +50,19 @@
 | Suspend, restart, firmware setup, shut down | Work. Leaving took a minute, fixed |
 
 The idle timers were shortened to 20 and 60 seconds for these checks with `idle` in `~/.config/omarchy/shell.json`, which is a supported setting, and put back.
+
+### The shell's log
+
+None of these lines had an effect that could be seen. None is a one-line fix in our files, so they stay.
+
+| Line | From |
+|---|---|
+| Four missing agent icons (amp, crush, omp, pi) | Those agents show a glyph instead |
+| "Cannot open" the old wallpaper | Asked for once more while the theme changes |
+| Two binding loops, `placements` and `layout` | `plugins/notifications/Service.qml`, while notifications are laid out |
+| 20 times "depends on non-bindable properties: `WlSessionLockSurface::contentItem`" | `plugins/lock/Service.qml`, a property of Quickshell's that does not tell of changes |
+| `Qt.atob(string)` is deprecated | `shell.qml` and `Commons/Util.qml`, for theme colours. The replacement takes and gives arrays, so each call needs a conversion both ways |
+| BlueZ, the portal's "Could not register app ID", closed sockets | No Bluetooth in the VM, and services that start or stop beside the shell |
 
 ### Menu rows
 
@@ -90,7 +106,7 @@ All 217 bindings of the keybindings list were gone through.
 | The battery key shows an empty notice without a battery | No check | "No battery found" |
 | `Super + Backspace` does nothing while windows are opaque | The opaque rule also held the windows made transparent by that key | One more rule |
 | GTK 3 programs stay light in dark themes | Fedora 45 has no `Adwaita-dark` | `adw-gtk3-theme` is required, and its name set in the session's own settings |
-| A crashed screensaver puts the lock off, for ever if it keeps crashing. So did any window opening while nobody was there | When a window gets the keyboard, fcitx5's virtual keyboard sends it the modifiers, and Hyprland counts those as input | The idle service judges what follows a change of focus only once it has settled |
+| A crashed screensaver puts the lock off, for ever if it keeps crashing. So did any window opening while nobody was there | When a window gets the keyboard, fcitx5's virtual keyboard sends it the modifiers, and Hyprland counts those as input | The idle service judges what follows a change of focus only once it has settled, 1.5 s after the last one and at most 6.5 s after the first. Accepted limit: one key or click that moves the focus, with nothing after it, does not count as coming back |
 | Restarting or shutting down from Tinkero waits a minute | uwsm starts our clean-up unit, `tinkero-session-end`, as a job that cannot be cancelled. A shutdown would have had to cancel it, so the user manager refused to exit and was killed | The unit has no default dependencies and sits in the root slice, as GNOME's unit for the same purpose |
 | An error in the shell's log when it closes with the agent setup open | The field outlived its panel | A check |
 | A theme colour with a slash broke the drawn wallpaper, and four texts were wrong | Left over from Task 6 | Fixed |
