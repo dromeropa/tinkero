@@ -103,6 +103,6 @@ fi
 mkdir -p -- "${list%/*}" 2>/dev/null && new=$(mktemp -- "$list.XXXXXX" 2>/dev/null) || failed "$not_written"
 trap 'rm -f -- "$new"' EXIT
 if [[ -e $list ]]; then chmod --reference="$list" -- "$new"; else chmod 644 -- "$new"; fi
-{ printf '%s\n' "$header" "$desktop_id" ${rest:+"$rest"} >"$new" && mv -f -- "$new" "$list"; } 2>/dev/null || failed "$not_written"
+{ printf '%s\n' "$header" "$desktop_id" ${rest:+"$rest"} >"$new" && omarchy-cmd-own-list put "$list" "$new"; } 2>/dev/null || failed "$not_written"
 
 omarchy-notification-send -g $glyph "$(omarchy-i18n default.terminalSet "$name")"

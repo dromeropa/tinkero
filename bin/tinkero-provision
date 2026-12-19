@@ -125,18 +125,33 @@ skipped() {
   done < "$list"
   return 1
 }
-# render_xcompose: what upstream's install/user/xcompose.sh would write, produced into a scratch
-# HOME so that ~/.XCompose is a normal source with the normal three-way rule.
+# render_xcompose: what install/user/xcompose.sh writes, produced into a scratch HOME so that the
+# file is a normal source with the normal three-way rule.
 render_xcompose() {
   local leaf=$OMARCHY_PATH/install/user/xcompose.sh scratch
   [[ -f $leaf ]] || return 0
   scratch=$(mktemp -d); SCRATCH+=("$scratch")
-  if ( HOME=$scratch bash -eE -c 'source "$1"' bash "$leaf" ) >/dev/null 2>&1 && [[ -f $scratch/.XCompose ]]; then
-    add_source "$HOME/.XCompose" "$scratch/.XCompose"
+  if ( HOME=$scratch bash -eE -c 'source "$1"' bash "$leaf" ) >/dev/null 2>&1 && [[ -f $scratch/.config/omarchy/XCompose ]]; then
+    add_source "$config_home/omarchy/XCompose" "$scratch/.config/omarchy/XCompose"
   fi
 }
-# collect_sources [all]: fill SRC (target -> packaged source). Later sources win, so Tinkero's
-# config/ overrides upstream's. With "all", the git rule is not applied (used by --reset).
+# render_fonts: fontconfig's files cannot look at a variable, so this one, which GNOME reads too,
+# points into the session's runtime directory: outside a session there is nothing there.
+render_fonts() {
+  local scratch
+  scratch=$(mktemp -d); SCRATCH+=("$scratch")
+  cat > "$scratch/60-tinkero.conf" <<EOF
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<!-- The fonts chosen in Tinkero. The file is there during a Tinkero session only. -->
+<fontconfig>
+  <include ignore_missing="yes">${XDG_RUNTIME_DIR:-/run/user/$UID}/tinkero/fonts.conf</include>
+</fontconfig>
+EOF
+  add_source "$config_home/fontconfig/conf.d/60-tinkero.conf" "$scratch/60-tinkero.conf"
+}
+# collect_sources: fill SRC (target -> packaged source). Later sources win, so Tinkero's
+# config/ overrides upstream's.
 collect_sources() {
   local root f rel
   SRC=()
@@ -145,9 +160,6 @@ collect_sources() {
     while IFS= read -r -d '' f; do
       rel=${f#"$root"/}
       skipped "$rel" && continue
-      if [[ ${1:-} != all && $rel == git/config && ! -e $config_home/git/config && -e $HOME/.gitconfig ]]; then
-        continue   # the user has a git configuration; upstream's aliases are not offered (spec 4.6)
-      fi
       add_source "$config_home/$rel" "$f"
     done < <(find "$root" -type f -print0 | LC_ALL=C sort -z)
   done
@@ -155,6 +167,7 @@ collect_sources() {
   [[ -f $OMARCHY_PATH/logo.txt ]] && add_source "$config_home/omarchy/branding/screensaver.txt" "$OMARCHY_PATH/logo.txt"
   [[ -f $OMARCHY_PATH/default/hypr/toggles/flags.lua ]] && add_source "$state_home/omarchy/toggles/hypr/flags.lua" "$OMARCHY_PATH/default/hypr/toggles/flags.lua"
   render_xcompose
+  render_fonts
 }
 
 # --- plan and apply --------------------------------------------------------------------------
@@ -271,17 +284,18 @@ run_step() {
   else FAILED+=("$name"); say "step $name: failed (see $log)"; fi
 }
 # step_skills: every skill directory is linked for each agent that reads its own folder, so a
-# skill a later tag adds is linked by the next run.
+# skill a later tag adds is linked by the next run. A folder or link of the user's by the same name
+# stays.
 step_skills() {
-  local skill name
+  local skill name dir
   mkdir -p ~/.agents/skills ~/.claude/skills ~/.codex/skills ~/.pi/agent/skills || return 1
   for skill in "$OMARCHY_PATH"/default/agents/skills/*/; do
     skill=${skill%/}
     name=${skill##*/}
-    ln -sfn "$skill" ~/.agents/skills/"$name" || return 1
-    ln -sfn "$skill" ~/.claude/skills/"$name" || return 1
-    ln -sfn "$skill" ~/.codex/skills/"$name" || return 1
-    ln -sfn "$skill" ~/.pi/agent/skills/"$name" || return 1
+    for dir in ~/.agents/skills ~/.claude/skills ~/.codex/skills ~/.pi/agent/skills; do
+      if [[ -e $dir/$name || -L $dir/$name ]] && [[ $(readlink -- "$dir/$name") != */default/agents/skills/* ]]; then continue; fi
+      ln -sfn "$skill" "$dir/$name" || return 1
+    done
   done
 }
 # step_theme: the first theme. Outside a Tinkero session there is no shell to talk to, so
@@ -417,17 +431,45 @@ session_mode() {   # FORCE (0|1)
     in_session_steps
     if ((${#FAILED[@]})); then rc=1; fi
   fi
+  # tinkero-session-end took the block out of gtk.css, which GNOME reads too.
+  omarchy-theme-set-glass --set-gtk || say "the glassy look could not be put into gtk.css"
   start_units
   first_session_notices
   return $rc
 }
 
 # --- removal (spec 4.11) ------------------------------------------------------------------------
+# same_text FILE TEXT: FILE holds exactly this, spaces and line ends aside.
+same_text() { [[ -f $1 && $(tr -d '[:space:]' < "$1") == "$2" ]]; }
+# remove_choices: what the commands of the desktop wrote outside ~/.config/omarchy when the user
+# chose something, or when the first theme was set. Lines and files of the user's stay.
+remove_choices() {
+  local f app data_home=${XDG_DATA_HOME:-$HOME/.local/share}
+  omarchy-theme-set-glass --clear-gtk || say "could not take the glassy look out of gtk.css"
+  omarchy-powerprofiles-set restore || say "could not bring the power profile back"
+  omarchy-audio-tuning off >/dev/null 2>&1 || say "could not remove the speaker tuning; 'omarchy audio tuning off' does it"
+  for f in hyprland-mimeapps.list hyprland-xdg-terminals.list; do
+    omarchy-cmd-own-list undo "$config_home/$f" || say "could not take Tinkero's lines out of $f"
+  done
+  for f in "$OMARCHY_PATH"/default/applications/omarchy-agent-*.desktop; do
+    app=$data_home/applications/${f##*/}
+    if cmp -s -- "$f" "$app"; then rm -f -- "$app"; fi
+  done
+  rm -f -- "$config_home"/systemd/user/{,graphical-session.target.wants/}omarchy-agent-resume.service
+  # The theme files for other programs. One that the user's own settings name stays.
+  if same_text ~/.pi/agent/settings.json '{"theme":"omarchy-system"}'; then rm -f -- ~/.pi/agent/settings.json; fi
+  if ! grep -qs omarchy-system ~/.pi/agent/settings.json; then rm -f -- ~/.pi/agent/themes/omarchy-system.json; fi
+  if ! grep -qs custom:omarchy ~/.claude/settings.json; then rm -f -- ~/.claude/themes/omarchy.json; fi
+  f=$config_home/fcitx5/conf/classicui.conf
+  if same_text "$f" Theme=omarchyDarkTheme=omarchy; then rm -f -- "$f"; fi
+  if ! grep -qsE '^(Dark)?Theme=omarchy$' "$f"; then rm -rf -- "$data_home/fcitx5/themes/omarchy"; fi
+}
 do_remove() {
   local dir p t f kept=()
   load_rows
   stop_units
   rm -f -- "$config_home/dconf/tinkero"
+  remove_choices
   for dir in ~/.agents/skills ~/.claude/skills ~/.codex/skills ~/.pi/agent/skills ~/.hermes/skills ~/.hermes/profiles/*/skills; do
     [[ -d $dir ]] || continue
     for p in "$dir"/*; do
@@ -461,6 +503,12 @@ do_remove() {
     esac
   done
   say "removed the files Tinkero wrote and you did not change, the skill links, the bashrc line and the session's dconf database"
+  # What the theme switch rendered. A terminal's settings that stay may name a file of it.
+  if ((${#kept[@]} == 0)) || ! (cd "$HOME" && grep -qsF .local/state/omarchy/current -- "${kept[@]}"); then
+    rm -rf -- "$state_home/omarchy/current" "$HOME/.cache/omarchy"
+    if [[ $(readlink -- "$config_home/btop/themes/current.theme") == */omarchy/current/* ]]; then rm -f -- "$config_home/btop/themes/current.theme"; fi
+  fi
+  rmdir -- "$HOME"/.local/state/omarchy/{toggles/hypr,toggles,} "$config_home/omarchy/themes" 2>/dev/null || true
   for p in "${kept[@]}"; do say "kept (you changed it): $p"; done
   for f in "$HOME"/.local/bin/*; do
     if [[ -f $f ]] && grep -q 'mise x' "$f" 2>/dev/null; then say "kept (mise stub, remove by hand if unwanted): $(rel_of "$f")"; fi
@@ -536,9 +584,9 @@ main() {
         mkdir -p "$state"; FAILED=(); seed_dconf 1 || rc=$?
         ((rc == 0)) || exit "$rc"
       else
-        load_rows; collect_sources all; do_reset "$arg"
+        load_rows; collect_sources; do_reset "$arg"
       fi ;;
-    reset-all) load_rows; collect_sources all; mapfile -t targets < <(for t in "${!SRC[@]}"; do rel_of "$t"; done | LC_ALL=C sort); do_reset "${targets[@]}" ;;
+    reset-all) load_rows; collect_sources; mapfile -t targets < <(for t in "${!SRC[@]}"; do rel_of "$t"; done | LC_ALL=C sort); do_reset "${targets[@]}" ;;
     remove)    do_remove ;;
   esac
 }

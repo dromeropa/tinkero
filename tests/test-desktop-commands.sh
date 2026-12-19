@@ -6,7 +6,7 @@
 source "$(dirname "$0")/lib.sh"
 d=$(mktmp); D=$ROOT/desktop; R=$D/bin; export LOG=$d/log
 mkdir -p "$d/bin" "$d/tools" "$d/run"
-for t in awk base64 basename bash cat chmod cksum cmp comm cp curl cut date dirname env find flock grep head id install ionice jq ln ls md5sum mkdir mktemp mv nproc paste ps python3 readlink realpath rm rmdir sed seq sha256sum sleep sort stat stty tail tee timeout touch tr uname uniq wc xargs; do
+for t in awk base64 basename bash cat chmod cksum cmp comm cp curl cut date diff3 dirname env find flock grep head id install ionice jq ln ls md5sum mkdir mktemp mv nproc paste ps python3 readlink realpath rm rmdir sed seq sha256sum sleep sort stat stty tac tail tee timeout touch tr truncate uname uniq wc xargs; do
   if p=$(type -P "$t"); then ln -s "$p" "$d/tools/$t"; fi
 done
 rm -f "$d/tools/curl"   # a stub below
@@ -476,7 +476,61 @@ assert_eq "$(about)" "fastfetch -c /usr/share/tinkero/fastfetch/config.jsonc --l
 mkdir -p "$HOME/.config/fastfetch"; echo '{}' > "$HOME/.config/fastfetch/config.jsonc"
 assert_eq "$(about)" "fastfetch --logo none" "about: the user's own config wins"
 
+# --- what GNOME would see too
+css=$d/home/.config/gtk-4.0/gtk.css
+glassy() { mkdir -p "$HOME/.local/state/omarchy/toggles/hypr" "${css%/*}"; : > "$HOME/.local/state/omarchy/toggles/hypr/window-glassy.lua"; }
+for mine in 'window { margin: 0 }\n' '@import "a.css";\nlabel { color: red }'; do
+  newhome; glassy; printf "$mine" > "$css"; cp "$css" "$d/mine.css"; omarchy-theme-set-glass; omarchy-theme-set-glass
+  assert_eq "$(grep -c 'omarchy-glass begin' "$css")" 1 "glassy: one block"
+  assert_contains "$(cat "$css")" "@import url(\"file://$d/run/tinkero/glass.css\");" "glassy: it imports a file that only a session has"
+  omarchy-theme-set-glass --clear-gtk; if cmp -s "$css" "$d/mine.css"; then ok "clear-gtk: the user's lines stay, byte for byte"; else not_ok "clear-gtk: the user's lines stay, byte for byte" "$(cat "$css")"; fi
+  omarchy-theme-set-glass --clear-gtk; assert_eq "$(cmp "$css" "$d/mine.css" 2>&1)" "" "clear-gtk: nothing to take out, nothing changed"
+done
+newhome; glassy; omarchy-theme-set-glass; omarchy-theme-set-glass --clear-gtk; assert_no_path "$css" "clear-gtk: a file that held only the block is gone"
+assert_file "$HOME/.local/state/omarchy/toggles/hypr/window-glassy.lua" "clear-gtk: glassy stays chosen"
+omarchy-theme-set-glass --set-gtk; assert_contains "$(cat "$css")" "omarchy-glass begin" "set-gtk: the block is back"
+newhome; omarchy-theme-set-glass --set-gtk; assert_no_path "$css" "set-gtk: not without the glassy look"
+newhome; glassy; : > "$css"; omarchy-theme-set-glass --clear-gtk; assert_file "$css" "clear-gtk: an empty file of the user's stays"
+newhome; glassy; mkdir "$HOME/dots"; echo 'a { }' > "$HOME/dots/gtk.css"; ln -s ../../dots/gtk.css "$css"; omarchy-theme-set-glass; omarchy-theme-set-glass --clear-gtk
+assert_symlink "$css" ../../dots/gtk.css "clear-gtk: a link stays a link"; assert_eq "$(cat "$HOME/dots/gtk.css")" 'a { }' "clear-gtk: to the user's file"
+: > "$HOME/dots/gtk.css"; omarchy-theme-set-glass; omarchy-theme-set-glass --clear-gtk; assert_symlink "$css" ../../dots/gtk.css "clear-gtk: even when that held nothing else"
+
+stub fc-list 'echo "Some Mono"'
+newhome; mkdir -p "$HOME/.config/fontconfig"; echo '<mine/>' > "$HOME/.config/fontconfig/fonts.conf"; OMARCHY_FONT_HEADLESS=1 omarchy-font-set "Some Mono" >/dev/null 2>&1
+assert_eq "$(cat "$HOME/.config/fontconfig/fonts.conf")" '<mine/>' "font: the user's fonts.conf, which GNOME reads, is not touched"
+assert_contains "$(cat "$HOME/.config/omarchy/fontconfig/60-font.conf")" "<string>Some Mono</string>" "font: the choice is in a file of the session's"
+assert_contains "$(cat "$D/shell/Commons/Style.qml")" "/.config/omarchy/fontconfig/60-font.conf" "font: which the shell watches"
+newhome; omarchy-input-method font jp; assert_file "$HOME/.config/omarchy/fontconfig/50-input-method.conf" "font: the forms of an input method too"; assert_no_path "$HOME/.config/fontconfig" "font: and not where GNOME looks"
+
+export POWER=$d/power; stub powerprofilesctl 'case $1 in get) cat "$POWER" ;; set) echo "$2" > "$POWER" ;; list) printf "* %s:\n" power-saver balanced performance ;; esac'
+power() { omarchy-powerprofiles-"$@" >/dev/null 2>&1; cat "$POWER"; }
+newhome; echo power-saver > "$POWER"; assert_eq "$(power init)" power-saver "power: a login without a choice made in Tinkero changes nothing"
+assert_eq "$(power set restore)" power-saver "power: and neither does its end"
+assert_eq "$(power set ac performance)" performance "power: a choice is applied"; assert_eq "$(power set ac balanced)" balanced "power: and another"
+assert_eq "$(power set restore)" power-saver "power: the end of the session brings back the profile from before"
+assert_eq "$(power init)" balanced "power: the next login applies the choice"
+assert_eq "$(power init)" balanced "power: so does one after a power cut"; assert_eq "$(power set restore)" power-saver "power: which did not forget the profile from before"
+power init >/dev/null; echo performance > "$POWER"; assert_eq "$(power set restore)" performance "power: a profile set since then, in GNOME after a power cut, stays"
+
+newhome; printf '[Desktop Entry]\nName=T\nExec=omarchy-launch-tui x\n' > "$HOME/.local/share/applications/T.desktop"; OMARCHY_REMOVE_NOTIFY=false omarchy-tui-remove T >/dev/null 2>&1
+assert_no_path "$HOME/.local/share/applications/T.desktop" "tui-remove: the launcher goes"; lacks "$(cat "$LOG")" "update-desktop-database" "tui-remove: makes no cache where there was none"
+
+newhome; mkdir -p "$HOME/.config/fcitx5/conf" "$HOME/.pi/agent" "$HOME/.config/btop/themes"; echo Theme=default > "$HOME/.config/fcitx5/conf/classicui.conf"; echo '{"theme":"own"}' > "$HOME/.pi/agent/settings.json"; echo own > "$HOME/.config/btop/themes/current.theme"
+OMARCHY_THEME_HEADLESS=1 bash -eE "$D/install/user/theme.sh" >/dev/null 2>&1
+assert_eq "$(cat "$HOME/.config/fcitx5/conf/classicui.conf" "$HOME/.pi/agent/settings.json" "$HOME/.config/btop/themes/current.theme" | paste -sd'|')" 'Theme=default|{"theme":"own"}|own' "first theme: Fcitx, Pi and btop keep what the user set"
+newhome; OMARCHY_THEME_HEADLESS=1 bash -eE "$D/install/user/theme.sh" >/dev/null 2>&1
+assert_eq "$(jq -r .theme "$HOME/.pi/agent/settings.json")|$(paste -sd, "$HOME/.config/fcitx5/conf/classicui.conf")" "omarchy-system|Theme=omarchy,DarkTheme=omarchy" "first theme: and follow the desktop where nothing was set"
+
+lst=$d/home/.config/hyprland-mimeapps.list
+newhome; omarchy-cmd-set-default-app a.desktop x/y; printf 'q/r=u.desktop\n' >> "$lst"; omarchy-cmd-set-default-app b.desktop x/y; omarchy-cmd-own-list undo "$lst"
+assert_eq "$(grep -v '^$' "$lst" | paste -sd'|')" '[Default Applications]|q/r=u.desktop' "own-list: a line the user added between two choices stays"
+newhome; omarchy-cmd-set-default-app a.desktop x/y; omarchy-cmd-own-list undo "$lst"; assert_no_path "$lst" "own-list: a list we made is gone"
+newhome; echo x > "$lst"; omarchy-cmd-own-list undo "$lst"; assert_eq "$(cat "$lst")" x "own-list: a list we never wrote is not touched"
+
 # --- the session
+for c in "MISE_UPGRADE_AUTO_PRUNE=false" "MISE_HOOK_ENV_CACHE_TTL=5s"; do assert_contains "$(bash --posix -euc '. "$1"; env' _ "$ROOT/session/uwsm-env.d/20-tinkero" 2>&1)" "$c" "uwsm: $c, for mise in this session only"; done
+assert_symlink "$d/run/tinkero" /usr/share/tinkero/session "uwsm: the session's folder is in the runtime directory, for what cannot be told by a variable"; rm -f "$d/run/tinkero"
+out=$(env -u XDG_RUNTIME_DIR bash --posix -euc '. "$1"; echo on' _ "$ROOT/session/uwsm-env.d/20-tinkero" 2>&1); assert_eq "$out" on "uwsm: no runtime directory is no reason to stop a login"
 sdir=/usr/share/tinkero/session
 for c in ":$sdir:/usr/local/share:/usr/share" "/a:/b:$sdir:/a:/b" "$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share/:/usr/share/:$sdir:$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share/:/usr/share/"; do
   want=$sdir:${c##*"$sdir":}; dirs=${c%%":$sdir:"*}
@@ -680,10 +734,15 @@ assert_contains "$(cat "$LOG")" "No battery found" "battery key, no battery: say
 rm "$d/bin"/{omarchy-*,file,upower}
 assert_contains "$(code "$D/default/hypr/toggles/window-opaque.lua")" 'o.window({ tag = "transparent" }, { opacity = "0.985 0.96" })' "opaque windows: one made transparent by its key stays so"
 # --- Qt: its own portal theme, which every Qt has, with the icons that GTK uses
+compose() { lua -e 'hl={env=function(k,v) if k=="XCOMPOSEFILE" then print(v) end end,config=function() end}; package.preload["default.hypr.nvidia"]=function() end; package.path=os.getenv("OMARCHY_PATH").."/?.lua;"..package.path; dofile(os.getenv("OMARCHY_PATH").."/default/hypr/envs.lua")' 2>&1; }
+if type -P lua >/dev/null || PATH=$PATH:/usr/bin:/bin type -P lua >/dev/null; then lua() { command -p lua "$@"; }
+  newhome; assert_eq "$(compose)" "$HOME/.config/omarchy/XCompose" "compose: the sequences are in a file only the session reads"
+  : > "$HOME/.XCompose"; assert_eq "$(compose)" "$HOME/.XCompose" "compose: but the user's own are used where there are any"
+fi
 env_lua=$(code "$D/default/hypr/envs.lua")
 assert_contains "$env_lua" 'hl.env("QT_QPA_PLATFORMTHEME", "xdgdesktopportal")' "Qt follows the portal's light or dark"
 assert_contains "$env_lua" 'hl.env("QT_QPA_SYSTEM_ICON_THEME", "Adwaita")' "Qt uses Adwaita's icons"
 assert_eq "$(grep -rlE 'qtengine|omarchy-theme-set-qt' "$D" | paste -sd' ')" "" "nothing names the Qt theme that Fedora does not have"
-assert_no_path "$D/etc/mise/conf.d/omarchy-tools.toml" "mise: only the file that ships is held"
+assert_no_path "$D/etc/mise" "mise: no settings for the whole computer, which other sessions would follow"
 
 rm -rf "$d"; finish

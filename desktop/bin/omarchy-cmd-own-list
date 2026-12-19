@@ -1,0 +1,57 @@
+#!/bin/bash
+
+# omarchy:summary=Replace a settings list so that Tinkero's lines can be taken out again
+# omarchy:args=put <list> <new-file> | undo <list>
+# omarchy:hidden=true
+
+set -euo pipefail
+
+# "put" gives the list the content of the new file, and keeps two copies: the list
+# as it would be without Tinkero, and the list as Tinkero left it. "undo" gives back
+# the first. What the user changed in between is merged into it, as diff3 does.
+
+(($# >= 2)) || { echo "Usage: omarchy-cmd-own-list put <list> <new-file> | undo <list>" >&2; exit 1; }
+list=$(realpath -m -- "$2")
+store="${XDG_STATE_HOME:-$HOME/.local/state}/tinkero/lists"
+before="$store/${2##*/}.before"
+ours="$store/${2##*/}.ours"
+[[ -f $list ]] && current=$list || current=/dev/null
+
+# The list without Tinkero's lines. Where diff3 cannot tell, exactly the lines that
+# came from Tinkero go, but no [section], which may hold lines of the user's by now.
+without_ours() {
+  if cmp -s -- "$current" "$ours"; then
+    cat -- "$before"
+  elif ! grep -q '^\[' "$ours" && head -c "$(stat -c %s "$ours")" -- "$current" | cmp -s -- - "$ours"; then
+    # Lines added at the end, in a list without sections.
+    cat -- "$before"
+    tail -c "+$(($(stat -c %s "$ours") + 1))" -- "$current"
+  elif ! diff3 -m -- "$current" "$ours" "$before" 2>/dev/null >"$before.new"; then
+    grep -vxF -f "$before" -- "$ours" | grep '^[^[]' >"$ours.only" || true
+    grep -vxF -f "$ours.only" -- "$current" || true
+  else
+    cat -- "$before.new"
+  fi
+}
+
+case "$1" in
+  put)
+    new=$3
+    mkdir -p -- "$store"
+    if [[ -f $ours ]]; then without_ours >"$before.next"; else cat -- "$current" >"$before.next"; fi
+    mv -f -- "$before.next" "$before"
+    cat -- "$new" >"$ours"
+    mv -f -- "$new" "$list"
+    ;;
+  undo)
+    [[ -f $before && -f $ours ]] || exit 0
+    if [[ -f $list ]]; then
+      without_ours >"$before.next"
+      # Written into the file, so a linked list stays a link and keeps its mode.
+      if [[ -s $before.next || -L $2 ]]; then cat -- "$before.next" >"$list"; else rm -f -- "$list"; fi
+    fi
+    ;;
+  *) exit 1 ;;
+esac
+[[ $1 == "put" ]] || rm -f -- "$before" "$ours"
+rm -f -- "$before.new" "$before.next" "$ours.only"

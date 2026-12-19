@@ -5,14 +5,14 @@
 # Re-running over the same OUTDIR restores every fixture file (tests mutate them).
 set -euo pipefail
 out=$1; o=$out/usr/share/omarchy; t=$out/usr/share/tinkero
-mkdir -p "$o"/{config/hypr,config/git,"config/some app",config/chromium/Default,default/hypr/toggles} \
+mkdir -p "$o"/{config/hypr,config/lazygit,"config/some app",config/chromium/Default,default/hypr/toggles} \
          "$o"/default/agents/skills/{omarchy,diagnose-crash} "$o"/applications \
          "$o"/install/user/{hardware/asus,first-run} \
          "$t"/{config/hypr,provision,config-notes} "$out/etc/dconf/profile" "$out/usr/lib/systemd/user"
 echo 'require("default.hypr.omarchy")' > "$o/config/hypr/hyprland.lua"
 echo '-- upstream bindings template' > "$o/config/hypr/bindings.lua"
 echo '-- looknfeel v1' > "$o/config/hypr/looknfeel.lua"
-printf '[alias]\n\tst = status\n' > "$o/config/git/config"
+printf '[alias]\n\tst = status\n' > "$o/config/lazygit/config.yml"
 echo '{"chromium":true}' > "$o/config/chromium/Default/Preferences"
 echo '--flag' > "$o/config/chromium-flags.conf"
 echo 'ASCII mark' > "$o/icon.txt"
@@ -35,9 +35,9 @@ leaf mise-work mise-work.sh 'if [[ ${FAIL_MISE_WORK:-} == 1 ]]; then exit 1; fi'
 leaf hardware-asus hardware/asus/fix-mic.sh
 leaf hardware-nouveau hardware/fix-nouveau-cursor.sh
 leaf audio-tuning first-run/audio-tuning.sh
-# upstream's xcompose.sh shape: a heredoc into ~/.XCompose with the user's name from the environment
+# upstream's xcompose.sh shape: a heredoc into ~/.config/omarchy/XCompose with the user's name from the environment
 # shellcheck disable=SC2016
-printf 'tee ~/.XCompose >/dev/null <<EOF\ninclude "/usr/share/omarchy/default/xcompose"\n<Multi_key> <space> <n> : "$OMARCHY_USER_NAME"\nEOF\n' > "$o/install/user/xcompose.sh"
+printf 'mkdir -p ~/.config/omarchy; tee ~/.config/omarchy/XCompose >/dev/null <<EOF\ninclude "/usr/share/omarchy/default/xcompose"\n<Multi_key> <space> <n> : "$OMARCHY_USER_NAME"\nEOF\n' > "$o/install/user/xcompose.sh"
 echo '-- tinkero bindings: tmux and herdr' > "$t/config/hypr/bindings.lua"
 printf 'chromium/\nchromium-flags.conf\n' > "$t/provision/skip.list"
 printf '# fixture units\nomarchy-keep.service\nmissing.service\n' > "$t/provision/session-units.list"
