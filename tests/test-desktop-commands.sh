@@ -300,6 +300,12 @@ for c in "1|Is this ok [y/N]: Operation aborted by the user.|130" "126||130" "1|
   stub pkexec "echo '$words' >&2; exit $code"; uninstall < <(plan an-app; total 1 "")
   assert_eq "$rc" "$want" "uninstall: pkexec dnf ends with $code, '$words': $want"; assert_contains "$out" "$words" "uninstall: and its words are shown"; lacks "$out" "line " "uninstall: and no error of the shell's"
 done
+# nothing is left behind, also on Ctrl-C, which the whole group gets
+mkdir "$d/tmp"; plan an-app > "$HOME/plan"; total 1 "" >> "$HOME/plan"; : > "$LOG"
+for c in "exit 1" "exec sleep 5"; do
+  stub pkexec "$c"; TMPDIR=$d/tmp timeout -s INT 1 omarchy-remove-launcher-entry --package an-app "An App" >/dev/null 2>&1 </dev/null
+  assert_eq "$(grep -c '^pkexec' "$LOG"):$(ls -A "$d/tmp")" "1:" "uninstall: no file is left when dnf does '$c'"; : > "$LOG"
+done
 stub pkexec
 PLAN_RC=0 uninstall < <(echo "Nothing to do."); assert_eq "$rc:$(grep -c pkexec "$LOG")" "1:0" "uninstall: nor when dnf has nothing to do"
 for a in "" "-y"; do : > "$LOG"; omarchy-remove-launcher-entry --package "$a" "An App" >/dev/null 2>&1; rc=$?; assert_eq "$rc:$(cat "$LOG")" "1:" "uninstall: '$a' is no package"; done
@@ -462,6 +468,12 @@ assert_file "$d/run/omarchy-screenrecord-pid" "screen recording, a slow password
 kill "$(cat "$d/run/omarchy-screenrecord-pid" 2>/dev/null)" 2>/dev/null; rm -f "$d/run"/omarchy-screenrecord-*
 stub pgrep 'exit 1'; stub gpu-screen-recorder 'exec "$nap" 20'; OMARCHY_SCREENRECORD_USE_PORTAL=false record
 assert_contains "$(cat "$LOG")" "The recording did not start" "screen recording, a recorder that hangs without a prompt: is given up"
+# pkexec becomes the helper once the password is given (execv, the same pid), so from then on the time counts
+stub pgrep '[[ $* == "-P "*" -x pkexec" ]] || exit 1; echo >> "$HOME/asked"; (($(wc -l < "$HOME/asked") <= 10))'
+OMARCHY_SCREENRECORD_USE_PORTAL=false record
+assert_contains "$(cat "$LOG")" "The recording did not start" "screen recording, a recorder that hangs after the password: is given up"
+assert_eq "$(wc -l < "$HOME/asked")" 86 "screen recording: the limit counts from the end of the prompt, 10 looks and then 76"
+stub pgrep 'exit 1'
 rm "$d/bin/sleep"
 # what the portal leaves out is said: --fullscreen, and where the webcam is
 stub gpu-screen-recorder 'exit 60'; newhome; mkdir -p "$HOME/Videos"
