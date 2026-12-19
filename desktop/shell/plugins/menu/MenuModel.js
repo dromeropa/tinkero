@@ -504,7 +504,7 @@ function guardHelpers() {
     + '__omarchy_map=${TINKERO_PKGMAP:-/usr/share/tinkero/pkgmap.tsv}\n'
     + "mapfile -t __omarchy_rpms < <(awk -F'\\t' '$2 == \"dnf\" { print $3 }' \"$__omarchy_map\" 2>/dev/null)\n"
     + 'while IFS= read -r __omarchy_pkg; do __omarchy_installed[$__omarchy_pkg]=1; done < <(\n'
-    + '  rpm -q --qf "dnf:%{NAME}\\n" "${__omarchy_rpms[@]}" 2>/dev/null\n'
+    + '  rpm -q --qf "dnf:%{NAME}\\n" "${__omarchy_rpms[@]}" 2>/dev/null || :\n'
     + '  flatpak list --columns=application 2>/dev/null | sed "s/^/flatpak:/")\n'
     + "while IFS=$'\\t' read -r __omarchy_pkg __omarchy_kind __omarchy_target; do\n"
     + '  [[ -z ${__omarchy_installed[$__omarchy_kind:$__omarchy_target]-} ]] || __omarchy_pkgs[$__omarchy_pkg]=1\n'

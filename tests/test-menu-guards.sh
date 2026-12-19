@@ -28,14 +28,18 @@ for c in "${cases[@]}"; do
   want+="r$i:c:$m"$'\n'"r$i:w:$p"$'\n'; i=$((i+1))
 done
 assert_contains "$want" "r1:w:1" "the command finds an installed package (the stubs work)"
-script "$items" > "$d/batch"; : > "$LOG"
-got=$(bash "$d/batch"); rc=$?
-assert_eq "$rc" 0 "the batch succeeds"
-for i in "${!cases[@]}"; do
-  assert_eq "$(grep "^r$i:" <<<"$got" | sort | paste -sd' ')" "$(grep "^r$i:" <<<"$want" | paste -sd' ')" "'${cases[$i]}': present and missing as the commands answer"
+script "$items" > "$d/batch"
+# a login shell may have turned on errexit, and rpm fails when one name of many is not installed
+for how in bash "bash -e"; do
+  # shellcheck disable=SC2086  # a command and its option
+  : > "$LOG"; got=$($how "$d/batch"); rc=$?
+  assert_eq "$rc" 0 "$how: the batch succeeds"
+  for i in "${!cases[@]}"; do
+    assert_eq "$(grep "^r$i:" <<<"$got" | sort | paste -sd' ')" "$(grep "^r$i:" <<<"$want" | paste -sd' ')" "$how: '${cases[$i]}': present and missing as the commands answer"
+  done
+  assert_eq "$(grep -c '^pacman' "$LOG")" 0 "$how: pacman is never called"
+  assert_eq "$(grep -c '^rpm' "$LOG"):$(grep -c '^flatpak' "$LOG")" "1:1" "$how: rpm and flatpak are asked once each"
 done
-assert_eq "$(grep -c '^pacman' "$LOG")" 0 "pacman is never called"
-assert_eq "$(grep -c '^rpm' "$LOG"):$(grep -c '^flatpak' "$LOG")" "1:1" "rpm and flatpak are asked once each"
 assert_eq "$(find "$d/run" -type f)" "" "nothing is kept for the next batch, so no answer can be out of date"
 
 # a map that is missing, under errexit: every name is absent and the batch still answers
