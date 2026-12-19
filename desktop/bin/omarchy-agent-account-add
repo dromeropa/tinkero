@@ -117,7 +117,7 @@ finish() {
   omarchy-shell omarchy.agents showAgent "$provider" true >/dev/null 2>&1
   install_launcher
   if [[ $events == "true" ]]; then
-    printf '@@omarchy %s %s\n' done "$1"
+    echo "@@omarchy done $1"
     if [[ ${2:-} == "ready" ]]; then
       omarchy-notification-send --sticky -g 󰚩 --image "$(omarchy-agent-logo "$provider")" \
         "$(omarchy-i18n agents.readyToCode "$app")" "$(omarchy-i18n agents.readyToCodeBody)" \

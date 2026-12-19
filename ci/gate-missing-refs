@@ -7,7 +7,8 @@
 #      same path joined to omarchyPath in QML) that the payload does not have. Findings are
 #      "path:usr/share/omarchy/...".
 # Whole-line and block comments are skipped, by the file's language; Markdown has none, and the
-# "# omarchy:" lines that the omarchy command reads are not comments. In Lua, two helpers of
+# "# omarchy:" lines that the omarchy command reads are not comments. "@@omarchy done" tags a line
+# of progress for the agents panel and is no command. In Lua, two helpers of
 # default/hypr/helpers.lua build a name from a literal, and the gate follows them when the call is
 # on one line: { omarchy = "NAME args" } is omarchy-launch-NAME, and bind_toggle(KEYS,
 # "description", "NAME") is omarchy-toggle-NAME.
@@ -40,7 +41,7 @@ missing = names - set(os.listdir(os.path.join(dest, "usr/bin")))
 # A name ends where no letter, digit, "-" or "_" follows. It may not continue a longer word, but
 # "${x:-omarchy-y}" is a call.
 NAME = re.compile(r"(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]-)omarchy-[A-Za-z0-9_-]+")
-SPACED = re.compile(r"(?<![A-Za-z0-9_-])omarchy((?:[ \t]+[a-z0-9][a-z0-9-]*(?![A-Za-z0-9_]))+)")
+SPACED = re.compile(r"(?<![A-Za-z0-9_-])(?<!@@)omarchy((?:[ \t]+[a-z0-9][a-z0-9-]*(?![A-Za-z0-9_]))+)")
 TREE = re.compile(r"""(?:\$OMARCHY_PATH(?![A-Za-z0-9_])|\$\{OMARCHY_PATH[^}]*\}|/usr/share/omarchy)["']?"""
                   r"""(/[^\s"'`;&|()<>,:]*)""")
 JOINED = re.compile(r"""(?:omarchyPath|env\("OMARCHY_PATH"\))\s*\+\s*(["'])(/[^"']*)\1(?!\s*\+)""")

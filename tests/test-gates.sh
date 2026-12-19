@@ -71,6 +71,7 @@ put usr/bin/omarchy-x $'#!/bin/bash\nomarchy theme install x'; mr
 assert_eq "$(grep -c 'usr/bin/omarchy-x:' <<<"$out")" 1 "missing-refs: and a shorter one it starts with is not reported too"
 rm "$m/usr/bin/omarchy-x"
 ignores usr/bin/omarchy-x $'#!/bin/bash\nomarchy theme set nord' "a held command in the spaced form, with an argument"
+ignores usr/bin/omarchy-x $'#!/bin/bash\necho "@@omarchy update $1"' "a tagged progress line, @@omarchy, is not a command"
 ignores usr/share/omarchy/default/SKILL.md 'The omarchy package and the omarchy updates are not commands.' "prose that only starts like a command"
 
 # the two helpers of the Lua configuration that build a command name from a literal
