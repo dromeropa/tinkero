@@ -13,7 +13,8 @@ BuildArch:      noarch
 BuildRequires:  python3 python3-fonttools ImageMagick desktop-file-utils
 
 # The pin (design spec 4.2): tree and compositor move in one transaction.
-Requires:       (hyprland >= @HYPRLAND@ with hyprland < @HYPRLAND_NEXT@)
+# The compositor without its own entry at the login screen; the package "hyprland" is that entry.
+Requires:       (hyprland-no-session >= @HYPRLAND@ with hyprland-no-session < @HYPRLAND_NEXT@)
 # The release floor is Tinkero's patched build (pam_acct_mgmt for the lock screen, issue #46).
 Requires:       (quickshell = @QUICKSHELL@ with quickshell >= @QUICKSHELL@-@QUICKSHELL_RELEASE@)
 Conflicts:      omedora
@@ -71,6 +72,10 @@ TINKERO_ROOT=$PWD TINKERO_LOCK=$PWD/versions.lock TINKERO_WALLPAPERS=%{SOURCE0} 
 # upgrade. The message names the failure mode: the lock refuses to lock, not a lockout.
 %posttrans
 /usr/bin/tinkero-pam-sync || echo "tinkero: tinkero-pam-sync failed; the lock screen will refuse to lock until 'sudo tinkero-pam-sync' succeeds" >&2
+
+# "tinkero-pam-sync --tally" writes one file for each user, which no package owns.
+%postun
+if [ "$1" -eq 0 ]; then rm -f %{_sysconfdir}/tmpfiles.d/tinkero-lockout-*.conf; fi
 
 %files
 %license %{_datadir}/licenses/tinkero/LICENSE.omarchy

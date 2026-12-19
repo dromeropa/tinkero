@@ -262,3 +262,12 @@ Task 2, other choices:
 - A `fonts.conf` with exactly the text of an older build's font menu moves to Tinkero's folder.
 - The first login after an update from a build with `~/.XCompose` is left without compose sequences until the next one: no 45 build has been published, so nobody has such a home.
 - A `--remove` that could not finish keeps its notes, says so and can be run again.
+
+Task 3:
+
+- An update does not take the bare Hyprland entry away. dnf keeps the package `hyprland` as one nothing needs any more, until `sudo dnf autoremove` or `sudo dnf remove hyprland`. A new install never gets it. No 45 build has been published, so nothing in the package forces it out.
+- `voxtype record cancel` drops a recording and a transcription, but voxtype does not listen while it types, or while a command of the user's cleans the text up. When it has not answered after 0.3 s, `omarchy-dictation cancel` kills it and the program it types with; its service starts it again after a few seconds. One started by hand stays off.
+- Each lock cancels twice, not once: when it is asked for, and again when it covers the screen at least half a second later. A dictation started in between is later than the first cancel, and voxtype keeps it.
+- `cancel` tells voxtype also when no backend was chosen, for somebody who starts it with a key of their own.
+- The second user's `tinkero-pam-sync --tally` was not in the README yet, so it is now.
+- `tinkero-pam-sync` and its PAM files are unchanged: every check of them passed.

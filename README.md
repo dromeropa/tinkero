@@ -12,6 +12,10 @@ It is pronounced tin-KEH-ro. It is deliberately not an "omakase" project: Omarch
 
 The [design](docs/superpowers/specs/2026-12-18-tinkero-45-keep-list-design.md) says what is in, what is out, and the stages. [How work lands](docs/guides/workflow.md) is the contribution loop.
 
+## More than one user
+
+Every user sets up their own Tinkero. For each one besides the user who installed it, run `sudo tinkero-pam-sync --tally USER` once. Without it the lock screen does not count that user's wrong passwords, so it never makes anyone wait after ten of them.
+
 ## Remove
 
 On a machine with Tinkero 4.0.4: `tinkero-provision --remove`, then `sudo dnf remove tinkero` and `sudo dnf copr remove dromero/tinkero`. Files you changed are listed and kept. Your GNOME session was never touched; logging into it is always a way back.

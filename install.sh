@@ -54,7 +54,7 @@ arch=$(uname -m)
 dm=$(basename "$(readlink "$dm_unit" 2>/dev/null || echo none)")
 [[ $dm == gdm.service ]] || die "Tinkero needs GDM as the display manager; this host has ${dm%.service}"
 if command -v getenforce >/dev/null 2>&1; then say "SELinux is $(getenforce)"; else say "SELinux: getenforce not found"; fi
-if ! installed=$(dnf repoquery --installed --queryformat '%{name} %{from_repo}\n' hyprland quickshell omedora omedora-settings 2>/dev/null); then
+if ! installed=$(dnf repoquery --installed --queryformat '%{name} %{from_repo}\n' hyprland hyprland-no-session quickshell omedora omedora-settings 2>/dev/null); then
   die "dnf repoquery failed; cannot verify what is already installed"
 fi
 while read -r name repo; do

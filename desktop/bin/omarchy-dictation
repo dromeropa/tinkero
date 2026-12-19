@@ -1,23 +1,31 @@
 #!/bin/bash
 
 # omarchy:summary=Record dictation with the configured backend
-# omarchy:args=<start|stop|toggle>
+# omarchy:args=<start|stop|toggle|cancel>
 # omarchy:examples=omarchy dictation start | omarchy dictation toggle
 
-if (($# != 1)) || [[ $1 != "start" && $1 != "stop" && $1 != "toggle" ]]; then
-  echo "Usage: omarchy dictation <start|stop|toggle>" >&2
+if (($# != 1)) || [[ $1 != "start" && $1 != "stop" && $1 != "toggle" && $1 != "cancel" ]]; then
+  echo "Usage: omarchy dictation <start|stop|toggle|cancel>" >&2
   exit 1
 fi
 
 config="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/defaults/dictation"
 mkdir -p "${config%/*}"
 exec 9> "$config.lock"
-if ! flock -w 5 9; then
+# The lock screen cancels, and that goes on without its turn.
+wait=5
+[[ $1 == "cancel" ]] && wait=0.3
+if ! flock -w "$wait" 9 && [[ $1 != "cancel" ]]; then
   echo "Dictation is busy; try again." >&2
   exit 1
 fi
 
-backend=$(omarchy-default-dictation) || exit 1
+if [[ $1 == "cancel" ]]; then
+  # Voxtype may be started by a key of the user's own, with no backend chosen.
+  backend=$(omarchy-default-dictation 2>/dev/null) || backend=voxtype
+else
+  backend=$(omarchy-default-dictation) || exit 1
+fi
 adapter="omarchy-dictation-$backend"
 if omarchy-cmd-missing "$adapter"; then
   echo "The selected dictation backend ($backend) is not installed." >&2

@@ -221,6 +221,7 @@ Item {
     armBlankTimer()
     logEvent("lock-requested")
     queueSessionLock()
+    cancelDictation()
 
     Qt.callLater(function() {
       root.refreshBackground()
@@ -228,6 +229,16 @@ Item {
     })
 
     return true
+  }
+
+  // What was being dictated must not be typed into the password field. Started
+  // and forgotten: the lock neither waits for it nor learns how it went.
+  function cancelDictation() {
+    try {
+      Quickshell.execDetached(["timeout", "-k", "1", "3", "omarchy-dictation", "cancel"])
+    } catch (error) {
+      console.warn("omarchy lock: the dictation was not cancelled: " + error)
+    }
   }
 
   function finishUnlock() {
@@ -489,6 +500,9 @@ Item {
         sessionLockStabilizeTimer.stop()
         pendingSessionLockTimer.stop()
         root.startFingerprint()
+        // The screen takes half a second to be covered, and a dictation that
+        // started in that time is later than the first cancel.
+        root.cancelDictation()
       }
     }
 

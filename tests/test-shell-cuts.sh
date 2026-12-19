@@ -153,6 +153,36 @@ found=$(XDG_DATA_DIRS=$d/icons-data bash -c "$scan")
 assert_contains "$found" "AdwaitaLegacy/48x48/legacy/web-browser.png" "icons: the largest of Adwaita's older icons is found"
 lacks "$found" "zoom" "icons: and an action icon is still not"
 
+# --- lock: a dictation ends with it, and the lock does not wait for that
+# what is asked for over IPC is all there is: the key, the menu, idling and the lid go through
+# omarchy-system-lock, the monitor before sleep asks by itself
+assert_eq "$(grep -c 'beginLock()' "$S/plugins/lock/Service.qml")" 3 "lock: one function locks, for IPC and for a stranded lock"
+turn=0; l=$d/lock; mkdir -p "$l/bin" "$l/home/.config/omarchy/defaults"; echo voxtype > "$l/home/.config/omarchy/defaults/dictation"
+# locks WANT NAME STEP...: each run logs to a file of its own, for its commands outlive it
+locks() { local want=$1 name=$2; shift 2; turn=$((turn + 1))
+  assert_eq "$(env HOME="$l/home" XDG_RUNTIME_DIR="$l" LOG="$l/log$turn" PATH="$l/bin:$D/bin:$PATH" node "$ROOT/tests/fixtures/lock-begin.js" "$S/plugins/lock/Service.qml" "$@" 2>&1)" "$want" "$name"; }
+# calls COUNT: the voxtype calls of the last run, once they are all in
+calls() { local i; for ((i = 0; i < 40; i++)); do (($(cat "$l/log$turn" 2>/dev/null | wc -l) >= $1)) && break; sleep 0.05; done; sleep 0.2; sort "$l/log$turn" | uniq -c | xargs; }
+voxtype() { printf '#!/bin/bash\necho "voxtype $*" >> "$LOG"\n%s\n' "$1" > "$l/bin/voxtype"; chmod +x "$l/bin/voxtype"; }
+cancel="run:timeout -k 1 3 omarchy-dictation cancel"
+once="lock-requested lock-pending $cancel"
+voxtype ""
+covered="secure=true $cancel"
+locks "$once ok coming" "lock: the lock is on its way before the dictation is cancelled" lock
+assert_eq "$(calls 1)" "1 voxtype record cancel" "lock: voxtype is told to drop it"
+# one that starts after the request and before the lock shows is not dropped by the first cancel
+locks "$once ok $covered locked" "lock: cancels again once the screen is covered" lock secure
+assert_eq "$(calls 2)" "2 voxtype record cancel" "lock: and voxtype is told both times"
+locks "$once ok $covered ok locked" "lock: asked for again while locked, as before sleep, cancels no more" lock secure lock
+locks "$once ok $covered unlocked secure=false $once ok $covered locked" "lock: the next lock cancels again, the unlocking does not" lock secure unlock lock secure
+assert_eq "$(calls 4)" "4 voxtype record cancel" "lock: twice for each"
+locks "lock-stranded $once $covered locked" "lock: a lock taken over cancels too" stranded secure
+locks "missing-pam open" "lock: one that is refused leaves the dictation alone" no-pam lock
+locks "lock-requested lock-pending warned ok secure=true warned locked" "lock: comes when no command can be started at all" no-spawn lock secure
+voxtype "exit 1"; locks "$once ok $covered locked" "lock: comes when voxtype fails" lock secure
+voxtype "trap '' TERM; sleep 60"; locks "$once ok $covered locked" "lock: and does not wait for one that hangs" lock secure
+rm "$l/bin/voxtype"; locks "$once ok $covered locked" "lock: comes without voxtype" lock secure
+
 # --- idle: the lock comes on time whatever the screensaver does
 cycle() { node "$ROOT/tests/fixtures/idle-cycle.js" "$S/plugins/services/idle/Service.qml" "$@"; }
 on_time="screensaver@150 lock@300"
