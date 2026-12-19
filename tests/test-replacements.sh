@@ -65,10 +65,14 @@ out=$("$R/omarchy-pkg-add" nope 2>&1); assert_contains "$out" "no Fedora package
 assert_contains "$(cat "$LOG")" "flatpak install -y flathub org.signal.Signal" "add: flatpak target installs from flathub"
 printf 'fedora\n' > "$REMOTES"; out=$("$R/omarchy-pkg-add" signal-desktop 2>&1); rc=$?
 assert_eq "$rc" 1 "add: no flathub remote fails"; assert_contains "$out" "Flathub is not configured" "add: and says so"
-mv "$d/bin/flatpak" "$d/bin/flatpak.off"
-out=$("$R/omarchy-pkg-add" signal-desktop 2>&1)
+# A host without flatpak (issue #76): PATH holds only the real tools the wrapper needs. With
+# /usr/bin on it, the lookup would find the host's own flatpak, which really installs the app.
+mkdir -p "$d/noflatpak"
+for t in awk grep cat; do ln -s "$(type -P "$t")" "$d/noflatpak/$t"; done
+assert_fails "add: the missing-flatpak case cannot see the host's flatpak" env PATH="$d/noflatpak" /bin/bash -c 'command -v flatpak'
+out=$(PATH=$d/noflatpak "$R/omarchy-pkg-add" signal-desktop 2>&1); rc=$?
+assert_eq "$rc" 1 "add: a missing flatpak fails"
 assert_contains "$out" "flatpak is not installed" "add: distinguishes a missing flatpak from a missing remote"
-mv "$d/bin/flatpak.off" "$d/bin/flatpak"
 
 # drop
 printf 'foot\n' > "$RPMS"; printf 'org.signal.Signal\n' > "$FLATPAKS"
