@@ -20,7 +20,12 @@ if ! flock -w "$wait" 9 && [[ $1 != "cancel" ]]; then
   exit 1
 fi
 
-backend=$(omarchy-default-dictation) || exit 1
+if [[ $1 == "cancel" ]]; then
+  # Voxtype may be started by a key of the user's own, with no backend chosen.
+  backend=$(omarchy-default-dictation 2>/dev/null) || backend=voxtype
+else
+  backend=$(omarchy-default-dictation) || exit 1
+fi
 adapter="omarchy-dictation-$backend"
 if omarchy-cmd-missing "$adapter"; then
   echo "The selected dictation backend ($backend) is not installed." >&2

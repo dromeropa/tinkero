@@ -295,6 +295,13 @@ took omarchy-dictation cancel; assert_eq "$rc:$(cat "$d/said")" "0:" "dictation 
 stub voxtype; took omarchy-dictation cancel
 assert_eq "$rc:$(grep voxtype "$LOG" | paste -sd,)" "0:voxtype record cancel" "dictation cancel: voxtype drops the recording, which 'stop' would type out"
 stub voxtype 'exit 1'; took omarchy-dictation cancel; assert_eq "$rc" 1 "dictation cancel: a failure is told"
+# nobody chose a backend, and a key of the user's own starts voxtype: the lock cancels that too
+mv "$HOME/.config/omarchy/defaults/dictation" "$d/chosen"
+stub voxtype; : > "$LOG"; took omarchy-dictation cancel
+assert_eq "$rc:$(cat "$d/said"):$(grep voxtype "$LOG" | paste -sd,)" "0::voxtype record cancel" "dictation cancel: voxtype is told although no backend was chosen"
+: > "$LOG"; took omarchy-dictation start; assert_eq "$rc:$(grep -c voxtype "$LOG")" "1:0" "dictation cancel: the other commands still want one"
+rm "$d/bin/voxtype"; took omarchy-dictation cancel; assert_eq "$rc:$(cat "$d/said")" "0:" "dictation cancel: without a choice and without voxtype it is silent"
+mv "$d/chosen" "$HOME/.config/omarchy/defaults/dictation"
 # a daemon in the middle of typing: the CLI waits for an answer that does not come
 cat > "$d/bin/voxtype-daemon" <<'S'
 #!/bin/bash
