@@ -613,9 +613,9 @@ Panel {
   // Two across, so a label in a long language still fits its tile.
   readonly property int starterColumns: 2
 
-  // The starters only show once something can take the task: a signed-in
-  // agent with a coding agent of its own.
-  readonly property bool starterAgentReady: providers.some(function(p) {
+  // The starters only show once something can take the task: the default
+  // agent, or a signed-in one with a coding agent of its own.
+  readonly property bool starterAgentReady: usage.defaultAgent !== "" || providers.some(function(p) {
     return harnessFor(p) !== "" && !signedOut(p)
   })
   readonly property bool starterShown: indexShown && starterAgentReady
@@ -1244,8 +1244,9 @@ Panel {
     return false
   }
   // Local history counts as set up, so a machine with no subscription still
-  // gets its summary rather than the picker.
-  readonly property bool blankSlate: usage.enabledProviders.length === 0 && !anySignedIn
+  // gets its summary rather than the picker. So does a default agent: one that
+  // signs in from a terminal leaves neither a record nor a sign-in here.
+  readonly property bool blankSlate: usage.enabledProviders.length === 0 && !anySignedIn && usage.defaultAgent === ""
   readonly property bool indexShown: addStage === "" && !blankSlate
   // Choosing a provider: asked for with the +, or simply what the panel is
   // while nothing is set up. It's derived rather than switched into, so

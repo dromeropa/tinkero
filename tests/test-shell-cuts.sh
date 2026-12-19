@@ -140,6 +140,25 @@ lacks "$(cat "$S/services/AppLibrary.qml" "$S/services/desktop-entries.sh")" '[d
 
 if ! command -v node >/dev/null; then ok "skipped: node is not installed"; rm -rf "$d"; finish; exit; fi
 
+# --- agents panel: what counts as set up
+# setup JSON: the panel's own two expressions, with these facts
+setup() {
+  node -e '
+    const text = require("fs").readFileSync(process.argv[1], "utf8")
+    const take = name => text.match(new RegExp("readonly property bool " + name + ": ([^]*?)\\n  (?=[a-z])"))[1]
+    const f = JSON.parse(process.argv[2]), providers = f.providers || [], anySignedIn = !!f.signedIn
+    const usage = { enabledProviders: providers, defaultAgent: f.agent || "" }
+    const harnessFor = p => p.harness || "", signedOut = p => !!p.out
+    console.log([take("blankSlate"), take("starterAgentReady")].map(e => eval(e)).join(" "))' "$P" "$1"
+}
+assert_eq "$(setup '{}')" "true false" "agents: nothing set up: the setup screen, no starters"
+for a in amp crush omp pi; do assert_eq "$(setup "{\"agent\":\"$a\"}")" "false true" "agents: $a alone, chosen in a terminal, is set up"; done
+assert_eq "$(setup '{"signedIn":true}')" "false false" "agents: a sign-in ends the setup"
+assert_eq "$(setup '{"providers":[{"harness":"claude"}]}') $(setup '{"providers":[{"harness":"claude","out":true}]}')" "false true false false" "agents: one that is signed in gets the starters, one signed out does not"
+# the panel reads the chosen agent from the file alone, which is empty until one is chosen
+assert_eq "$(grep -nE 'defaultAgent( =|:)' "$S/plugins/agents/Main.qml" | sed -E 's/^[0-9]+: *//' | LC_ALL=C sort | paste -sd'|')" 'onLoadFailed: root.defaultAgent = ""|onLoaded: root.defaultAgent = text().trim()|property string defaultAgent: ""' "agents: the panel has no default of its own"
+assert_eq "$(omarchy_default=$(HOME=$d/none PATH=$d/bin:$D/bin:$PATH omarchy-default-agent); echo "[$omarchy_default]")" "[]" "agents: nor has the command"
+
 # --- agents panel: dragging a line
 reorder() { node -p "const r = require(process.argv[1]); $1" "$S/plugins/agents/Reorder.js"; }
 assert_eq "$(reorder '[r.dragTargetFor(1, 0, 10, 1, 4), r.dragTargetFor(1, 5, 10, 1, 4), r.dragTargetFor(1, 11, 10, 1, 4), r.dragTargetFor(1, 99, 10, 1, 4), r.dragTargetFor(1, -99, 10, 1, 4)].join(" ")')" "1 1 2 3 0" "agents: a drag moves its line once it has passed most of the next, and stops at the ends"
