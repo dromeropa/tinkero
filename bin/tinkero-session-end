@@ -18,10 +18,17 @@ if systemctl --user is-active --quiet graphical-session.target; then
   exit 0
 fi
 
-# Belt and braces for uwsm's cleanup: nothing started from here on may inherit the profile.
-if systemctl --user show-environment | grep -qx 'DCONF_PROFILE=tinkero'; then
+# Belt and braces for uwsm's cleanup: nothing started from here on may inherit the profile, or the
+# folder with the session's launchers (the manager's own XDG_DATA_DIRS, with Flatpak's folders,
+# shows again once this one is unset).
+manager_env=$(systemctl --user show-environment || true)
+if grep -qx 'DCONF_PROFILE=tinkero' <<<"$manager_env"; then
   say "the user manager still has DCONF_PROFILE=tinkero; unsetting it"
   systemctl --user unset-environment DCONF_PROFILE || say "could not unset DCONF_PROFILE"
+fi
+if grep -qE "^XDG_DATA_DIRS=(.*[:'])?/usr/share/tinkero/session([:']|\$)" <<<"$manager_env"; then
+  say "the user manager still has the session's folder in XDG_DATA_DIRS; unsetting it"
+  systemctl --user unset-environment XDG_DATA_DIRS || say "could not unset XDG_DATA_DIRS"
 fi
 
 while read -r unit _; do
