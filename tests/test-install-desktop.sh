@@ -50,7 +50,7 @@ same config-notes/0.0.md usr/share/tinkero/config-notes/0.0.md
 # the launchers and the terminal that only the session sees, through its XDG_DATA_DIRS
 same distro/fedora/xdg-terminal-exec/gnome-xdg-terminals.list usr/share/xdg-terminal-exec/gnome-xdg-terminals.list
 same desktop/default/xdg-terminal-exec/hyprland-xdg-terminals.list usr/share/tinkero/session/xdg-terminal-exec/hyprland-xdg-terminals.list
-assert_eq "$(cd "$s/session" 2>&1 && ls | paste -sd' ')" "applications xdg-terminal-exec" "session folder: launchers and the terminal list, nothing else"
+assert_eq "$(cd "$s/session" 2>&1 && printf "%s\n" * | paste -sd' ')" "applications xdg-terminal-exec" "session folder: launchers and the terminal list, nothing else"
 assert_eq "$(cd "$s/session/applications" 2>&1 && find . -type f -name '*.desktop' | LC_ALL=C sort | paste -sd' ')" "./Two Words.desktop ./omarchy-launch-editor.desktop" "session folder: every launcher, as a file"
 same "desktop/applications/Two Words.desktop" "usr/share/tinkero/session/applications/Two Words.desktop"
 assert_contains "$(cat "$s/session/applications/mimeinfo.cache" 2>&1)" "text/plain=omarchy-launch-editor.desktop" "session folder: and what they open"

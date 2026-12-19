@@ -100,7 +100,7 @@ done
 mkdir "$d/apps"; for c in firefox chromium-browser kitty hx voxtype; do printf '#!/bin/bash\n' > "$d/apps/$c"; chmod +x "$d/apps/$c"; done
 # A choice made here is the session's alone: it goes to the lists that only Hyprland reads, and GNOME's stay.
 # defaults FILE: its [Default Applications], sorted
-defaults() { sed -n '/^\[Default Applications\]/,/^\[[^D]/p' "$1" | grep = | sort; }
+defaults() { sed -n '/^\[Default Applications\]/,/^\[[^D]/p' "$1" | grep "=" | sort; }
 own=$'[Added Associations]\ntext/html=mine.desktop;\n\n[Default Applications]\nimage/png=mine.desktop\ntext/html=mine.desktop'
 newhome; cfg=$HOME/.config; printf '%s\n' "$own" > "$cfg/mimeapps.list"; cp "$cfg/mimeapps.list" "$d/gnome.list"
 gnome_kept() { if cmp -s "$cfg/mimeapps.list" "$d/gnome.list"; then ok "$1: GNOME's mimeapps.list is as it was"; else not_ok "$1: GNOME's mimeapps.list is as it was" "$(cat "$cfg/mimeapps.list")"; fi; }
