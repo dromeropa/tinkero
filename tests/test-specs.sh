@@ -3,7 +3,8 @@
 source "$(dirname "$0")/lib.sh"
 D=$ROOT/distro/fedora/specs
 mapfile -t order < <(grep -vE '^\s*(#|$)' "$D/build-order.txt")
-assert_eq "${#order[@]}" 24 "build-order.txt lists 24 packages"
+assert_eq "${#order[@]}" 25 "build-order.txt lists 25 packages: the 24 here and tinkero"
+assert_eq "${order[-1]}" tinkero "tinkero is the last one, after everything it requires"
 specs=("$D"/*.spec); assert_eq "${#specs[@]}" 24 "there are 24 spec files in distro/fedora/specs (tinkero.spec.in is at the root)"
 for s in "${specs[@]}"; do
   n=$(basename "$s" .spec)
@@ -31,8 +32,7 @@ in_order() { printf '%s\n' "${order[@]}" | grep -qx "$1"; }
 for p in omasnap omarchy-screensaver; do
   if in_order "$p"; then ok "$p is in build-order.txt"; else not_ok "$p is in build-order.txt"; fi
 done
-# tinkero itself returns to the order in stage 3: .copr/Makefile builds it from tinkero.spec.in
-for p in tensaku voxtype ttfx tinkero; do
+for p in tensaku voxtype ttfx; do
   if in_order "$p"; then not_ok "$p is not in build-order.txt"; else ok "$p is not in build-order.txt"; fi
 done
 assert_file "$ROOT/tinkero.spec.in" "tinkero.spec.in present at the root"

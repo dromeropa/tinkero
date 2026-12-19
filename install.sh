@@ -1,21 +1,22 @@
 #!/bin/bash
-# install.sh: install Tinkero on Fedora Workstation (design spec 4.6). Run it as your own user:
+# install.sh: install Tinkero beside GNOME on Fedora Workstation. Run it as your own user:
 #
 #   bash install.sh [--yes]
 #
 # 1. preflight (no changes)  2. the plan, confirmed  3. system stage (sudo): enable the COPR and
 # install the tinkero package  4. user stage: the provisioning plan, confirmed, then tinkero-provision.
-# Re-running is safe: both stages are no-ops when the machine is current.
+# Re-running is safe: it continues an install that stopped, and changes nothing on a finished one.
+# (Design spec 4.6.)
 set -euo pipefail
 copr=${TINKERO_COPR:-dromero/tinkero}
-# The release workflow rewrites these two when it attaches the script to a release (design 2E,
-# D7): the git ref the script belongs to, and the Fedora release its lock names. tests/test-install.sh
-# fails when TINKERO_FEDORA differs from versions.lock. TINKERO_FEDORA is the pin, not an
-# environment seam: a stray TINKERO_FEDORA already set in the caller's environment must not
-# silently override it (preflight warns and uses the pin instead).
-TINKERO_REF=${TINKERO_REF:-master}
+# The tag this script is fetched from and the Fedora release it installs on. Both belong to the
+# script and are not read from the environment; tests/test-install.sh compares them with versions.lock.
+TINKERO_REF=v45.0
 tinkero_fedora_env=${TINKERO_FEDORA:-}
-TINKERO_FEDORA=44
+TINKERO_FEDORA=45
+# Where the preflight looks for the package. Only a check in a VM, which installs from a repository
+# of its own, names another place; what is enabled and installed from stays the COPR.
+repo_url=${TINKERO_REPO_URL:-https://download.copr.fedorainfracloud.org/results/$copr/fedora-$TINKERO_FEDORA-x86_64}
 own_repo="copr:copr.fedorainfracloud.org:${copr//\//:}"
 os_release=${TINKERO_OS_RELEASE:-/etc/os-release}
 dm_unit=${TINKERO_DM_UNIT:-/etc/systemd/system/display-manager.service}
@@ -62,18 +63,36 @@ while read -r name repo; do
   [[ $name != omedora* ]] || die "$name is installed; remove Omedora first (sudo dnf remove 'omedora*')"
   [[ $repo == "$own_repo" ]] || die "$name is installed from ${repo:-an unknown source}, not from $own_repo; remove it first so the pinned build can be installed"
 done <<<"$installed"
+# A repository that does not answer is an empty one to dnf unless told otherwise, so curl asks
+# first: a package that is not there yet and a missing network need different advice.
+if ! http=$(curl -fsSL --max-time 60 -o /dev/null -w '%{http_code}' "$repo_url/repodata/repomd.xml"); then
+  case $http in
+    404) die "the COPR repository $copr has no packages for Fedora $TINKERO_FEDORA; nothing was changed" ;;
+    [45]??) die "the COPR repository $copr answered HTTP $http; nothing was changed. Try again later" ;;
+    *) die "could not reach the COPR repository $copr ($repo_url); nothing was changed. Check the network and run this script again" ;;
+  esac
+fi
+found=$(dnf repoquery --quiet --refresh --repofrompath="tinkero-check,$repo_url/" --repo=tinkero-check \
+  --setopt=tinkero-check.skip_if_unavailable=0 --queryformat '%{name}\n' tinkero) ||
+  die "could not read the package list of the COPR repository $copr; nothing was changed. Run this script again"
+[[ -n $found ]] || die "the COPR repository $copr has no tinkero package for Fedora $TINKERO_FEDORA; nothing was changed"
 say "preflight passed: Fedora $ver, $arch, GDM"
 
 # 2. The plan and the first gate.
+user=${USER:-$(id -un)}
 cat <<EOF
 
 Plan:
-  system stage (sudo):  dnf copr enable $copr
-                        dnf install tinkero      (the desktop with its pinned Hyprland and Quickshell)
+  system stage (sudo):  dnf copr enable $copr   (the repository with Tinkero's packages)
+                        dnf install tinkero      (the desktop, with the Hyprland and Quickshell it needs)
                         tinkero-pam-sync         (writes the lock screen's PAM file for this host)
-                        tinkero-pam-sync --tally (a tmpfiles.d entry so the lock can record failures)
-  user stage (you):     tinkero-provision        (its own plan is shown and confirmed first)
-Nothing else changes: no other repository, no versionlock, no Flathub, nothing under /etc beyond the package's files, the COPR repository file and one tmpfiles.d entry for the lock screen's failure tally.
+                        tinkero-pam-sync --tally $user
+                                                 (a tmpfiles.d entry, so that the lock screen can count
+                                                 your wrong passwords)
+  user stage (you):     tinkero-provision        (your settings; its own plan is shown and confirmed first)
+  Nothing else changes in the system: no other repository, no versionlock, no Flathub.
+  GNOME stays as it is. The two desktops share your home folder, and some programs' settings with it:
+  https://github.com/dromeropa/tinkero/blob/$TINKERO_REF/README.md#what-tinkero-shares-with-gnome
 
 EOF
 confirm "Continue with the system stage?"
@@ -81,24 +100,28 @@ confirm "Continue with the system stage?"
 # 3. System stage.
 y=()
 if (( yes )); then y=(-y); fi
-sudo dnf copr enable "${y[@]}" "$copr"
-sudo dnf install "${y[@]}" tinkero
+sudo dnf copr enable "${y[@]}" "$copr" ||
+  die "the repository $copr could not be enabled; nothing was installed. Run this script again to continue"
+sudo dnf install "${y[@]}" tinkero ||
+  die "dnf did not install tinkero; what it said is above. The repository $copr is enabled. Run this script again to continue, or undo it with: sudo dnf copr remove $copr"
 # %posttrans already ran this once, but a re-run of install.sh is otherwise unable to repair a
 # variant an authselect change made stale in between (design spec 4.8, plan 2F design D8).
-sudo tinkero-pam-sync
+no_lock="Tinkero is installed, but the lock screen is not set up; what went wrong is above. Run this script again to continue"
+sudo tinkero-pam-sync || die "$no_lock"
 # The lock screen authenticates as the unprivileged user, but /run/faillock is root-owned and
 # cleared at boot, so it cannot create its own pam_faillock tally file; a tmpfiles.d entry seeds
 # it every boot so the lockout actually records (issue #29). %posttrans cannot do this because it
 # does not know which user the desktop is for, so install.sh does it here for the installing user.
-sudo tinkero-pam-sync --tally "${USER:-$(id -un)}"
+sudo tinkero-pam-sync --tally "$user" || die "$no_lock"
 say "system stage done"
 
 # 4. The provisioning plan, the second gate, the user stage. The plan lists every file that
 # would be created (nothing you have is overwritten) and the one existing file it touches,
 # ~/.bashrc, so answering here answers tinkero-provision's own consent question too.
 echo; echo "Provisioning plan (per file; nothing you already have is overwritten):"
-tinkero-provision --plan
+not_set_up="Tinkero is installed, but setting up your user did not finish; what went wrong is above. Run this script again, or only tinkero-provision, to continue"
+tinkero-provision --plan || die "$not_set_up"
 echo
 confirm "Create the files above and append the guarded line to ~/.bashrc?" "stopped; the tinkero package is installed, run tinkero-provision when you are ready"
-tinkero-provision --yes
+tinkero-provision --yes || die "$not_set_up"
 say "done. Log out and choose Tinkero at the GDM login screen."

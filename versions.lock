@@ -8,9 +8,9 @@
 version=45.0
 release=1
 
-# The Fedora release install.sh accepts. Both stay at 44 until the installer is reworked for
-# Fedora 45 (stage 3), and change together: tests/test-install.sh compares them.
-fedora=44
+# The Fedora release install.sh accepts. The script carries this number and the tag v<version>
+# itself, and they change together: tests/test-install.sh compares them.
+fedora=45
 
 # Hyprland: the package needs this version or a later one of the same minor, because the
 # configuration is written for its Lua interface.
