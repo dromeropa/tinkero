@@ -220,7 +220,7 @@ FONT_VARIANTS = ("JP", "KR", "SC", "TC", "HK")
 
 
 def font_path(config_home):
-  return config_home / "fontconfig/conf.d/50-omarchy-input-method.conf"
+  return config_home / "omarchy/fontconfig/50-input-method.conf"  # seen in this session only
 
 
 def font_set(config_home, variant):

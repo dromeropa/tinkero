@@ -2,4 +2,6 @@
 
 # omarchy:summary=Set the correct power profile on boot based on current AC/battery state.
 
+# Left from a session that never ended, as after a power cut.
+omarchy-powerprofiles-set restore
 exec omarchy-powerprofiles-set autodetect

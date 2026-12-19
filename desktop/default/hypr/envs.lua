@@ -23,8 +23,11 @@ hl.env("XDG_SESSION_TYPE", "wayland")
 hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
 hl.env("XDG_SESSION_DESKTOP", "Hyprland")
 
--- Use XCompose file.
-hl.env("XCOMPOSEFILE", paths.home .. "/.XCompose")
+-- Compose sequences: the user's own file where there is one, else Tinkero's, which other
+-- desktops do not read.
+local own_compose = io.open(paths.home .. "/.XCompose")
+if own_compose then own_compose:close() end
+hl.env("XCOMPOSEFILE", own_compose and paths.home .. "/.XCompose" or paths.config_home .. "/omarchy/XCompose")
 
 -- hyprctl setenv doesn't reach keybind dispatcher env; use hl.env.
 hl.env("OMARCHY_PATH", paths.omarchy_path)

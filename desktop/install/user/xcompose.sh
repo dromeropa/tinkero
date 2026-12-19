@@ -1,5 +1,6 @@
 # Set default XCompose that is triggered with Right Ctrl
-tee ~/.XCompose >/dev/null <<EOF
+mkdir -p ~/.config/omarchy
+tee ~/.config/omarchy/XCompose >/dev/null <<EOF
 # Run omarchy-restart-xcompose to apply changes
 
 # Include fast emoji access

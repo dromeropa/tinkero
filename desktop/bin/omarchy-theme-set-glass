@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # omarchy:summary=Ask terminals and GTK apps for blur behind them while windows are glassy
-# omarchy:args=[theme-dir]
+# omarchy:args=[theme-dir|--set-gtk|--clear-gtk]
 # omarchy:hidden=true
 
 # Glassy fades every window, terminals included, with a Hyprland opacity rule.
@@ -9,6 +9,12 @@
 # blur down unless its config asks for it, and GTK asks only under a CSS
 # backdrop-filter. Those lines go in each theme file between markers, so
 # leaving glassy takes them out again.
+
+# --set-gtk and --clear-gtk do the GTK part only: the start and the end of a session.
+GTK_ONLY=""
+case "${1:-}" in
+  --set-gtk | --clear-gtk) GTK_ONLY="$1"; shift ;;
+esac
 
 THEME_DIR="${1:-$HOME/.local/state/omarchy/current/theme}"
 TOGGLES_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/toggles/hypr"
@@ -89,7 +95,9 @@ glass() {
   append_block "$file" "#" "" "${section:+$section$'\n'}$lines"
 }
 
-if [[ $GLASSY == "true" ]]; then
+if [[ -n $GTK_ONLY ]]; then
+  :
+elif [[ $GLASSY == "true" ]]; then
   glass foot.ini '[colors-dark]' \
     '^[[:space:]]*blur[[:space:]]*=' 'blur=yes' || status=1
   # GTK only asks Hyprland for blur under a CSS backdrop-filter, which Ghostty
@@ -121,12 +129,20 @@ fi
 # Other GTK apps, such as Nautilus, read the user's gtk.css at launch, so the
 # same backdrop blur is imported there. It follows the mode alone, so a theme
 # switch, which names the theme it is rendering, leaves it be.
+# GNOME reads gtk.css too. So the block is taken out when the session ends, and
+# it imports a file that only a session has: after a power cut it does nothing.
 if (( $# == 0 )); then
   gtk_css="${XDG_CONFIG_HOME:-$HOME/.config}/gtk-4.0/gtk.css"
-  remove_block "$gtk_css" "/*" " */" || status=1
-  if [[ $GLASSY == "true" ]]; then
+  run_dir="${XDG_RUNTIME_DIR:-/run/user/$UID}/tinkero"
+  if grep -qsF "/* omarchy-glass begin" "$gtk_css"; then
+    remove_block "$gtk_css" "/*" " */" || status=1
+    [[ -s $gtk_css || -L $gtk_css ]] || rm -f "$gtk_css" || status=1
+  fi
+  if [[ $GLASSY == "true" && $GTK_ONLY != "--clear-gtk" ]]; then
+    # A session started before an update has no such folder yet.
+    [[ -e $run_dir ]] || ln -sfn /usr/share/tinkero/session "$run_dir" || status=1
     { mkdir -p "${gtk_css%/*}" &&
-      append_block "$gtk_css" "/*" " */" "@import url(\"file://$OMARCHY_PATH/default/gtk/glass.css\");"; } || status=1
+      append_block "$gtk_css" "/*" " */" "@import url(\"file://$run_dir/glass.css\");"; } || status=1
   fi
 fi
 

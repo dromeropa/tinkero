@@ -93,7 +93,7 @@ hl.config({
 ```
 
 - `omarchy setup keyboard` picks the layouts interactively, and `omarchy setup input [mozc|hangul|pinyin|chewing|cangjie5]` adds a Japanese, Korean or Chinese input method (fcitx5, configured in `~/.config/fcitx5/`). Its engine must be installed first: `omarchy pkg add` with `fcitx5-mozc`, `fcitx5-hangul`, `fcitx5-chinese-addons` (pinyin), `fcitx5-chewing` or `fcitx5-table-extra` (cangjie5).
-- Right Ctrl is the compose key. Compose sequences go in `~/.XCompose`; apply with `omarchy restart xcompose`.
+- Right Ctrl is the compose key. Compose sequences go in `~/.config/omarchy/XCompose`, or in `~/.XCompose` if the user has one, which GNOME reads too; apply with `omarchy restart xcompose`.
 - `omarchy device touchpad [on|off|toggle]` and `omarchy device touchscreen [on|off|toggle]` turn those off and on.
 - To drop Tinkero's touchpad gestures, uncomment `omarchy_default_gestures = false` in `~/.config/hypr/hyprland.lua`, above the line that loads Tinkero's defaults.
 

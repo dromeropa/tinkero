@@ -72,4 +72,5 @@ fi
 if [[ ${OMARCHY_REMOVE_NOTIFY:-true} != "false" ]]; then
   omarchy-notification-send -g  "$(omarchy-i18n tui.removed)" "$APP_NAME"
 fi
-update-desktop-database "$DESKTOP_DIR" &>/dev/null || true
+# A home without a cache needs none: these open no file types.
+[[ ! -f $DESKTOP_DIR/mimeinfo.cache ]] || update-desktop-database "$DESKTOP_DIR" &>/dev/null || true

@@ -86,10 +86,10 @@ if [[ -f ~/.config/foot/foot.ini ]]; then
 fi
 
 # fontconfig is the canonical source of truth — the omarchy shell, Qt apps,
-# and anything resolving "monospace" all read from here. This file is loaded
-# after the package-owned default, and prepend_first puts the chosen family at
-# the head of the list so it wins over the family that default prefers.
-fontconfig_file="$HOME/.config/fontconfig/fonts.conf"
+# and anything resolving "monospace" all read from here. GNOME does not: the file
+# is found through the session's runtime directory. prepend_first puts the chosen
+# family at the head of the list so it wins over the system's preference.
+fontconfig_file="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/fontconfig/60-font.conf"
 xml_font_name=$(xml_escape "$font_name")
 mkdir -p "$(dirname "$fontconfig_file")"
 cat >"$fontconfig_file" <<XML
