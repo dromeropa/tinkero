@@ -2,6 +2,7 @@
 # The commands and the Hyprland configuration as Tinkero cut them for Fedora, run in a scratch home.
 # PATH holds only stubs, desktop/bin and links to the tools needed, so no command of the host's
 # session, package manager or network is reached.
+# shellcheck disable=SC2016  # whole file: stubs and searched texts hold variables of their own
 source "$(dirname "$0")/lib.sh"
 d=$(mktmp); D=$ROOT/desktop; R=$D/bin; export LOG=$d/log
 mkdir -p "$d/bin" "$d/tools" "$d/run"
@@ -11,7 +12,6 @@ done
 rm -f "$d/tools/curl"   # a stub below
 # stub NAME [SCRIPT]: logs its arguments, then runs SCRIPT
 stub() { printf '#!/bin/bash\necho "%s $*" >> "$LOG"\n%s\n' "$1" "${2:-}" > "$d/bin/$1"; chmod +x "$d/bin/$1"; }
-# shellcheck disable=SC2016  # the stubs read these at run time
 {
   stub hyprctl 'case "$*" in *activeworkspace*) echo "{\"id\":3,\"tiledLayout\":\"${LAYOUT:-dwindle}\"}" ;; *getoption*) echo "{\"str\":\"dwindle\"}" ;; *-j*) echo "${CLIENTS:-[]}" ;; esac'
   stub pgrep 'exit 1'; stub pkill 'exit 1'; stub setsid 'exec "$@"'; stub uwsm-app
@@ -20,7 +20,7 @@ stub() { printf '#!/bin/bash\necho "%s $*" >> "$LOG"\n%s\n' "$1" "${2:-}" > "$d/
   stub nmcli '[[ -f $HOME/browsed ]] && echo full || echo portal'
   stub quickshell '[[ $* == *startup-cover* ]] || exit 0'
   stub systemd-cat 'shift 3; exec "$@"'
-  stub systemd-run 'exit 0'
+  stub systemd-run; stub xkbcli
 }
 for s in curl sudo pkexec dnf gsettings dconf busctl gdbus systemctl notify-send magick ssh logger update-desktop-database xdg-settings brightnessctl dbus-update-activation-environment; do stub "$s"; done
 export PATH=$d/bin:$R:$d/tools OMARCHY_PATH=$D XDG_RUNTIME_DIR=$d/run PYTHONDONTWRITEBYTECODE=1
@@ -94,7 +94,6 @@ lacks "$lock" "fprintd-resume" "apply-lock: no resume hook"
 lacks "$lock" "system-local-login" "apply-lock: names no Arch PAM stack"
 cp "$R/omarchy-apply-lock" "$d/apply-lock"; mkdir -p "$d/etc/pam.d"
 sed -i "s#/etc/pam.d#$d/etc/pam.d#g; s#/usr/bin/fprintd-list#$d/bin/fprintd-list#g" "$d/apply-lock"
-# shellcheck disable=SC2016  # the stub expands these at run time
 stub sudo 'exec "$@"'
 pam=$d/etc/pam.d/omarchy-lock-fingerprint
 finger() { printf '#!/bin/bash\necho "%s"\n' "$1" > "$d/bin/fprintd-list"; chmod +x "$d/bin/fprintd-list"; }
@@ -128,7 +127,6 @@ assert_eq "$(TINKERO_LOCK=$d/lock omarchy-version)" 45.0-2 "omarchy-version: the
 assert_fails "omarchy-version: fails without a lock" env TINKERO_LOCK="$d/none" omarchy-version
 ff=$D/etc/fastfetch/config.jsonc
 if jq -e . "$ff" >/dev/null 2>&1; then ok "fastfetch: the config is JSON"; else not_ok "fastfetch: the config is JSON"; fi
-# shellcheck disable=SC2016  # the file's own text
 assert_contains "$(cat "$ff")" 'echo \"Tinkero $version, built on Omarchy\"' "fastfetch: names Tinkero and what it is built on"
 assert_contains "$(cat "$ff")" '"type": "os"' "fastfetch: names the Fedora underneath"
 assert_eq "$(grep -oE 'omarchy-[a-z0-9-]+' "$ff" | grep -vx 'omarchy-i18n' | sort -u | paste -sd' ')" "omarchy-theme-current omarchy-version" "fastfetch: no branch, channel or package count"
@@ -137,11 +135,48 @@ about=$(code "$R/omarchy-launch-about")
 assert_contains "$about" "/usr/share/tinkero/fastfetch/config.jsonc" "about: runs Tinkero's config"
 lacks "$about" "/etc/fastfetch" "about: leaves the host's alone"
 newhome; sed -n '/^custom_fastfetch_config() {/,/^}/p; /^about_fastfetch() {/,/^}/p; /^ABOUT_CONFIG=/p' "$R/omarchy-launch-about" > "$d/about"
-# shellcheck disable=SC2016  # the stub expands these at run time
 stub fastfetch '[[ $1 == --list-config-paths ]] && printf "%s\n" "$HOME/.config/fastfetch/" "/etc/fastfetch/ (*)"; true'
 about() { : > "$LOG"; bash -c 'source "$1"; about_fastfetch --logo none' _ "$d/about"; tail -1 "$LOG"; }
 assert_eq "$(about)" "fastfetch -c /usr/share/tinkero/fastfetch/config.jsonc --logo none" "about: without a config of the user's"
 mkdir -p "$HOME/.config/fastfetch"; echo '{}' > "$HOME/.config/fastfetch/config.jsonc"
 assert_eq "$(about)" "fastfetch --logo none" "about: the user's own config wins"
+
+# --- the session
+start=$(code "$D/default/hypr/autostart.lua")
+assert_contains "$start" 'hl.exec_cmd("tinkero-provision --session")' "autostart: first run is tinkero-provision's"
+lacks "$start" "systemctl" "autostart: starts no unit itself"
+while read -r c; do assert_file "$R/$c" "autostart: $c is held"; done < <(grep -oE 'omarchy-[a-z-]+' <<<"$start" | sort -u)
+env10=$(bash -c '. "$1"; env' _ "$D/default/uwsm/env.d/10-omarchy" 2>&1)
+lacks "$env10" "not found" "uwsm: the session's environment calls nothing that is missing"
+lacks "$env10" "AQ_SPLASH_ADOPT" "uwsm: no boot splash to adopt"
+assert_contains "$env10" "TERMINAL=xdg-terminal-exec" "uwsm: the defaults are read"
+newhome; out=$(timeout 10 omarchy-launch-shell 2>&1); rc=$?
+assert_eq "$rc" 0 "launch-shell: ends with a clean exit of the shell"
+assert_contains "$(cat "$LOG")" "quickshell -n -p $D/shell/startup-cover.qml" "launch-shell: the first shell of a session has its cover"
+lacks "$(code "$R/omarchy-launch-shell")" "setup" "launch-shell: no owner setup to take a picture from"
+
+# Every module that the configuration requires is held: a missing one stops Hyprland's config.
+while read -r m; do assert_file "$D/${m//.//}.lua" "hyprland: $m is held"; done \
+  < <(grep -rhvE '^[[:space:]]*--' "$D/default/hypr" --include='*.lua' | grep -oE 'require\("default\.hypr\.[a-z0-9.-]+[a-z0-9]"\)' | cut -d'"' -f2 | sort -u)
+while read -r m; do assert_file "$D/default/hypr/apps/$m.lua" "hyprland: the rules for $m are held"; done < <(sed -nE 's/^  "([a-z0-9-]+)",$/\1/p' "$D/default/hypr/apps.lua")
+assert_eq "$(sed -nE 's/^  "([a-z0-9-]+)",$/\1/p' "$D/default/hypr/apps.lua" | sort | paste -sd' ')" "$(cd "$D/default/hypr/apps" && printf '%s\n' *.lua | sed 's/\.lua$//' | sort | paste -sd' ')" "hyprland: and every held one is used"
+hypr=$(code "$D"/default/hypr/*.lua "$D"/default/hypr/apps/*.lua "$D"/default/hypr/toggles/*.lua)
+for w in webapp hyprbars titlebar omarchy-dock omarchy-network-qr aarch64; do lacks "$hypr" "$w" "hyprland: no $w"; done
+
+# --- windows and workspaces
+printf '#!/bin/bash\n[[ $* == *"-p"* ]] && echo 7; exit 0\n' > "$d/bin/omarchy-notification-send"; chmod +x "$d/bin/omarchy-notification-send"
+newhome; omarchy-hyprland-workspace-layout-toggle >/dev/null 2>&1
+assert_contains "$(cat "$LOG")" 'mode = "scrolling"' "layout: next after tiling is scrolling"
+newhome; LAYOUT=scrolling omarchy-hyprland-workspace-layout-toggle >/dev/null 2>&1
+assert_contains "$(cat "$LOG")" 'mode = "dwindle"' "layout: next after scrolling is tiling"
+newhome; omarchy-hyprland-workspace-layout-toggle back >/dev/null 2>&1
+assert_contains "$(cat "$LOG")" 'mode = "scrolling"' "layout: back goes to the other one too"
+for c in toggle default; do
+  newhome; omarchy-hyprland-workspace-layout-$c floating >/dev/null 2>&1; rc=$?
+  assert_eq "$rc" 1 "layout $c: floating is refused"; assert_eq "$(cat "$LOG")" "" "layout $c: and changes nothing"
+done
+rm "$d/bin/omarchy-notification-send"
+newhome; CLIENTS='[{"address":"0x1","workspace":{"id":2},"tags":[]}]' omarchy-hyprland-window-minimize 0x1 >/dev/null 2>&1
+assert_contains "$(cat "$LOG")" 'special:minimized' "minimize: moves the window without a dock"
 
 rm -rf "$d"; finish

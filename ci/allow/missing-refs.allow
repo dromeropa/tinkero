@@ -1,9 +1,5 @@
 # Baseline written by './dev baseline'. Entries may only be removed, never added by hand.
 # Most are work owed by a later plan; a few are permanent (comment-only mentions). See the audit.
-usr/bin/omarchy-brightness-display:omarchy-brightness-display-apple
-usr/bin/omarchy-brightness-display:omarchy-hyprland-monitor-focused-apple
-usr/bin/omarchy-hyprland-window-minimize:omarchy-dock
-usr/bin/omarchy-launch-shell:omarchy-provision-owner
 usr/bin/omarchy-menu-keybindings:omarchy-language
 usr/bin/omarchy-network-captive-portal:omarchy-launch-webapp
 usr/bin/omarchy-notification-time:omarchy-language
@@ -81,18 +77,9 @@ usr/share/omarchy/default/agents/skills/omarchy/theming.md:omarchy-icons-set
 usr/share/omarchy/default/agents/skills/omarchy/theming.md:omarchy-install-font
 usr/share/omarchy/default/agents/skills/omarchy/theming.md:omarchy-theme-bg-intro
 usr/share/omarchy/default/agents/skills/omarchy/theming.md:omarchy-theme-install
-usr/share/omarchy/default/hypr/apps/omarchy-shell.lua:omarchy-dock
-usr/share/omarchy/default/hypr/apps/omarchy-shell.lua:omarchy-network-qr
-usr/share/omarchy/default/hypr/autostart.lua:omarchy-drive-automount
-usr/share/omarchy/default/hypr/autostart.lua:omarchy-provision-first-run
-usr/share/omarchy/default/hypr/autostart.lua:omarchy-provision-next-boot
 usr/share/omarchy/default/hypr/bindings/applications.lua:omarchy-launch-1password
 usr/share/omarchy/default/hypr/bindings/applications.lua:omarchy-launch-docker-tui
 usr/share/omarchy/default/hypr/bindings/utilities.lua:omarchy-notification-weather
-usr/share/omarchy/default/hypr/helpers.lua:omarchy-launch-or-focus-webapp
-usr/share/omarchy/default/hypr/helpers.lua:omarchy-launch-webapp
-usr/share/omarchy/default/hypr/toggles/window-glassy.lua:omarchy-network-qr
-usr/share/omarchy/default/hypr/wide-gamut.lua:omarchy-hw-aarch64-apple
 usr/share/omarchy/default/i18n/en/cli.json:omarchy-boot-switch
 usr/share/omarchy/default/i18n/en/cli.json:omarchy-install-browser
 usr/share/omarchy/default/i18n/en/cli.json:omarchy-models
@@ -237,11 +224,6 @@ usr/share/omarchy/default/omarchy/omarchy-menu.jsonc:omarchy-update-time
 usr/share/omarchy/default/omarchy/omarchy-menu.jsonc:omarchy-webapp-install
 usr/share/omarchy/default/omarchy/omarchy-menu.jsonc:omarchy-webapp-remove
 usr/share/omarchy/default/omarchy/omarchy-menu.jsonc:omarchy-windows-vm
-usr/share/omarchy/default/uwsm/default:omarchy-hibernation-encrypted
-usr/share/omarchy/default/uwsm/default:omarchy-hw-amd-gfx6-8
-usr/share/omarchy/default/uwsm/env.d/10-omarchy:omarchy-provision-owner
-usr/share/omarchy/install/user/hardware/asus/fix-audio-mixer.sh:omarchy-hw-asus-rog
-usr/share/omarchy/install/user/hardware/asus/fix-mic.sh:omarchy-hw-asus-rog
 usr/share/omarchy/shell/plugins/README.md:omarchy-dock
 usr/share/omarchy/shell/plugins/README.md:omarchy-setup-security-fingerprint-enroll
 usr/share/omarchy/shell/plugins/agents/Panel.qml:omarchy-models
@@ -264,4 +246,3 @@ usr/share/omarchy/shell/plugins/polkit/PolkitAgent.qml:omarchy-drive-unlock
 usr/share/omarchy/shell/services/AppLibrary.qml:omarchy-launch-versions
 usr/share/omarchy/shell/services/BackgroundIntro.qml:omarchy-theme-bg-boot-intro
 usr/share/omarchy/shell/startup-cover.qml:usr/share/omarchy/default/splash/ui/Logo.qml
-usr/share/uwsm/env.d/10-omarchy:omarchy-provision-owner

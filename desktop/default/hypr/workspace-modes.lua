@@ -13,10 +13,6 @@
 -- Every window on a floating workspace also carries a second tag, whether the
 -- mode floated it or it was floating already. Shadows and full opacity follow
 -- that tag, so a window carried out to a tiled workspace loses them.
---
--- Titlebars are not tied to the mode: every floating window gets one, on any
--- workspace, so a dialog or a window floated with Super + T can be dragged by
--- it too.
 
 require("default.hypr.helpers")
 local paths = require("default.hypr.paths")
@@ -26,9 +22,6 @@ local WORKSPACE_TAG = "omarchy-floating-workspace"
 local OPENED_TAG = "omarchy-mode-opened"
 local OPEN_RULE = "omarchy-floating-open-"
 local LAST_WORKSPACE = 2147483647
-local TITLEBARS = "/usr/lib/omarchy-hyprland-titlebars/titlebars.so"
-local TITLEBAR_TAG = "omarchy-titlebar"
-local TITLEBAR_HEIGHT = 30
 local CASCADE_STEP = 36
 local CASCADE_SLOTS = 4
 local IN_PLACE_INSET = 10
@@ -99,9 +92,8 @@ local function anything_floats()
 end
 
 -- How far a cascaded window sits from the centre of its monitor, each one a
--- step down and to the right of the last. A step clears the titlebar of the
--- window beneath. The cascade starts at the centre and only goes down: a step
--- up would lift the titlebar under the bar on a short screen.
+-- step down and to the right of the last. The cascade starts at the centre and
+-- only goes down.
 local function cascade_offset()
   return cascade * CASCADE_STEP
 end
@@ -126,8 +118,8 @@ local function usable_area(monitor)
 end
 
 -- A workspace floated with windows on it keeps its arrangement: each window
--- comes loose where it was tiled, drawn in a little and lowered to make room
--- for its titlebar, so nothing lands on top of anything else.
+-- comes loose where it was tiled, drawn in a little, so nothing lands on top of
+-- anything else.
 --
 -- That only holds for a window sharing the screen. One that had nearly all of
 -- it -- alone, as a full column, or just carried in to a workspace where
@@ -146,16 +138,15 @@ local function place(window, spot)
   local fills = spot.width > area.width * LONE_SHARE and spot.height > area.height * LONE_SHARE
 
   if in_view and not fills then
-    local titlebar = hl.plugin and hl.plugin.hyprbars and TITLEBAR_HEIGHT or 0
     hl.dispatch(hl.dsp.window.resize({
       x = spot.width - IN_PLACE_INSET * 2,
-      y = spot.height - IN_PLACE_INSET * 2 - titlebar,
+      y = spot.height - IN_PLACE_INSET * 2,
       relative = false,
       window = window,
     }))
     hl.dispatch(hl.dsp.window.move({
       x = spot.x + IN_PLACE_INSET,
-      y = spot.y + IN_PLACE_INSET + titlebar,
+      y = spot.y + IN_PLACE_INSET,
       relative = false,
       window = window,
     }))
@@ -442,133 +433,6 @@ function o.workspace_mode(spec)
   sync_open_rules()
 end
 
-local function theme_colors()
-  local colors = {}
-  -- omarchy-theme-set writes the current theme under ~/.local/state whatever
-  -- XDG_STATE_HOME says, and Hyprland loads the theme's own config from there.
-  local file = io.open(paths.home .. "/.local/state/omarchy/current/theme/colors.toml", "r")
-
-  if file then
-    for line in file:lines() do
-      local key, value = line:match('^%s*([%w_]+)%s*=%s*"#(%x%x%x%x%x%x)"')
-      if key then
-        colors[key] = "rgb(" .. value .. ")"
-      end
-    end
-
-    file:close()
-  end
-
-  local background = colors.background or "rgb(1a1b26)"
-  -- A titlebar in the window's own background color runs into the window, so it
-  -- takes the theme's raised surface. Themes that make that the background too
-  -- fall back to their selection color.
-  local titlebar = colors.lighter_background
-  if not titlebar or titlebar == background then
-    titlebar = colors.selection or background
-  end
-
-  return {
-    background = background,
-    foreground = colors.foreground or "rgb(c0caf5)",
-    titlebar = titlebar,
-  }
-end
-
--- Titlebars come from omarchy-hyprland-titlebars, loaded on every config load.
--- The plugin reloads the config once it is in, which is the pass that finds its
--- options here. Its options reset on every load, so it draws nothing until enabled.
---
--- The plugin draws a bar only on a floating window with its tag, and every
--- window carries the tag, so tiling a window takes its titlebar away and
--- floating it brings it back.
-local function titlebars_installed()
-  local file = io.open(TITLEBARS, "r")
-  if not file then
-    return false
-  end
-  file:close()
-  return true
-end
-
-local function titlebars()
-  if not titlebars_installed() then
-    return
-  end
-
-  hl.plugin.load(TITLEBARS)
-
-  if not hl.plugin.hyprbars then
-    return
-  end
-
-  local colors = theme_colors()
-  local window = [[window = "address:%WINDOW%"]]
-  local has_app_icon = hl.get_config("plugin.hyprbars.bar_app_icon") ~= nil
-
-  hl.config({
-    plugin = {
-      hyprbars = {
-        enabled = true,
-        workspace_tag = TITLEBAR_TAG,
-        bar_height = TITLEBAR_HEIGHT,
-        bar_color = colors.titlebar,
-        col = { text = colors.foreground },
-        bar_text_font = "monospace",
-        bar_text_size = 12,
-        bar_text_weight = "normal",
-        bar_text_align = "left",
-        bar_title_enabled = not has_app_icon,
-        -- During an upgrade the loaded plugin can predate this option.
-        bar_app_icon = has_app_icon or nil,
-        bar_buttons_alignment = "right",
-        bar_part_of_window = true,
-        bar_precedence_over_border = true,
-        bar_padding = 10,
-        bar_button_padding = 8,
-        button_rounding = 0,
-        icon_on_hover = false,
-        on_double_click = "hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"toggle\", " .. window .. " })'",
-      },
-    },
-  })
-
-  hl.window_rule({ match = { class = ".*" }, tag = "+" .. TITLEBAR_TAG })
-
-  -- A titlebar over an app's own frame would be a second header, and overlays
-  -- meant to sit on top of everything else stay bare. A Chromium browser drops
-  -- its frame when set to use the system title bar, and asks the compositor
-  -- for one instead, so its titlebar follows what it asks for: the tab strip
-  -- alone gives only its empty end to drag the window by.
-  hl.window_rule({ match = { class = o.self_framed_apps }, ["hyprbars:no_bar"] = true })
-  hl.window_rule({ match = { class = o.chromium_browsers }, ["hyprbars:no_bar"] = "csd" })
-  hl.window_rule({ match = { tag = "pip" }, ["hyprbars:no_bar"] = true })
-  hl.window_rule({ match = { class = "^WebcamOverlay-(small|medium|large)$" }, ["hyprbars:no_bar"] = true })
-  hl.window_rule({ match = { class = "^Hermes$", title = "^Hermes HUD$" }, ["hyprbars:no_bar"] = true })
-
-  -- The titlebars draw each shape themselves, in one frame with one stroke. The
-  -- icon is the text a plugin from before the shapes shows in its place. A
-  -- button has no face of its own: one in the bar's color is a second layer of
-  -- it, which shows as a box wherever the window isn't fully opaque.
-  for _, button in ipairs({
-    { icon = "×", shape = "close", action = "hyprctl dispatch 'hl.dsp.window.close({ " .. window .. " })'" },
-    -- Tiling takes the titlebar away, so Super + T is the way back.
-    { icon = "◫", shape = "tile", action = "omarchy-hyprland-window-tile %WINDOW%" },
-    { icon = "□", shape = "maximize", action = "hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"toggle\", " .. window .. " })'" },
-    -- Minimized windows wait in the dock, which brings them back.
-    { icon = "−", shape = "minimize", action = "omarchy-hyprland-window-minimize %WINDOW%" },
-  }) do
-    hl.plugin.hyprbars.add_button({
-      bg_color = "rgba(00000000)",
-      fg_color = colors.foreground,
-      size = 20,
-      icon = button.icon,
-      shape = button.shape,
-      action = button.action,
-    })
-  end
-end
-
 -- Runs once every saved mode has loaded. A reload is a fresh start on this side
 -- but not for the windows, so each one is brought in line with the modes as they
 -- now stand: moving the default away from floating has to give back what it
@@ -589,8 +453,6 @@ function M.apply()
   if anything_floats() then
     set_up_floating()
   end
-
-  titlebars()
 end
 
 -- What floating workspaces need on top of the rest of the config: shadows and

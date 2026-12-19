@@ -399,7 +399,6 @@ default/gtk/glass.css	default/gtk/glass.css	v4.6.1	12d010ba27b0077302dddb3ac34bc
 default/herdr-app/keys.json	default/herdr-app/keys.json	v4.6.1	63bd2451d307d20dace25c6bb9f165a58832a5e4a999d632263670a4478d7167
 default/hypr/apps.lua	default/hypr/apps.lua	v4.6.1	8ee28e1d172bc192913ff26ae639eb9192772f7994cb922af1ce3430890a71b9
 default/hypr/apps/browser.lua	default/hypr/apps/browser.lua	v4.6.1	3530e4d8d8c100f3ae6273d4461ef8209c76153430390c4d6106c29a4940dea3
-default/hypr/apps/captive-portal.lua	default/hypr/apps/captive-portal.lua	v4.6.1	3e3df1a553b67ea88279aab46d54bd07f1c014d235c3300d61e86f7ad0cb89b3
 default/hypr/apps/jetbrains.lua	default/hypr/apps/jetbrains.lua	v4.6.1	f18d1eefdf07802caf8fc261d0d9a2230598885481f7683e94fcfa10a76fd3c2
 default/hypr/apps/localsend.lua	default/hypr/apps/localsend.lua	v4.6.1	483ac9e7545331a4773d70a0b3924ec4c1d080d65bbd308d8b69f4c221ddc0d6
 default/hypr/apps/omarchy-shell.lua	default/hypr/apps/omarchy-shell.lua	v4.6.1	35d73fc833e1a5b66c34022bcdb53986dab18fb0e71bb2ef41b5e24a4e32e951
@@ -449,7 +448,6 @@ default/hypr/toggles/single-window-aspect-ratio.lua	default/hypr/toggles/single-
 default/hypr/toggles/window-glassy.lua	default/hypr/toggles/window-glassy.lua	v4.6.1	e1a00e82c6da5a93ce1f277d2fdb21fd98ef2b36f42129597f5276b528659f5b
 default/hypr/toggles/window-no-gaps.lua	default/hypr/toggles/window-no-gaps.lua	v4.6.1	22d43e72bf5b38e64b82409961c292329997c314f6c8a418b10b19c2193b1dc8
 default/hypr/toggles/window-opaque.lua	default/hypr/toggles/window-opaque.lua	v4.6.1	4dd3f3f2435ee7aa4f958fd7b4c3511215976eb7c29e34983b090ab239562f62
-default/hypr/wide-gamut.lua	default/hypr/wide-gamut.lua	v4.6.1	150c305a1e03e64142f9fc20753f55e79943c920046c344af33bdff51156ba91
 default/hypr/windows.lua	default/hypr/windows.lua	v4.6.1	3a450ff823c82c3af9116beeb66b3589ce4c1fd84a354573a57c6c781a5c2764
 default/hypr/workspace-layouts.lua	default/hypr/workspace-layouts.lua	v4.6.1	5ca6371ef929987ab2a3da2858451cc5243f03666ceb69471edb8b3647bc9b89
 default/hypr/workspace-modes.lua	default/hypr/workspace-modes.lua	v4.6.1	9fb7f3a8cb4d415954e77859ba0d0716cf3432131c77978b97b825cc172170d8
@@ -499,7 +497,6 @@ default/wireplumber/wireplumber.conf.d/alsa-soft-mixer.conf	default/wireplumber/
 default/xcompose	default/xcompose	v4.6.1	ab1881be9c1e54c2a12f5bf028ab71774edad39645d7fa1255aa6ea830129b17
 default/xdg-terminal-exec/hyprland-xdg-terminals.list	default/xdg-terminal-exec/hyprland-xdg-terminals.list	v4.6.1	0010e9cd39a2cafd7b25a48be7189baec19ef8e5117007e574cd0ecb98f11a15
 etc/fastfetch/config.jsonc	etc/fastfetch/config.jsonc	v4.6.1	160a4bb5c7a74d077580a9578d9702723d9d37200c7acb331e92e064cc128758
-etc/mise/conf.d/omarchy-tools.toml	etc/mise/conf.d/omarchy-tools.toml	v4.6.1	0a7098d2e71a6329c58c91c20aa0bd8ad41c5818491327911ed785d3b9705030
 etc/mise/conf.d/omarchy.toml	etc/mise/conf.d/omarchy.toml	v4.6.1	d6244e7d28cfbf6fd2f893aee2ad69e89e9efd715b1872dd57a5671d86cddaba
 icon.png	icon.png	v4.6.1	edd69e61d711d8b423555f27a5afc64935c299f6e7f779112d2ce970ec0236e4
 icon.txt	icon.txt	v4.6.1	5fe8adced2fe67e410e177477a7272d1807b3fedc81fbc3f030dd479bc046b76
