@@ -8,10 +8,16 @@ if [[ ${1:-} != "" && ${1:-} != "--active-state" ]]; then
   exit 1
 fi
 
-powerprofilesctl list 2>/dev/null |
-  awk -v with_state="${1:+1}" '/^\s*[* ]\s*[a-zA-Z0-9-]+:$/ {
-    active = ($1 == "*") ? 1 : 0
-    gsub(/^[*[:space:]]+|:$/, "")
-    print $0 (with_state ? "\t" active : "")
-  }' |
-  tac
+# Asked over D-Bus: tuned-ppd, Fedora's own, offers the same service as
+# power-profiles-daemon but not its command.
+property() {
+  busctl --json=short get-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles \
+    org.freedesktop.UPower.PowerProfiles "$1" 2>/dev/null
+}
+
+if ! profiles=$(property Profiles) || ! active=$(property ActiveProfile) ||
+  ! jq -er --argjson active "$active" --arg state "${1:+1}" \
+    '.data[].Profile.data | . + (if $state == "" then "" elif . == $active.data then "\t1" else "\t0" end)' <<<"$profiles" 2>/dev/null; then
+  echo "No power profile service answers" >&2
+  exit 1
+fi

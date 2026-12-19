@@ -5,7 +5,7 @@
 # it keeps the Tinkero dconf profile, and a later GNOME login would talk to it. Each one is
 # restarted, so it keeps running with the manager's now clean environment; D-Bus's transient
 # dbus-*.service units cannot be restarted, so those are stopped and D-Bus activates them again,
-# clean, on first use.
+# clean, on first use. Before that it takes back what the session put where GNOME sees it.
 # Run by tinkero-session-end.service, which uwsm's wayland-session-shutdown.target wants: that
 # target becomes active only after uwsm's cleanup-env has unset the session's variables.
 set -euo pipefail
@@ -30,6 +30,13 @@ if grep -qE "^XDG_DATA_DIRS=(.*[:'])?/usr/share/tinkero/session([:']|\$)" <<<"$m
   say "the user manager still has the session's folder in XDG_DATA_DIRS; unsetting it"
   systemctl --user unset-environment XDG_DATA_DIRS || say "could not unset XDG_DATA_DIRS"
 fi
+
+# GNOME reads gtk.css too, and the power profile is the whole computer's.
+omarchy-theme-set-glass --clear-gtk || say "could not take the glassy look out of gtk.css"
+omarchy-powerprofiles-set restore || say "could not bring the power profile back"
+# With lingering the runtime directory outlives the session. A link, or nothing of ours.
+run=${XDG_RUNTIME_DIR:-/run/user/$UID}/tinkero
+if [[ -L $run ]]; then rm -f -- "$run" || say "could not remove $run"; fi
 
 while read -r unit _; do
   case $unit in

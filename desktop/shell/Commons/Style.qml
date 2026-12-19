@@ -529,7 +529,7 @@ QtObject {
   }
 
   // Resolve the fontconfig alias to a concrete family name. `omarchy font
-  // set <name>` rewrites ~/.config/fontconfig/fonts.conf and restarts the
+  // set <name>` rewrites ~/.config/omarchy/fontconfig/60-font.conf and restarts the
   // shell, but rerun on file change anyway so manual edits propagate too.
   function resolveFontFamily() {
     if (fcMatchProc.running) {
@@ -558,7 +558,7 @@ QtObject {
   }
 
   property FileView fontconfigFile: FileView {
-    path: Quickshell.env("HOME") + "/.config/fontconfig/fonts.conf"
+    path: Quickshell.env("HOME") + "/.config/omarchy/fontconfig/60-font.conf"
     watchChanges: true
     preload: false
     printErrors: false

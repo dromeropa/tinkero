@@ -22,7 +22,9 @@ case $1 in
   stop|restart) u=${*: -1}; [[ -f $W/fail.$u ]] && exit 1; exit 0 ;;
 esac
 S
-chmod +x "$d/bin/systemctl"; export PATH=$d/bin:$PATH
+# shellcheck disable=SC2016  # the stubs read their variables when they run
+for c in omarchy-theme-set-glass omarchy-powerprofiles-set; do printf '#!/bin/bash\necho "%s $*" >> "$LOG"\n[[ ! -f $W/fail.%s ]]\n' $c $c > "$d/bin/$c"; done
+chmod +x "$d/bin"/*; export PATH=$d/bin:$PATH XDG_RUNTIME_DIR=$d/run
 
 # svc NAME PID ENV...: a running service whose main process has the given environment
 svc() {
@@ -42,6 +44,16 @@ out=$("$T" 2>&1); rc=$?
 assert_eq "$rc" 0 "live session: exits 0"
 assert_contains "$out" "graphical session is active" "live session: says why it does nothing"
 assert_eq "$(grep -c ' stop \| restart \| unset-environment ' "$LOG")" 0 "live session: nothing stopped, restarted or unset"
+mkdir -p "$d/run" "$d/share"; ln -s "$d/share" "$d/run/tinkero"; : > "$d/share/glass.css"; "$T" >/dev/null 2>&1
+assert_eq "$(grep -c '^omarchy-' "$LOG")" 0 "live session: the glassy look and the power profile stay"
+assert_symlink "$d/run/tinkero" "$d/share" "live session: so does the folder that only a session has"
+rm "$W/active"; "$T" >/dev/null 2>&1
+assert_eq "$(grep '^omarchy-' "$LOG" | paste -sd'|')" "omarchy-theme-set-glass --clear-gtk|omarchy-powerprofiles-set restore" "ended: the glassy look leaves gtk.css and the power profile goes back"
+assert_no_path "$d/run/tinkero" "ended: the folder that only a session has is gone, lingering or not"
+assert_file "$d/share/glass.css" "ended: what it pointed at is not"
+: > "$W/fail.omarchy-theme-set-glass"; : > "$W/fail.omarchy-powerprofiles-set"; svc last.service 109 DCONF_PROFILE=tinkero; out=$("$T" 2>&1); rc=$?
+assert_eq "$rc:$(touched last.service)" "0:1" "ended: a failure there is no reason to leave the rest"
+assert_contains "$out" "could not take the glassy look out of gtk.css" "ended: but it is said"
 
 # 2. Ended session: only exact DCONF_PROFILE=tinkero main processes are touched: D-Bus's
 # transient units are stopped (they cannot be restarted), every other one restarted so a user's

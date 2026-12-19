@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # omarchy:summary=Ask terminals and GTK apps for blur behind them while windows are glassy
-# omarchy:args=[theme-dir]
+# omarchy:args=[theme-dir|--set-gtk|--clear-gtk]
 # omarchy:hidden=true
 
 # Glassy fades every window, terminals included, with a Hyprland opacity rule.
@@ -9,6 +9,12 @@
 # blur down unless its config asks for it, and GTK asks only under a CSS
 # backdrop-filter. Those lines go in each theme file between markers, so
 # leaving glassy takes them out again.
+
+# --set-gtk and --clear-gtk do the GTK part only: the start and the end of a session.
+GTK_ONLY=""
+case "${1:-}" in
+  --set-gtk | --clear-gtk) GTK_ONLY="$1"; shift ;;
+esac
 
 THEME_DIR="${1:-$HOME/.local/state/omarchy/current/theme}"
 TOGGLES_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/toggles/hypr"
@@ -42,10 +48,37 @@ remove_block() {
   fi
 }
 
+# The user's gtk.css, unlike the theme files, may have been edited around and in
+# the block. So only the lines that are Tinkero's go, wherever they stand.
+gtk_lines='^/\* omarchy-glass [^*]*\*/[[:space:]]*$|^@import url\("file://[^"]*/(tinkero|default/gtk)/glass\.css"\);[[:space:]]*$'
+clear_gtk() {
+  local file="$1" real new was_empty=false added_newline=false
+  grep -qsE "$gtk_lines" "$file" || return 0
+  grep -qxF "/* omarchy-glass begin in an empty file */" "$file" && was_empty=true
+  # The newline goes back only while nothing has been added below.
+  if grep -qxF "/* omarchy-glass begin after a line without a newline */" "$file" &&
+    tail -n 1 "$file" | grep -qE "$gtk_lines"; then
+    added_newline=true
+  fi
+
+  # In one move: the end of a session may be cut short by a shutdown.
+  real=$(readlink -f "$file") && new=$(mktemp "$real.XXXXXX") || return 1
+  if cp -p "$real" "$new" && { grep -vE "$gtk_lines" "$real" >"$new" || (( $? == 1 )); } &&
+    { [[ $added_newline != "true" || ! -s $new || -n $(tail -c 1 "$new") ]] || truncate -s -1 "$new"; } &&
+    mv -f "$new" "$real"; then
+    [[ -s $file || -L $file || $was_empty == "true" ]] || rm -f "$file"
+    return
+  fi
+  rm -f "$new"
+  return 1
+}
+
 append_block() {
   local file="$1" open="$2" close="$3" lines="$4"
   if [[ -s $file && -n $(tail -c 1 "$file") ]]; then
     printf '\n%s\n%s\n%s\n' "$open omarchy-glass begin after a line without a newline$close" "$lines" "$open omarchy-glass end$close" >>"$file"
+  elif [[ -f $file && ! -s $file ]]; then
+    printf '%s\n%s\n%s\n' "$open omarchy-glass begin in an empty file$close" "$lines" "$open omarchy-glass end$close" >>"$file"
   else
     printf '%s\n%s\n%s\n' "$open omarchy-glass begin$close" "$lines" "$open omarchy-glass end$close" >>"$file"
   fi
@@ -89,7 +122,9 @@ glass() {
   append_block "$file" "#" "" "${section:+$section$'\n'}$lines"
 }
 
-if [[ $GLASSY == "true" ]]; then
+if [[ -n $GTK_ONLY ]]; then
+  :
+elif [[ $GLASSY == "true" ]]; then
   glass foot.ini '[colors-dark]' \
     '^[[:space:]]*blur[[:space:]]*=' 'blur=yes' || status=1
   # GTK only asks Hyprland for blur under a CSS backdrop-filter, which Ghostty
@@ -121,12 +156,17 @@ fi
 # Other GTK apps, such as Nautilus, read the user's gtk.css at launch, so the
 # same backdrop blur is imported there. It follows the mode alone, so a theme
 # switch, which names the theme it is rendering, leaves it be.
+# GNOME reads gtk.css too. So the block is taken out when the session ends, and
+# it imports a file that only a session has: after a power cut it does nothing.
 if (( $# == 0 )); then
   gtk_css="${XDG_CONFIG_HOME:-$HOME/.config}/gtk-4.0/gtk.css"
-  remove_block "$gtk_css" "/*" " */" || status=1
-  if [[ $GLASSY == "true" ]]; then
+  run_dir="${XDG_RUNTIME_DIR:-/run/user/$UID}/tinkero"
+  clear_gtk "$gtk_css" || status=1
+  if [[ $GLASSY == "true" && $GTK_ONLY != "--clear-gtk" ]]; then
+    # A session started before an update has no such folder yet.
+    [[ -e $run_dir ]] || ln -sfn /usr/share/tinkero/session "$run_dir" || status=1
     { mkdir -p "${gtk_css%/*}" &&
-      append_block "$gtk_css" "/*" " */" "@import url(\"file://$OMARCHY_PATH/default/gtk/glass.css\");"; } || status=1
+      append_block "$gtk_css" "/*" " */" "@import url(\"file://$run_dir/glass.css\");"; } || status=1
   fi
 fi
 

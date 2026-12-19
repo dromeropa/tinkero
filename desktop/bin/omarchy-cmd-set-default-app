@@ -61,4 +61,4 @@ awk -v app="$app" -v types="$*" '
   END { if (!added) { if (NR) print ""; print "[Default Applications]"; add() } }
 ' "$current" >"$new" || fail "cannot write $list"
 
-mv -f -- "$new" "$list" || fail "cannot write $list"
+omarchy-cmd-own-list put "$list" "$new" 2>/dev/null || fail "cannot write $list"

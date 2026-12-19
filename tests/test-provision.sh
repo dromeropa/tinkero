@@ -4,7 +4,7 @@
 source "$(dirname "$0")/lib.sh"
 d=$(mktmp); pay=$("$ROOT/tests/fixtures/make-payload.sh" "$d/payload"); mkdir -p "$d/bin"; export LOG=$d/log
 T=$ROOT/bin/tinkero-provision
-for s in systemctl omarchy-notification-send omarchy-notification-wait omarchy-theme-set; do
+for s in systemctl omarchy-shell omarchy-notification-send omarchy-notification-wait omarchy-theme-set; do
   # shellcheck disable=SC2016  # the stubs log their own arguments at run time
   printf '#!/bin/bash\necho "%s $*" >> "$LOG"\n' "$s" > "$d/bin/$s"
 done
@@ -38,7 +38,10 @@ cat > "$d/bin/omarchy-default-agent" <<'S'
 printf '%s' "${AGENT:-}"
 S
 chmod +x "$d/bin"/*
-export PATH=$d/bin:$PATH DCONF_IN=$d/dconf.in
+install -m 755 "$ROOT/tests/fixtures/stub-power-bus.sh" "$d/bin/busctl"
+# shellcheck disable=SC2016  # the stub reads its variables when it runs
+printf '#!/bin/bash\necho "herdr $*" >> "$LOG"\n[[ $2 != uninstall || $3 != "${HERDR_FAILS:-}" ]]\n' > "$d/bin/herdr"; chmod +x "$d/bin/herdr"
+export PATH=$d/bin:$PATH:$ROOT/desktop/bin DCONF_IN=$d/dconf.in POWER=$d/power XDG_RUNTIME_DIR=$d/run; mkdir -p "$d/run"; echo balanced > "$POWER"
 export OMARCHY_PATH=$pay/usr/share/omarchy TINKERO_SHARE=$pay/usr/share/tinkero
 export TINKERO_DCONF_PROFILE=$pay/etc/dconf/profile/tinkero TINKERO_UNIT_DIR=$pay/usr/lib/systemd/user
 export TINKERO_EUID=1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent
@@ -75,11 +78,12 @@ TABLE
 # 2. --plan on an empty home writes nothing and names every file
 newhome 1
 out=$("$T" --plan)
-assert_eq "$(grep -c $'^seed\t' <<<"$out")" 9 "plan: nine files to seed on an empty home"
+assert_eq "$(grep -c $'^seed\t' <<<"$out")" 10 "plan: ten files to seed on an empty home"
 assert_contains "$out" $'seed\t.config/hypr/bindings.lua' "plan: config files"
 if grep -qE '\.local/share/applications|xdg-terminals\.list' <<<"$out"; then not_ok "plan: no launcher and no terminal list, which GNOME would see too"; else ok "plan: no launcher and no terminal list, which GNOME would see too"; fi
 assert_contains "$out" $'seed\t.config/some app/Disk Usage.conf' "plan: a file with a space in its name"
-assert_contains "$out" $'seed\t.XCompose' "plan: the XCompose file upstream's leaf would write"
+assert_contains "$out" $'seed\t.config/omarchy/XCompose' "plan: the compose sequences, in a file only the session reads"
+assert_contains "$out" $'seed\t.config/fontconfig/conf.d/60-tinkero.conf' "plan: the pointer to the session's font"
 if grep -q chromium <<<"$out"; then not_ok "plan: skip list honoured"; else ok "plan: skip list honoured"; fi
 if grep -q -i 'youtube\|hey' <<<"$out"; then not_ok "plan: web-app launchers are not seeded"; else ok "plan: web-app launchers are not seeded"; fi
 assert_contains "$out" $'step\tdconf:' "plan: lists the steps"
@@ -94,8 +98,8 @@ assert_eq "$(cat "$HOME/.config/hypr/bindings.lua")" "-- tinkero bindings: tmux 
 assert_file "$HOME/.config/omarchy/branding/about.txt" "provision: branding seeded"
 assert_file "$HOME/.config/some app/Disk Usage.conf" "provision: the file with a space in its name seeded"
 assert_no_path "$HOME/.config/chromium" "provision: skip list honoured"
-assert_eq "$(sed -n 2p "$HOME/.XCompose")" '<Multi_key> <space> <n> : ""' "provision: XCompose from upstream's leaf, no identity"
-assert_eq "$(tsv | wc -l)" 9 "provision: nine rows recorded"
+assert_eq "$(sed -n 2p "$HOME/.config/omarchy/XCompose")" '<Multi_key> <space> <n> : ""' "provision: XCompose from upstream's leaf, no identity"
+assert_eq "$(tsv | wc -l)" 10 "provision: ten rows recorded"
 assert_eq "$(row .config/hypr/hyprland.lua)" "$(sha "$HOME/.config/hypr/hyprland.lua")"$'\t45.0-1\tseeded' "provision: a row is sha256, release, state"
 assert_eq "$(row '.config/some app/Disk Usage.conf' | cut -f3)" seeded "provision: the row with a space in its path"
 assert_eq "$(grep -c 'tinkero-provision' "$HOME/.bashrc")" 1 "provision: the guarded bashrc line, once"
@@ -104,26 +108,31 @@ assert_eq "$(cat "$HOME/.local/state/tinkero/release")" "45.0-1" "provision: rel
 assert_contains "$out" "Note for 45.0" "provision: config notes shown"
 assert_eq "$(stat -c %a "$HOME/.config/hypr/hyprland.lua")" 644 "provision: seeded files are 0644"
 : > "$LOG"; out2=$("$T" --yes 2>&1)
-assert_eq "$(grep -c $'^current\t' <<<"$("$T" --plan)")" 9 "re-run: everything is current"
+assert_eq "$(grep -c $'^current\t' <<<"$("$T" --plan)")" 10 "re-run: everything is current"
 assert_eq "$(grep -c 'tinkero-provision' "$HOME/.bashrc")" 1 "re-run: the bashrc line is not duplicated"
 if grep -q "Note for" <<<"$out2"; then not_ok "re-run: notes are shown once"; else ok "re-run: notes are shown once"; fi
 
 # 4. Never overwrite: a file the user already has is a conflict
 newhome 2
 mkdir -p "$HOME/.config/hypr"; echo 'mine' > "$HOME/.config/hypr/hyprland.lua"
-mkdir -p "$HOME/.config/git"; ln -s /dev/null "$HOME/.config/git/config"
+mkdir -p "$HOME/.config/lazygit"; ln -s /dev/null "$HOME/.config/lazygit/config.yml"
 out=$("$T" --yes 2>&1)
 assert_eq "$(cat "$HOME/.config/hypr/hyprland.lua")" "mine" "conflict: the user's file is untouched"
 assert_contains "$out" "conflict: .config/hypr/hyprland.lua" "conflict: reported"
 assert_contains "$out" "diff $OMARCHY_PATH/config/hypr/hyprland.lua $HOME/.config/hypr/hyprland.lua" "conflict: with a diff command"
-assert_symlink "$HOME/.config/git/config" /dev/null "conflict: a symlinked target is never written through"
-assert_eq "$(tsv | wc -l)" 7 "conflict: neither file is recorded"
-assert_contains "$("$T" --plan)" $'conflict\t.config/git/config' "conflict: still reported by --plan"
+assert_symlink "$HOME/.config/lazygit/config.yml" /dev/null "conflict: a symlinked target is never written through"
+assert_eq "$(tsv | wc -l)" 8 "conflict: neither file is recorded"
+assert_contains "$("$T" --plan)" $'conflict\t.config/lazygit/config.yml' "conflict: still reported by --plan"
 
-# 5. The git rule: no git configuration at all, or none is seeded
-newhome 3; echo '[user]' > "$HOME/.gitconfig"
-out=$("$T" --plan)
-if grep -q 'git/config' <<<"$out"; then not_ok "git: ~/.gitconfig present, aliases not offered"; else ok "git: ~/.gitconfig present, aliases not offered"; fi
+# 5. What GNOME would use too is not offered: the real tree, and no user name in what is
+newhome 3
+out=$(OMARCHY_PATH=$ROOT/desktop "$T" --plan)
+assert_contains "$out" $'seed\t.config/tmux/tmux.conf' "real tree: planned"
+for p in .config/git/ .config/wireplumber/ .XCompose .config/fontconfig/fonts.conf .config/gtk-4.0/; do
+  if grep -qF $'\t'"$p" <<<"$out"; then not_ok "real tree: nothing under $p"; else ok "real tree: nothing under $p"; fi
+done
+assert_eq "$(cd "$ROOT/desktop/install/user" && find hardware first-run -type f | sort | paste -sd' ')" "first-run/audio-tuning.sh hardware/fix-nouveau-cursor.sh hardware/vm-no-animations.sh" \
+  "real tree: no step changes the sound card or the user's own terminal settings"
 
 # 6. A bump: the three-way decisions on a provisioned home
 newhome 4; "$T" --yes >/dev/null 2>&1
@@ -131,7 +140,7 @@ echo '-- looknfeel v2' > "$OMARCHY_PATH/config/hypr/looknfeel.lua"          # up
 echo '-- tinkero bindings v2' > "$TINKERO_SHARE/config/hypr/bindings.lua"    # both changed
 echo '-- my bindings' > "$HOME/.config/hypr/bindings.lua"
 rm "$HOME/.config/hypr/hyprland.lua"                                        # user deleted
-rm "$OMARCHY_PATH/config/git/config"                                        # upstream removed, user unchanged
+rm "$OMARCHY_PATH/config/lazygit/config.yml"                                        # upstream removed, user unchanged
 rm "$OMARCHY_PATH/config/some app/Disk Usage.conf"                           # upstream removed, user changed
 echo 'edited' >> "$HOME/.config/some app/Disk Usage.conf"
 sed -i 's/^release=1/release=2/' "$TINKERO_SHARE/versions.lock"
@@ -139,7 +148,7 @@ plan=$("$T" --plan)
 assert_contains "$plan" $'update\t.config/hypr/looknfeel.lua' "bump: unchanged by the user and changed upstream is updated"
 assert_contains "$plan" $'moved\t.config/hypr/bindings.lua' "bump: changed by both is a moved default"
 assert_contains "$plan" $'mark-removed\t.config/hypr/hyprland.lua' "bump: deleted by the user is marked"
-assert_contains "$plan" $'delete\t.config/git/config' "bump: removed upstream and unchanged here is deleted"
+assert_contains "$plan" $'delete\t.config/lazygit/config.yml' "bump: removed upstream and unchanged here is deleted"
 assert_contains "$plan" $'orphan\t.config/some app/Disk Usage.conf' "bump: removed upstream and changed here is an orphan"
 out=$("$T" --yes 2>&1)
 assert_eq "$(cat "$HOME/.config/hypr/looknfeel.lua")" "-- looknfeel v2" "bump: updated"
@@ -148,8 +157,8 @@ assert_eq "$(cat "$HOME/.config/hypr/bindings.lua")" "-- my bindings" "bump: the
 assert_contains "$out" "moved default: .config/hypr/bindings.lua" "bump: the moved default is reported"
 assert_no_path "$HOME/.config/hypr/hyprland.lua" "bump: the deleted file is not reseeded"
 assert_eq "$(row .config/hypr/hyprland.lua | cut -f3)" removed-by-user "bump: and its row says so"
-assert_no_path "$HOME/.config/git/config" "bump: the upstream-removed file is deleted"
-assert_eq "$(row .config/git/config)" "" "bump: and its row is dropped"
+assert_no_path "$HOME/.config/lazygit/config.yml" "bump: the upstream-removed file is deleted"
+assert_eq "$(row .config/lazygit/config.yml)" "" "bump: and its row is dropped"
 assert_eq "$(row '.config/some app/Disk Usage.conf' | cut -f3)" orphaned "bump: the orphan is kept and marked"
 "$T" --yes >/dev/null 2>&1
 assert_no_path "$HOME/.config/hypr/hyprland.lua" "bump: a further run still does not reseed a removed file"
@@ -181,7 +190,7 @@ assert_eq "$rc" 1 "reset: an unknown path fails"
 echo x > "$HOME/.config/hypr/looknfeel.lua"; echo y > "$HOME/.config/omarchy/branding/about.txt"
 "$T" --reset-all >/dev/null
 assert_eq "$(cat "$HOME/.config/hypr/looknfeel.lua")$(cat "$HOME/.config/omarchy/branding/about.txt")" "-- looknfeel v1ASCII mark" "reset-all: every packaged default restored"
-assert_eq "$(grep -c $'^current\t' <<<"$("$T" --plan)")" 9 "reset-all: everything current afterwards"
+assert_eq "$(grep -c $'^current\t' <<<"$("$T" --plan)")" 10 "reset-all: everything current afterwards"
 sed -i 's/^release=2/release=1/' "$TINKERO_SHARE/versions.lock"
 
 # 8. Refusals
@@ -191,7 +200,7 @@ newhome 5; "$T" --yes >/dev/null 2>&1
 echo 'broken line' >> "$HOME/.local/state/tinkero/seeded.tsv"
 out=$("$T" --plan 2>&1) && rc=0 || rc=$?
 assert_eq "$rc" 1 "a malformed seeded.tsv stops the run"
-assert_contains "$out" "seeded.tsv line 11" "and names the line"
+assert_contains "$out" "seeded.tsv line 12" "and names the line"
 
 # 8b. Robustness (review of plan 2E, Task 3)
 # (1) a write failure mid apply_plan does not abort the run or lose already-written rows
@@ -199,7 +208,7 @@ newhome 11
 mkdir -p "$HOME/.config"; : > "$HOME/.config/some app"
 out=$("$T" --yes 2>&1) && rc=0 || rc=$?
 assert_eq "$rc" 1 "robustness: a write failure mid-apply exits 1"
-assert_eq "$(tsv | wc -l)" 8 "robustness: only the file that could not be written is unrecorded"
+assert_eq "$(tsv | wc -l)" 9 "robustness: only the file that could not be written is unrecorded"
 assert_eq "$(row .config/hypr/hyprland.lua | cut -f3)" seeded "robustness: an unaffected file is still recorded"
 assert_contains "$out" "not complete:" "robustness: reported as not complete"
 assert_no_path "$HOME/.local/state/tinkero/release" "robustness: no release file when a file failed to write"
@@ -209,7 +218,7 @@ if grep -q $'conflict\t.config/hypr/hyprland.lua' <<<"$plan"; then not_ok "robus
 rm "$HOME/.config/some app"
 out=$("$T" --yes 2>&1) && rc=0 || rc=$?
 assert_eq "$rc" 0 "robustness: a further run succeeds once the obstruction is gone"
-assert_eq "$(tsv | wc -l)" 9 "robustness: all nine rows recorded once the obstruction is gone"
+assert_eq "$(tsv | wc -l)" 10 "robustness: all ten rows recorded once the obstruction is gone"
 
 # (2) a directory at a target path is never written through or deleted
 newhome 12
@@ -217,7 +226,7 @@ mkdir -p "$HOME/.config/hypr/looknfeel.lua"
 "$T" --yes >/dev/null 2>&1 || true
 if [[ -d "$HOME/.config/hypr/looknfeel.lua" ]]; then ok "robustness: the directory at a target path is untouched"; else not_ok "robustness: the directory at a target path is untouched"; fi
 assert_eq "$(find "$HOME/.config/hypr/looknfeel.lua" -mindepth 1 | wc -l)" 0 "robustness: nothing was written into the directory"
-assert_eq "$(tsv | wc -l)" 8 "robustness: the directory's row is not recorded"
+assert_eq "$(tsv | wc -l)" 9 "robustness: the directory's row is not recorded"
 plan=$("$T" --plan) && rc2=0 || rc2=$?
 assert_eq "$rc2" 0 "robustness: --plan still succeeds with a directory at a target path"
 assert_contains "$plan" $'conflict\t.config/hypr/looknfeel.lua' "robustness: the directory is reported as a conflict"
@@ -351,7 +360,7 @@ printf 'echo mine\n%s\n' '[[ ${XDG_SESSION_DESKTOP:-} == Hyprland && -r /usr/sha
 out=$("$T" --remove 2>&1) && rc=0 || rc=$?
 assert_eq "$rc" 0 "remove: exit 0"
 assert_no_path "$HOME/.config/hypr/bindings.lua" "remove: an unchanged seeded file is deleted"
-assert_no_path "$HOME/.XCompose" "remove: the XCompose file is deleted"
+assert_no_path "$HOME/.config/omarchy/XCompose" "remove: the XCompose file is deleted"
 assert_file "$HOME/.config/hypr/hyprland.lua" "remove: a changed file is kept"
 assert_contains "$out" "kept (you changed it): .config/hypr/hyprland.lua" "remove: and listed"
 assert_no_path "$HOME/.claude/skills/omarchy" "remove: skill links are removed"
@@ -443,6 +452,66 @@ before=$(sha "$HOME/.bashrc")
 printf '\n%s\n' '[[ ${XDG_SESSION_DESKTOP:-} == Hyprland && -r /usr/share/omarchy/default/bash/rc ]] && source /usr/share/omarchy/default/bash/rc  # tinkero-provision' >> "$HOME/.bashrc"
 "$T" --remove >/dev/null 2>&1
 assert_eq "$(sha "$HOME/.bashrc")" "$before" "robustness: --remove also drops a leading blank line from an old-style (pre-fix) seed"
+
+# 12. The glassy look is in gtk.css only during a session
+glass() { mkdir -p "$HOME/.local/state/omarchy/toggles/hypr"; : > "$HOME/.local/state/omarchy/toggles/hypr/window-glassy.lua"; }
+newhome 30; glass; css=$HOME/.config/gtk-4.0/gtk.css; mkdir -p "${css%/*}"; printf 'window { margin: 0 }' > "$css"; cp "$css" "$d/css"
+for n in first second; do "$T" --session >/dev/null 2>&1; assert_eq "$(grep -c 'omarchy-glass begin' "$css")" 1 "glassy, $n session start: the block is there once"; done
+assert_contains "$(cat "$css")" "@import url(\"file://$XDG_RUNTIME_DIR/tinkero/glass.css\");" "glassy: and imports a file that only a session has"
+newhome 31; "$T" --session >/dev/null 2>&1; assert_no_path "$HOME/.config/gtk-4.0" "not glassy: gtk.css is not made"
+
+# 13. --remove on a home that was used
+used() {   # HOME NUMBER: the user's own files, a listing of them, then Tinkero and its choices
+  newhome "$1"; mkdir -p "$HOME"/.config/{gtk-4.0,fcitx5/conf} "$HOME/.pi/agent" "$HOME/.claude"
+  printf 'window { margin: 0 }' > "$HOME/.config/gtk-4.0/gtk.css"
+  printf '[Added Associations]\na/b=x.desktop\n\n[Default Applications]\ntext/html=own.desktop\nimage/png=eog.desktop\n' > "$HOME/.config/hyprland-mimeapps.list"
+  printf '# mine\nkitty.desktop\nfoot.desktop\n' > "$HOME/.config/hyprland-xdg-terminals.list"
+  printf '{"theme":"own","x":1}\n' > "$HOME/.pi/agent/settings.json"; printf 'Theme=default\n' > "$HOME/.config/fcitx5/conf/classicui.conf"
+  printf 'echo mine\n' > "$HOME/.bashrc"
+  listing > "$d/before"
+}
+listing() { (cd "$HOME" && find . \( -type f -exec sha256sum {} + \) -o \( -type l -printf 'link %p %l\n' \) | sort -k2); }
+mkdir "$d/real"; ln -s "$ROOT/desktop/bin/omarchy-theme-set" "$d/real/"   # not the stub
+real() { PATH=$d/real:$PATH OMARCHY_PATH=$ROOT/desktop HYPRLAND_INSTANCE_SIGNATURE='' "$@" 2>&1; }
+for b in foot chromium-browser; do printf '#!/bin/bash\n' > "$d/bin/$b"; chmod +x "$d/bin/$b"; done
+used 32
+real "$T" --yes > "$d/out" && rc=0 || rc=$?; assert_eq "$rc" 0 "used home: provisioned from the real tree"
+assert_file "$HOME/.local/state/omarchy/current/theme/foot.ini" "used home: with a theme"
+real "$T" --remove > "$d/out"; assert_eq "$(listing | diff "$d/before" -)" "" "seeded and removed at once: byte for byte as before"
+for n in 33 34; do
+  used $n; real "$T" --yes >/dev/null; glass
+  real omarchy-theme-set-glass; real omarchy-default-browser chromium >/dev/null; real omarchy-default-terminal foot >/dev/null
+  mkdir -p "$HOME/.config/omarchy/fontconfig"; echo x > "$HOME/.config/omarchy/fontconfig/60-font.conf"
+  real omarchy-agent-integrate-herdr claude; real omarchy-agent-launcher claude; real omarchy-agent-instructions claude pi >/dev/null; real omarchy-powerprofiles-set ac performance >/dev/null
+  mkdir -p "$HOME/.config/systemd/user/graphical-session.target.wants"; echo x > "$HOME/.config/systemd/user/omarchy-agent-resume.service"
+  ln -s ../omarchy-agent-resume.service "$HOME/.config/systemd/user/graphical-session.target.wants/"
+  assert_eq "$(sed -n '/^text.html/p' "$HOME/.config/hyprland-mimeapps.list")|$(grep -v '^#' "$HOME/.config/hyprland-xdg-terminals.list" | head -1)|$(cat "$POWER")" "text/html=chromium-browser.desktop|foot.desktop|performance" "used home $n: the choices are in place"
+  if [[ $n == 34 ]]; then echo 'video/mp4=own.desktop' >> "$HOME/.config/hyprland-mimeapps.list"; echo '# later' >> "$HOME/.config/hyprland-xdg-terminals.list"; echo 'be brief' >> "$HOME/.agents/AGENTS.md"; echo 'b { color: red }' >> "$HOME/.config/gtk-4.0/gtk.css"; fi
+  : > "$LOG"; real "$T" --remove > "$d/out"; rm -rf "$HOME/.local/state/omarchy"
+  assert_contains "$(cat "$LOG")" "herdr integration uninstall claude" "used and removed: herdr's hooks are taken out of the agent"; assert_no_path "$HOME/.local/state/tinkero" "used and removed: nothing is left to do"
+  if [[ $n == 33 ]]; then assert_eq "$(listing | diff "$d/before" -)" "" "used and removed: only what was there before is left, byte for byte"; fi
+  assert_eq "$(cat "$POWER")" balanced "used and removed: the power profile is the one from before"
+done
+assert_eq "$(cat "$HOME/.config/hyprland-mimeapps.list")" $'[Added Associations]\na/b=x.desktop\n\n[Default Applications]\ntext/html=own.desktop\nimage/png=eog.desktop\nvideo/mp4=own.desktop' "removed after the user's own edits: the list of apps has their lines, old and new"
+assert_eq "$(cat "$HOME/.config/hyprland-xdg-terminals.list")" $'# mine\nkitty.desktop\nfoot.desktop\n# later' "and the list of terminals"
+assert_contains "$(cat "$HOME/.claude/CLAUDE.md" 2>&1)" "be brief" "and their instructions for agents, still linked"
+assert_contains "$(cat "$HOME/.config/gtk-4.0/gtk.css")" "b { color: red }" "and gtk.css"; if grep -q omarchy-glass "$HOME/.config/gtk-4.0/gtk.css"; then not_ok "without our block"; else ok "without our block"; fi
+n=40; for b in 'a\n\n' 'a' '\n' ''; do n=$((n + 1)); newhome $n; printf '%b' "$b" > "$HOME/.bashrc"; listing > "$d/before"; real "$T" --yes >/dev/null; real "$T" --remove >/dev/null
+  assert_eq "$(listing | diff "$d/before" -)" "" "seeded and removed: a .bashrc of '$b' is as it was"; done
+newhome 45; real "$T" --yes >/dev/null; real "$T" --remove >/dev/null; assert_no_path "$HOME/.bashrc" "seeded and removed: where there was no .bashrc, there is none"
+newhome 46; real "$T" --yes >/dev/null; real omarchy-agent-integrate-herdr claude codex; real omarchy-default-terminal foot >/dev/null; rm "$HOME/.config/hyprland-xdg-terminals.list"; mkdir "$HOME/.config/hyprland-xdg-terminals.list"
+HERDR_FAILS=codex real "$T" --remove > "$d/out"; assert_eq "$(find "$HOME/.local/state/tinkero" -type f -printf '%f\n' | sort | paste -sd' ')" "herdr-integrations hyprland-xdg-terminals.list.ours" "remove: what could not be taken back keeps its notes, and only that"
+assert_contains "$(cat "$d/out")" "run 'tinkero-provision --remove' again" "remove: and it is said"
+rmdir "$HOME/.config/hyprland-xdg-terminals.list"; real "$T" --remove > "$d/out"; assert_no_path "$HOME/.local/state/tinkero" "remove: the next try finishes"
+old() { mkdir -p "$HOME/.config/fontconfig"; OMARCHY_FONT_HEADLESS=1 real bash -c "fc-list() { echo 'Some & Mono'; }; export -f fc-list; omarchy-font-set 'Some & Mono'" >/dev/null; mv "$HOME/.config/omarchy/fontconfig/60-font.conf" "$HOME/.config/fontconfig/fonts.conf"; }
+newhome 47; old; cp "$HOME/.config/fontconfig/fonts.conf" "$d/old.conf"; real "$T" --yes >/dev/null; assert_no_path "$HOME/.config/fontconfig/fonts.conf" "an older build's font file leaves the place where GNOME looks"
+assert_eq "$(cmp "$HOME/.config/omarchy/fontconfig/60-font.conf" "$d/old.conf" 2>&1)" "" "and the font stays chosen in Tinkero"
+newhome 48; old; real "$T" --remove >/dev/null; assert_no_path "$HOME/.config/fontconfig/fonts.conf" "remove: an older build's font file goes"
+newhome 49; old; echo '<!-- mine -->' >> "$HOME/.config/fontconfig/fonts.conf"; real "$T" --yes >/dev/null; real "$T" --remove >/dev/null; assert_contains "$(cat "$HOME/.config/fontconfig/fonts.conf")" "mine" "a font file that the user changed stays"
+newhome 35; real "$T" --yes >/dev/null; echo '# mine' >> "$HOME/.config/foot/foot.ini"; mkdir -p "$HOME/.local/state/omarchy/current/theme"; : > "$HOME/.local/state/omarchy/current/theme/foot.ini"
+real "$T" --remove >/dev/null; assert_file "$HOME/.local/state/omarchy/current/theme/foot.ini" "remove: a terminal setting that is kept keeps the theme file it names"
+newhome 36; mkdir -p "$HOME/.agents/skills/omarchy"; echo own > "$HOME/.agents/skills/omarchy/SKILL.md"; real "$T" --yes >/dev/null
+assert_eq "$(find "$HOME/.agents/skills/omarchy" | wc -l)" 2 "skills: a folder of the user's by the same name is left alone"
 
 "$ROOT/tests/fixtures/make-payload.sh" "$d/payload" >/dev/null
 

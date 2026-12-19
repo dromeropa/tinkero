@@ -6,7 +6,7 @@ set -euo pipefail
 
 # A fcitx5 running outside the unit owns org.fcitx.Fcitx5, so the unit's
 # instance would exit on arrival and the stale process would keep serving the
-# old ~/.XCompose -- a restart that reports success and changes nothing.
+# old sequences -- a restart that reports success and changes nothing.
 systemctl --user stop omarchy-fcitx5.service
 pkill -u "$UID" -x fcitx5 >/dev/null 2>&1 || true
 for attempt in {1..50}; do

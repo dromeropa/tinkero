@@ -8,3 +8,11 @@ case ":${XDG_DATA_DIRS:-}:" in
   *:/usr/share/tinkero/session:*) ;;
   *) export XDG_DATA_DIRS="/usr/share/tinkero/session:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" ;;
 esac
+
+# Tinkero: the same folder in the runtime directory, for files that GNOME reads too and that cannot
+# look at a variable: gtk.css and fontconfig's. tinkero-session-end takes the link away again.
+[ -z "${XDG_RUNTIME_DIR:-}" ] || ln -sfn /usr/share/tinkero/session "$XDG_RUNTIME_DIR/tinkero" || :
+
+# Tinkero: mise keeps the version a running program was started from, and asks less often whether
+# its settings changed. In this session only: a file in /etc would change mise under GNOME too.
+export MISE_UPGRADE_AUTO_PRUNE=false MISE_HOOK_ENV_CACHE_TTL=5s

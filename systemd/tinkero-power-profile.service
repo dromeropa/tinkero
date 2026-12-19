@@ -1,0 +1,13 @@
+[Unit]
+Description=Tinkero: the power profile chosen in Tinkero lasts as long as the session
+# The profile is the whole computer's. polkit lets only the user's active session set it, so it has to
+# go back while the session is ending: tinkero-session-end.service runs when it is too late.
+# The command stays to do the same before the computer goes down, and ends by itself where there are
+# no power profiles.
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/omarchy-powerprofiles-init
+ExecStop=/usr/bin/omarchy-powerprofiles-set restore

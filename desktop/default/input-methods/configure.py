@@ -139,22 +139,10 @@ def defaults(config_home, fresh=False):
   return changed
 
 
-def activation_default():
-  data_home = Path(os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local/share"))
-  path = data_home / "dbus-1/services/org.fcitx.Fcitx5.service"
-  original = read(path)
-  # Repair the package's plain activation entry, but retain custom launchers.
-  packaged = values(original).get("Exec") in ("/usr/bin/fcitx5", "/usr/bin/fcitx5 -d")
-  if not original or (packaged and "SystemdService" not in values(original)):
-    return atomic_write(path, read(ROOT / "default/input-methods/org.fcitx.Fcitx5.service"))
-  return False
-
-
 @contextmanager
 def transaction(config_home):
-  data_home = Path(os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local/share"))
   paths = [config_home / "fcitx5" / name for name in ["profile", "config", "conf/quickphrase.conf", "conf/wayland.conf", "conf/xcb.conf", "conf/pinyin.conf"]]
-  paths += [font_path(config_home), data_home / "dbus-1/services/org.fcitx.Fcitx5.service"]
+  paths += [font_path(config_home)]
   before = {path.resolve(): path.read_text() if path.exists() else None for path in paths}
   try:
     yield
@@ -220,7 +208,7 @@ FONT_VARIANTS = ("JP", "KR", "SC", "TC", "HK")
 
 
 def font_path(config_home):
-  return config_home / "fontconfig/conf.d/50-omarchy-input-method.conf"
+  return config_home / "omarchy/fontconfig/50-input-method.conf"  # seen in this session only
 
 
 def font_set(config_home, variant):
@@ -260,14 +248,6 @@ def live_set(group, layout, items):
   run(CONTROLLER + ["Save"])
 
 
-def reload_bus():
-  # Offline finalization and updates over SSH may have no session bus.
-  try:
-    run(["busctl", "--user", "call", "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "ReloadConfig"])
-  except (OSError, subprocess.CalledProcessError, RuntimeError) as error:
-    print(f"Input activation reload deferred until login: {error}", file=sys.stderr)
-
-
 def available_methods():
   return json.loads(run(CONTROLLER[:1] + ["--json=short"] + CONTROLLER[1:] + ["AvailableInputMethods"]))["data"][0]
 
@@ -303,14 +283,11 @@ def configure_inner(args, config_home, running):
       return
     atomic_write(profile, profile_text(layout, method))
     defaults(config_home, fresh=True)
-    activation_default()
     font_default(config_home, method)
     return
 
   fresh = stock_profile(original)
   changed = defaults(config_home, fresh=fresh)
-  if activation_default():
-    reload_bus()
   # Upgrades can run through sudo/SSH without access to the live user's bus.
   # Never overwrite its profile or restart input in that context.
   if fresh:

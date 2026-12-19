@@ -69,7 +69,6 @@ fi
 
 # 3. System files that live outside the tree.
 install -Dm 0644 "$src/etc/fastfetch/config.jsonc" "$share/fastfetch/config.jsonc"
-install -Dm 0644 "$src/etc/mise/conf.d/omarchy.toml" "$dest/etc/mise/conf.d/omarchy.toml"
 install -Dm 0644 "$src/LICENSE" "$dest/usr/share/licenses/tinkero/LICENSE.omarchy"
 install -Dm 0644 "$tree/default/uwsm/env.d/10-omarchy" "$dest/usr/share/uwsm/env.d/10-omarchy"
 install -Dm 0644 "$root/session/uwsm-env.d/20-tinkero" "$dest/usr/share/uwsm/env.d/20-tinkero"
@@ -101,6 +100,9 @@ install -Dm 0644 "$root/distro/fedora/dconf/profile/tinkero" "$dest/etc/dconf/pr
 install -Dm 0644 -t "$share/session/applications" "$src"/applications/*.desktop
 update-desktop-database "$share/session/applications"
 install -Dm 0644 -t "$share/session/xdg-terminal-exec" "$src/default/xdg-terminal-exec/hyprland-xdg-terminals.list"
+# The environment file links the folder into the runtime directory too, so that a line in a file GNOME
+# reads as well can name something that is there during a session only: the glassy look, the font.
+install -m 0644 "$src/default/gtk/glass.css" "$root/session/fonts.conf" "$share/session/"
 install -Dm 0644 -t "$dest/usr/share/xdg-terminal-exec" "$root/distro/fedora/xdg-terminal-exec/gnome-xdg-terminals.list"
 
 # 6. Commands: one copy, in /usr/bin, with symlinks in the tree's bin/.

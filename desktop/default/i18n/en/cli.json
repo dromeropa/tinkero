@@ -168,6 +168,7 @@
   "plugin.removeTitle": "Remove plugin",
   "plugin.removeWhich": "Remove which plugin?",
   "plugin.replacedByClone": "Original plugin has been replace by clone.",
+  "power.profilesUnavailable": "No power profile service answers",
   "reminder.cleared": "All reminders have been cleared",
   "reminder.count": {
     "one": "%1 reminder",

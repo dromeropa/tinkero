@@ -15,6 +15,7 @@ Panel {
   manageIpc: false
   property var batteryInfo: ({})
   property var profiles: []
+  property bool profilesAsked: false
   property string activeProfile: ""
   property int profileIndex: 0
   property string activeChargeLimit: ""
@@ -376,6 +377,7 @@ Panel {
     id: profilesProc
     command: ["omarchy-powerprofiles-list", "--active-state"]
     stdout: StdioCollector { waitForEnd: true; onStreamFinished: root.updateProfiles(text) }
+    onExited: root.profilesAsked = true
   }
 
   Process {
@@ -977,6 +979,16 @@ Panel {
             text: Commons.I18n.t("power.powerProfile")
             foreground: root.bar.foreground
             fontFamily: root.bar.fontFamily
+          }
+
+          Text {
+            visible: root.profiles.length === 0 && root.profilesAsked
+            text: Commons.I18n.t("power.noProfileService")
+            color: root.bar.foreground
+            font.family: root.bar.fontFamily
+            font.pixelSize: Style.font.bodySmall
+            wrapMode: Text.Wrap
+            width: parent.width
           }
 
           Row {
