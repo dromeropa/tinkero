@@ -145,6 +145,13 @@ assert_eq "$(XDG_DATA_DIRS=$d/none "$S/services/desktop-entries.sh" Hyprland:oma
 lacks "$(cat "$S/services/AppLibrary.qml" "$S/services/desktop-entries.sh")" '[dD]ock|[vV]ersion' "apps: no dock clicks or package versions"
 
 if ! command -v node >/dev/null; then ok "skipped: node is not installed"; rm -rf "$d"; finish; exit; fi
+# the icons Tinkero's launchers name are in AdwaitaLegacy, in a folder of its own
+i=$d/icons-data/icons; mkdir -p "$i"/AdwaitaLegacy/{16x16,48x48}/legacy "$i/hicolor/48x48/actions"
+touch "$i"/AdwaitaLegacy/{16x16,48x48}/legacy/web-browser.png "$i/hicolor/48x48/actions/zoom.png"
+scan=$(node -e 'const f=require("fs").readFileSync(process.argv[1],"utf8").match(/  function iconIndexScanCommand\(\) \{[^]*?\n  \}\n/)[0]; console.log(eval("("+f+")")())' "$S/services/AppLibrary.qml")
+found=$(XDG_DATA_DIRS=$d/icons-data bash -c "$scan")
+assert_contains "$found" "AdwaitaLegacy/48x48/legacy/web-browser.png" "icons: the largest of Adwaita's older icons is found"
+lacks "$found" "zoom" "icons: and an action icon is still not"
 
 # --- backgrounds: what the desktop shows for the link, run as the panel runs it
 # resolve TARGET [BACKGROUND...]: the answer for a link at TARGET and a theme with these
