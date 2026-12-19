@@ -1,0 +1,104 @@
+#!/bin/bash
+# gate-missing-refs DEST COMMANDS ALLOW: no text file in the payload may
+#   1. call a command that upstream has (COMMANDS, one name per line) and the payload's usr/bin
+#      does not, by its name or in the spaced form ("omarchy theme install", the longest command
+#      that matches). Findings are "path:command";
+#   2. source or name a file of the tree (/usr/share/omarchy/... or $OMARCHY_PATH/..., and the
+#      same path joined to omarchyPath in QML) that the payload does not have. Findings are
+#      "path:usr/share/omarchy/...".
+# Whole-line and block comments are skipped, by the file's language; Markdown has none, and the
+# "# omarchy:" lines that the omarchy command reads are not comments. Not seen: a comment after
+# code on the same line is read as code, a command name built at run time is invisible, and a
+# path with a variable or a glob in it is not checked.
+set -euo pipefail
+export LC_ALL=C
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); # shellcheck source=ci/lib-gate.sh
+source "$here/lib-gate.sh"
+[[ $# -eq 3 ]] || { echo "usage: gate-missing-refs DEST COMMANDS ALLOW" >&2; exit 2; }
+dest=$1; commands=$2; allow=$3
+[[ -d $dest/usr/bin ]] || { echo "FAIL: no payload at DEST (run ./dev payload first)"; exit 2; }
+[[ -r $commands && -s $commands ]] || { echo "FAIL: cannot read the command list, or it is empty: $commands"; exit 2; }
+found=$(mktemp); trap 'rm -f "$found"' EXIT
+python3 -I - "$dest" "$commands" > "$found" <<'PY'
+import os
+import re
+import sys
+
+dest, listfile = sys.argv[1:]
+with open(listfile, encoding="utf-8") as f:
+    names = set(f.read().split())
+missing = names - set(os.listdir(os.path.join(dest, "usr/bin")))
+
+# A name ends where no letter, digit, "-" or "_" follows. It may not continue a longer word, but
+# "${x:-omarchy-y}" is a call.
+NAME = re.compile(r"(?<![A-Za-z0-9_])(?<![A-Za-z0-9_]-)omarchy-[A-Za-z0-9_-]+")
+SPACED = re.compile(r"(?<![A-Za-z0-9_-])omarchy((?:[ \t]+[a-z0-9][a-z0-9-]*(?![A-Za-z0-9_]))+)")
+TREE = re.compile(r"""(?:\$OMARCHY_PATH(?![A-Za-z0-9_])|\$\{OMARCHY_PATH[^}]*\}|/usr/share/omarchy)["']?"""
+                  r"""(/[^\s"'`;&|()<>,:]*)""")
+JOINED = re.compile(r"""(?:omarchyPath|env\("OMARCHY_PATH"\))\s*\+\s*(["'])(/[^"']*)\1(?!\s*\+)""")
+
+C_LIKE = ("//", "/*", "*/")
+COMMENTS = {".qml": C_LIKE, ".js": C_LIKE, ".mjs": C_LIKE, ".ts": C_LIKE, ".json": C_LIKE,
+            ".jsonc": C_LIKE, ".css": C_LIKE, ".lua": ("--", "--[[", "]]"), ".md": None}
+
+
+def code_lines(path, text):
+    """The lines of TEXT without whole-line and block comments."""
+    base = re.sub(r"\.(tpl|sample)$", "", path)
+    marks = COMMENTS.get(os.path.splitext(base)[1], ("#", None, None))
+    in_block = False
+    for line in text.split("\n"):
+        if marks:
+            single, opening, closing = marks
+            start = line.lstrip()
+            if in_block or (opening and start.startswith(opening)):
+                # a block that ends on this line leaves what follows it
+                _, end, line = line.partition(closing)
+                in_block = not end
+                if in_block:
+                    continue
+                start = line.lstrip()
+            if start.startswith(single) and not re.match(r"#\s*omarchy:", start):
+                continue
+        yield re.sub(r"\\[nt]", "  ", line)   # an escaped newline is not a letter before a name
+
+
+def findings(path, text):
+    for line in code_lines(path, text):
+        for m in NAME.finditer(line):
+            if m.group() in missing:
+                yield m.group()
+        for m in SPACED.finditer(line):
+            words = m.group(1).split()
+            for n in range(len(words), 0, -1):
+                name = "-".join(["omarchy"] + words[:n])
+                if name in names:
+                    if name in missing:
+                        yield name
+                    break
+        for target in [m.group(1) for m in TREE.finditer(line)] + [m.group(2) for m in JOINED.finditer(line)]:
+            target = target.rstrip(".:!?/")
+            if not target or re.search(r"[$*?\[\]{}\\]", target):
+                continue
+            if target.startswith("/bin/") and target[5:] in names:
+                continue   # the command check has it
+            if not os.path.lexists(dest + "/usr/share/omarchy" + target):
+                yield "usr/share/omarchy" + target
+
+
+out = set()
+for folder, _, files in os.walk(dest):
+    for name in files:
+        full = os.path.join(folder, name)
+        if os.path.islink(full) or not os.path.isfile(full):
+            continue
+        with open(full, "rb") as f:
+            data = f.read()
+        if b"\0" in data:
+            continue
+        path = os.path.relpath(full, dest)
+        out.update(path + ":" + x for x in findings(path, data.decode("utf-8", "replace")))
+for line in sorted(out):
+    print(line)
+PY
+compare_with_allowlist "$found" "$allow" "references to commands or files that are not held"

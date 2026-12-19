@@ -117,6 +117,102 @@ printf '#!/bin/bash\nOMARCHY_PATHX=/opt/x\nsource "$OMARCHY_PATHX/gone.sh"\n' > 
 assert_eq "$?" "0" "dropped-refs does not read \$OMARCHY_PATHX as a continuation of \$OMARCHY_PATH"
 rm -f "$p/usr/bin/omarchy-lookalike-var"
 
+# missing-refs: a held file may not call an upstream command that is not held, or name a file of
+# the tree that is not in the payload. "held" is what the payload's usr/bin has.
+m=$d/mr; mo=$m/usr/share/omarchy; M=$ROOT/ci/gate-missing-refs
+mkdir -p "$m/usr/bin" "$mo/bin" "$mo/default/hypr" "$mo/shell" "$mo/install/helpers"
+printf '%s\n' omarchy omarchy-held omarchy-menu omarchy-migrate omarchy-theme omarchy-theme-install \
+  omarchy-theme-set omarchy-theme-set-browser omarchy-update omarchy-dns omarchy-dock > "$d/commands.txt"
+put() { printf '%s\n' "$2" > "$m/$1"; }              # PATH (in the payload) TEXT
+hold() { put "usr/bin/$1" "${2:-#!/bin/bash}"; ln -sf "/usr/bin/$1" "$mo/bin/$1"; }
+for n in omarchy omarchy-held omarchy-menu omarchy-theme-set; do hold "$n"; done
+# mr: run the gate on the fixture with an empty allowlist; sets out and rc
+mr() { : > "$d/mr.allow"; out=$("$M" "$m" "$d/commands.txt" "$d/mr.allow" 2>&1) && rc=0 || rc=$?; }
+# finds/ignores FILE TEXT [FINDING] DESCRIPTION: one file with that text, then gone again
+finds() { put "$1" "$2"; mr; assert_eq "$rc" 1 "missing-refs: $4"; assert_contains "$out"$'\n' "  $1:$3"$'\n' "missing-refs: names it ($4)"; rm "${m:?}/$1"; }
+ignores() { put "$1" "$2"; mr; if [[ $rc == 0 ]]; then ok "missing-refs: $3"; else not_ok "missing-refs: $3" "$out"; fi; rm "${m:?}/$1"; }
+
+mr; assert_eq "$rc" 0 "missing-refs: a payload that calls only what it holds passes"
+assert_contains "$out" "PASS" "missing-refs: and says so"
+
+# every language the tree is written in
+finds usr/bin/omarchy-x $'#!/bin/bash\nomarchy-update -y' omarchy-update "a call in shell"
+finds usr/bin/omarchy-x $'#!/bin/bash\nx=$(omarchy-dns)' omarchy-dns "a call in a command substitution"
+finds usr/bin/omarchy-x $'#!/bin/bash\n${RUN:-omarchy-update}' omarchy-update "a call in a default expansion"
+finds usr/bin/omarchy-x $'#!/bin/bash\nprintf "one\\nomarchy-update"' omarchy-update "a name right after an escaped newline"
+finds usr/bin/omarchy-x $'#!/usr/bin/python3\nrun(["omarchy-dns"])' omarchy-dns "a call in Python"
+finds usr/share/omarchy/shell/A.qml 'command: ["omarchy-dns", "set"]' omarchy-dns "a call in QML"
+finds usr/share/omarchy/shell/a.js 'return "omarchy-dns"' omarchy-dns "a call in JavaScript"
+finds usr/share/omarchy/default/hypr/a.lua 'o.exec("omarchy-dock")' omarchy-dock "a call in Lua"
+finds usr/share/omarchy/default/menu.jsonc '{"action":"omarchy-dns set"}' omarchy-dns "a call in JSONC"
+finds usr/share/omarchy/default/SKILL.md $'Run `omarchy-update`.' omarchy-update "a command in Markdown"
+finds usr/share/omarchy/default/SKILL.md '# omarchy-update' omarchy-update "a Markdown heading is text, not a comment"
+finds usr/share/omarchy/default/a.desktop 'Exec=omarchy-dock %U' omarchy-dock "a call in a launcher"
+finds "usr/share/omarchy/default/two words" 'omarchy-dock' omarchy-dock "a file with a space in its name"
+
+# the spaced form, through the omarchy command
+finds usr/share/omarchy/default/SKILL.md $'Run `omarchy theme install <url>`.' omarchy-theme-install "the spaced form in Markdown"
+finds usr/bin/omarchy-x $'#!/bin/bash\nomarchy update' omarchy-update "the spaced form in shell"
+finds usr/share/omarchy/shell/A.qml 'run("omarchy theme install " + url)' omarchy-theme-install "the spaced form in QML"
+finds usr/share/omarchy/default/hypr/a.lua 'o.exec("omarchy theme install x")' omarchy-theme-install "the spaced form in Lua"
+finds usr/share/omarchy/default/menu.jsonc '{"action":"omarchy theme install x"}' omarchy-theme-install "the spaced form in JSONC"
+put usr/bin/omarchy-x $'#!/bin/bash\nomarchy theme set browser'; mr
+assert_contains "$out"$'\n' $'  usr/bin/omarchy-x:omarchy-theme-set-browser\n' "missing-refs: the longest command wins"
+put usr/bin/omarchy-x $'#!/bin/bash\nomarchy theme install x'; mr
+assert_eq "$(grep -c 'usr/bin/omarchy-x:' <<<"$out")" 1 "missing-refs: and a shorter one it starts with is not reported too"
+rm "$m/usr/bin/omarchy-x"
+ignores usr/bin/omarchy-x $'#!/bin/bash\nomarchy theme set nord' "a held command in the spaced form, with an argument"
+ignores usr/share/omarchy/default/SKILL.md 'The omarchy package and the omarchy updates are not commands.' "prose that only starts like a command"
+
+# comments, in each language; but the metadata the omarchy command reads is not a comment
+ignores usr/bin/omarchy-x $'#!/bin/bash\n  # omarchy-update did this before' "a shell comment"
+ignores usr/share/omarchy/shell/A.qml $'  // omarchy-dns was here\n/* omarchy-dns\n * omarchy-dock\n */' "QML comments, a block too"
+ignores usr/share/omarchy/default/hypr/a.lua $'-- omarchy-dock\n--[[ omarchy-dock\nomarchy-dns ]]' "Lua comments, a block too"
+ignores usr/share/omarchy/default/menu.jsonc $'{\n  // omarchy-dns\n}' "a JSONC comment"
+finds usr/share/omarchy/shell/A.qml $'/* note */ run("omarchy-dns")' omarchy-dns "code after a one-line block comment"
+finds usr/bin/omarchy-x $'#!/bin/bash\n# omarchy:examples=omarchy update | omarchy held' omarchy-update "a metadata line, spaced form"
+finds usr/bin/omarchy-x $'#!/bin/bash\n# omarchy:summary=Wraps omarchy-dns' omarchy-dns "a metadata line, full name"
+
+# names that are not (missing) commands
+ignores usr/bin/omarchy-x $'#!/bin/bash\nomarchy-held; omarchy-menu x' "held commands"
+ignores usr/bin/omarchy-x $'#!/bin/bash\nomarchy-nothing; omarchy-update-helper; my-omarchy-update; omarchy-update_x' "names that never were commands, longer ones included"
+printf 'omarchy-update\0\n' > "$m/usr/share/omarchy/blob"; mr
+assert_eq "$rc" 0 "missing-refs: a binary file is not read"; rm "$m/usr/share/omarchy/blob"
+echo 'omarchy-update' > "$d/outside"; ln -s "$d/outside" "$mo/bin/omarchy-link"; mr
+assert_eq "$rc" 0 "missing-refs: a symlink is not followed out of the payload"; rm "$mo/bin/omarchy-link"
+
+# files of the tree
+echo ok > "$mo/install/helpers/present.sh"; echo ok > "$mo/a.sh"
+gone=usr/share/omarchy/install/helpers/gone.sh
+finds usr/bin/omarchy-x $'#!/bin/bash\nsource "$OMARCHY_PATH/install/helpers/gone.sh"' "$gone" "a sourced file that is gone"
+finds usr/bin/omarchy-x $'#!/bin/bash\nsource "$OMARCHY_PATH"/install/helpers/gone.sh' "$gone" "the variable quoted and the rest bare"
+finds usr/bin/omarchy-x $'#!/bin/bash\n. \'/usr/share/omarchy/install/helpers/gone.sh\'' "$gone" "a single-quoted literal path"
+finds usr/bin/omarchy-x $'#!/bin/bash\n. "${OMARCHY_PATH}/install/helpers/gone.sh"' "$gone" "the braced variable"
+finds usr/bin/omarchy-x $'#!/bin/bash\n. "${OMARCHY_PATH%/}/install/helpers/gone.sh"' "$gone" "the braced variable with a trim"
+finds usr/bin/omarchy-x $'#!/bin/bash\ncp "$OMARCHY_PATH/install/helpers/gone.sh" /tmp' "$gone" "a file that is named but not sourced"
+finds usr/share/omarchy/default/SKILL.md 'See /usr/share/omarchy/install/helpers/gone.sh.' "$gone" "a path at the end of a sentence"
+finds usr/share/omarchy/shell/A.qml 'path: root.omarchyPath + "/install/helpers/gone.sh"' "$gone" "a path joined in QML"
+ignores usr/bin/omarchy-x $'#!/bin/bash\nsource "$OMARCHY_PATH/install/helpers/present.sh"; x=$(source $OMARCHY_PATH/a.sh)\n. /usr/share/omarchy/a.sh|| true\nls /usr/share/omarchy/install/ $OMARCHY_PATH/bin/omarchy-held' "files, folders and commands that are there, with shell punctuation after them"
+ignores usr/bin/omarchy-x $'#!/bin/bash\n. "$OMARCHY_PATH/themes/$theme/init.sh"; cat $OMARCHY_PATH/gone/*' "a path that is not fully literal"
+ignores usr/share/omarchy/shell/A.qml 'path: root.omarchyPath + "/gone/" + language' "a QML path that is not fully literal"
+ignores usr/bin/omarchy-x $'#!/bin/bash\nsource "$OMARCHY_PATHX/gone.sh"; ls /usr/share/omarchy-platform/gone' "a variable or folder whose name only starts the same"
+
+# the allowlist, and refusals
+put usr/bin/omarchy-x $'#!/bin/bash\nomarchy-update'
+echo 'usr/bin/omarchy-x:omarchy-update   # a later task' > "$d/mr.allow"
+"$M" "$m" "$d/commands.txt" "$d/mr.allow" >/dev/null 2>&1; assert_eq "$?" 0 "missing-refs: passes when allowlisted"
+echo 'usr/bin/omarchy-x:omarchy-dns' >> "$d/mr.allow"
+out=$("$M" "$m" "$d/commands.txt" "$d/mr.allow" 2>&1) && rc=0 || rc=$?
+assert_eq "$rc" 1 "missing-refs: a stale allowlist entry fails"; assert_contains "$out" "stale" "missing-refs: and says so"
+"$M" "$m" "$d/commands.txt" >/dev/null 2>&1; assert_eq "$?" 2 "missing-refs: the wrong number of arguments exits 2"
+out=$("$M" "$d/no-payload" "$d/commands.txt" "$d/mr.allow" 2>&1) && rc=0 || rc=$?
+assert_eq "$rc" 2 "missing-refs: no payload exits 2"; assert_contains "$out" "no payload at DEST" "missing-refs: and says so"
+: > "$d/no-names"
+for bad in "$d/nope" "$d/no-names"; do
+  out=$("$M" "$m" "$bad" "$d/mr.allow" 2>&1) && rc=0 || rc=$?
+  assert_eq "$rc" 2 "missing-refs: an unreadable or empty command list exits 2"; assert_contains "$out" "command list" "missing-refs: and says so"
+done
+
 # single-copy
 "$ROOT/ci/gate-single-copy" "$p" >/dev/null 2>&1; assert_eq "$?" "0" "single-copy passes on a correct layout"
 rm "$p/usr/share/omarchy/bin/omarchy-clean"; cp "$p/usr/bin/omarchy-clean" "$p/usr/share/omarchy/bin/omarchy-clean"
