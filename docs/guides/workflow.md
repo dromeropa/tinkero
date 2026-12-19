@@ -43,7 +43,7 @@ and each stage has its own plan under `docs/superpowers/plans/`.
 - **Issues inside one plan land serially.** A plan's tasks share `tests/run`,
   `desktop/`, the shrink-only allowlists and the plan's Deviations section. They are
   filed with `blocked by`, approved in order, and each lands before the next is dispatched.
-  Different plans may run in parallel only where the roadmap says they are independent.
+  Different plans may run in parallel only where their plans say they are independent.
 - **Squash-merge collapses the fix rounds.** The record of what a task's review found and
   how it was fixed therefore lives in the plan's `## Deviations` section (and the PR). A
   Deviations line, when anything deviated, is part of every task's definition of done.
