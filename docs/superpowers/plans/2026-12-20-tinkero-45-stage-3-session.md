@@ -236,3 +236,20 @@ Task 1:
 - GNOME's program is used as the fallback only for a window. `omarchy-launch-editor --inline` (`$EDITOR`) goes on to `vi`: GNOME Text Editor answers at once when it is open already, and `git commit` would see an empty message.
 - The refusal to uninstall one of Tinkero's launchers is a notification too, because the launcher shows nothing of what the command prints.
 - `omarchy-cmd-editor-mimetypes` lost `--unless-chosen`, which only an upstream migration used.
+
+Task 2, what the search found, each with its answer:
+
+- Moved into the session: the glassy block (imports a file of the runtime directory, and is taken out at the end), the font chosen in the menu and the fonts of an input method (they were written to `~/.config/fontconfig`; now in `~/.config/omarchy/fontconfig`, reached through the runtime directory), the compose sequences, and mise's two settings (a file in `/etc` changed mise for the whole computer; now two variables).
+- Not shipped any more: git's settings, the two WirePlumber files, and four hardware steps. Three of those set a sound card or a WirePlumber rule, which GNOME's sound follows; the fourth, for one Dell, edited the user's own terminal settings.
+- Undone at the end: the power profile. Tinkero set `performance` on mains power at every login, and GNOME kept it. Now only a choice made in Tinkero is applied.
+- Left alone where the user has their own: the theme of Pi, Fcitx and btop, and a skill of the user's with the name of one of ours.
+- Shared on purpose: what the README lists.
+
+Task 2, other choices:
+
+- `$XDG_RUNTIME_DIR/tinkero` is a link to `/usr/share/tinkero/session`, made by the session's environment file, so nothing is copied and it is there before the shell starts. `tinkero-session-end` takes the link away, lingering or not.
+- `~/.config/fontconfig/conf.d/60-tinkero.conf` is one more file in the home folder, because fontconfig cannot look at a variable. It includes a file that exists only during a session.
+- The power profile goes back by a unit of the session, `tinkero-power-profile.service`, not by `tinkero-session-end`: polkit lets only the active session set it. The unit also delays a shutdown for it, because a restart stopped the profile service first. After a power cut the profile stays until the next Tinkero session ends or somebody sets another.
+- Compose: `é` and an emoji came out right in foot, a GTK 4 and a Qt program, so `~/.XCompose` is not written. A user's own one is still used.
+- `omarchy-cmd-own-list` is new: it remembers the two Hyprland lists as they were before Tinkero's choices, so that `--remove` gives them back with the user's later edits.
+- `--remove` also deletes the theme Tinkero rendered, which it used to name as kept, unless a kept settings file includes it.
