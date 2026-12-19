@@ -295,7 +295,6 @@ config/fcitx5/conf/xcb.conf	config/fcitx5/conf/xcb.conf	v4.6.1	f5cf059182c4361fa
 config/fcitx5/config	config/fcitx5/config	v4.6.1	16353c2bc8a6d8e227d011c80e1f6ec0c0d2c70db795f9e23dd092f7757a7ece
 config/foot/foot.ini	config/foot/foot.ini	v4.6.1	c396487d68a7f8c231e70d80c16d57a24928c2cce5e7a53e6280867d79b9f96e
 config/ghostty/config	config/ghostty/config	v4.6.1	87b7fa254cab399f461e5614a59fed5ac313e013bb1b409cbfbe756eaa439b92
-config/git/config	config/git/config	v4.6.1	3e1bdf77aa65b7bb412cc25c02bac4734e98c10e4a63815b98737bf817b6f682
 config/herdr/config.toml	config/herdr/config.toml	v4.6.1	ca928e89d964e819889c0b1a7a542c201c84f317437d642f1745e94c314f2940
 config/hypr/.luarc.json	config/hypr/.luarc.json	v4.6.1	b43ec8c97504a15e5df594dbb0a833b94c2a5270320c75ece5644db91585d9d6
 config/hypr/autostart.lua	config/hypr/autostart.lua	v4.6.1	907eddc68deabc3ecb5c3337bf76ebb90a7603052e203ac35e50235348a5b65d
@@ -320,8 +319,6 @@ config/opencode/cli.json	config/opencode/cli.json	v4.6.1	628bc6aaaaeee516abc64f6
 config/opencode/opencode.json	config/opencode/opencode.json	v4.6.1	255fa864ea403402686125c9e1c080abb90ce21e60cc62b0fa45d357cbdaf269
 config/starship.toml	config/starship.toml	v4.6.1	b17c9b5f096fc125e97050e359171c6011d6b3c7d7e9ac28f630e75b4d4bb9db
 config/tmux/tmux.conf	config/tmux/tmux.conf	v4.6.1	d3eeec762196b3132d4b187ed2eb95d113cea698a3833fe87a0f60df6e38e544
-config/wireplumber/wireplumber.conf.d/bluetooth-a2dp-autoconnect.conf	config/wireplumber/wireplumber.conf.d/bluetooth-a2dp-autoconnect.conf	v4.6.1	825aa71689d2157980344283a76f34b5079d366a4dc359f7c151077e166a5631
-config/wireplumber/wireplumber.conf.d/kef-lsx-no-suspend.conf	config/wireplumber/wireplumber.conf.d/kef-lsx-no-suspend.conf	v4.6.1	1d886ce53461eb6824d9188e42c6e60bd0347a983a08b43f1ec795a3e4d99cc3
 config/xdg-desktop-portal/hyprland-portals.conf	config/xdg-desktop-portal/hyprland-portals.conf	v4.6.1	5fb63142421b38ec88c4ede0e44f6107dec23ac73c247ab0984c9776f9c68d10
 default/agents/pi/extensions/backdrop.ts	default/agents/pi/extensions/backdrop.ts	v4.6.1	b47f20cedd17e4922aac0580d5fbe2ec32ef0c951ce36a8495aca1c5b9ff0e98
 default/agents/pi/extensions/footer.ts	default/agents/pi/extensions/footer.ts	v4.6.1	c223f37175563e3d848b202331edad3991044fc0441e1ceefb2ff949b803dfb0
@@ -484,17 +481,11 @@ default/themed/vscode-theme.json.tpl	default/themed/vscode-theme.json.tpl	v4.6.1
 default/uwsm/default	default/uwsm/default	v4.6.1	ffe78f04e05b5ef2e14ff981cd432e36b78184ef641d4264756ec64619db6c3f
 default/uwsm/env.d/10-omarchy	default/uwsm/env.d/10-omarchy	v4.6.1	e7c6baccaaa1c1a1126808af1cda333558b62a81576deaa80413b0907d4111d1
 default/voxtype/config.toml	default/voxtype/config.toml	v4.6.1	8c65099e517e09aa4aa839f62fce24b183040a3ce0cfa0f85f79c278cde179d4
-default/wireplumber/wireplumber.conf.d/alsa-soft-mixer.conf	default/wireplumber/wireplumber.conf.d/alsa-soft-mixer.conf	v4.6.1	47722015cd550d1b54e6e6b21ebee6ebd3e8d35c6d7b388d1dee234b116d4d35
 default/xcompose	default/xcompose	v4.6.1	ab1881be9c1e54c2a12f5bf028ab71774edad39645d7fa1255aa6ea830129b17
 default/xdg-terminal-exec/hyprland-xdg-terminals.list	default/xdg-terminal-exec/hyprland-xdg-terminals.list	v4.6.1	0010e9cd39a2cafd7b25a48be7189baec19ef8e5117007e574cd0ecb98f11a15
 etc/fastfetch/config.jsonc	etc/fastfetch/config.jsonc	v4.6.1	160a4bb5c7a74d077580a9578d9702723d9d37200c7acb331e92e064cc128758
-etc/mise/conf.d/omarchy.toml	etc/mise/conf.d/omarchy.toml	v4.6.1	d6244e7d28cfbf6fd2f893aee2ad69e89e9efd715b1872dd57a5671d86cddaba
 install/user/first-run/audio-tuning.sh	install/user/first-run/audio-tuning.sh	v4.6.1	ba595124fc81902509ca2680d46e3bccd94fa2c86192dba8ffe098d612f391d6
-install/user/hardware/asus/fix-audio-mixer.sh	install/user/hardware/asus/fix-audio-mixer.sh	v4.6.1	41c02104ecc86464eb84066c357d9c09be2a46a374af7ec6ddc4f5e4a5fe74a4
-install/user/hardware/asus/fix-mic.sh	install/user/hardware/asus/fix-mic.sh	v4.6.1	37a05c9a028d0ecc0bfe22bb36a2e889393aef23a6301fe66ab84c61846930f0
-install/user/hardware/dell/xps13-text-scaling.sh	install/user/hardware/dell/xps13-text-scaling.sh	v4.6.1	9ba0f4c7e9e08d3a91da662ae68edc56055765ba5be48db4110152a0092d0a01
 install/user/hardware/fix-nouveau-cursor.sh	install/user/hardware/fix-nouveau-cursor.sh	v4.6.1	201d6fa8ba8505106cd43691401d972d9cada64780d89365090f9e007c8c2201
-install/user/hardware/framework/fix-f13-amd-audio-input.sh	install/user/hardware/framework/fix-f13-amd-audio-input.sh	v4.6.1	b76c3e31b0fc012178b9e3e79f8fcd3092c9d405ba50a20e9fb60d4375e98c69
 install/user/hardware/vm-no-animations.sh	install/user/hardware/vm-no-animations.sh	v4.6.1	4e7a3085e298992a070639b92f7333ebe204b9adb29957008e6330a5de9ddeb3
 install/user/input-method.sh	install/user/input-method.sh	v4.6.1	5d0da0304ab89faac9b06aea6902fa0cf000c12994af8ec5564422ecfccfdcea
 install/user/mise-work.sh	install/user/mise-work.sh	v4.6.1	de688338d8f78f5cc380acdbeaa9f48f9d939086ca91530ab00047bab3045f34

@@ -86,7 +86,6 @@ TINKERO_ROOT=$PWD TINKERO_LOCK=$PWD/versions.lock TINKERO_WALLPAPERS=%{SOURCE0} 
 %{_datadir}/fonts/omarchy
 %{_datadir}/fontconfig/conf.avail/50-omarchy.conf
 %{_prefix}/lib/systemd/user/*
-%config(noreplace) %{_sysconfdir}/mise/conf.d/omarchy.toml
 %config %{_sysconfdir}/dconf/profile/tinkero
 %ghost %attr(0644,root,root) %{_sysconfdir}/pam.d/omarchy-lock-password
 %ghost %attr(0644,root,root) %{_sysconfdir}/pam.d/omarchy-lock-fingerprint

@@ -19,15 +19,16 @@ assert_eq "$(find "$o/bin" -mindepth 1 ! -type l 2>&1)" "" "the tree's bin/ has 
 assert_no_path "$o/origin.tsv" "origin.tsv does not ship"
 assert_eq "$(find "$p" -name 'origin.tsv*' 2>&1)" "" "nowhere in the payload"
 assert_no_path "$o/etc" "the tree has no etc/"
-assert_eq "$(cd "$p" 2>/dev/null && find etc -type f | sort | paste -sd' ')" "etc/dconf/profile/tinkero etc/mise/conf.d/omarchy.toml" \
-  "/etc gets the dconf profile and mise's omarchy.toml, nothing else"
+assert_eq "$(cd "$p" 2>/dev/null && find etc -type f | sort | paste -sd' ')" "etc/dconf/profile/tinkero" \
+  "/etc gets the dconf profile, nothing else"
 
 # the rest of the tree, and where each system file lands
 same() { if cmp -s "$r/$1" "$p/$2"; then ok "$2 is $1"; else not_ok "$2 is $1"; fi; }
 same desktop/config/hypr/bindings.lua usr/share/omarchy/config/hypr/bindings.lua
 same desktop/LICENSE usr/share/licenses/tinkero/LICENSE.omarchy
 same desktop/etc/fastfetch/config.jsonc usr/share/tinkero/fastfetch/config.jsonc
-same desktop/etc/mise/conf.d/omarchy.toml etc/mise/conf.d/omarchy.toml
+same desktop/default/gtk/glass.css usr/share/tinkero/session/glass.css
+same session/fonts.conf usr/share/tinkero/session/fonts.conf
 same desktop/default/uwsm/env.d/10-omarchy usr/share/uwsm/env.d/10-omarchy
 same session/uwsm-env.d/20-tinkero usr/share/uwsm/env.d/20-tinkero
 same session/tinkero.desktop usr/share/wayland-sessions/tinkero.desktop
@@ -50,7 +51,7 @@ same config-notes/0.0.md usr/share/tinkero/config-notes/0.0.md
 # the launchers and the terminal that only the session sees, through its XDG_DATA_DIRS
 same distro/fedora/xdg-terminal-exec/gnome-xdg-terminals.list usr/share/xdg-terminal-exec/gnome-xdg-terminals.list
 same desktop/default/xdg-terminal-exec/hyprland-xdg-terminals.list usr/share/tinkero/session/xdg-terminal-exec/hyprland-xdg-terminals.list
-assert_eq "$(cd "$s/session" 2>&1 && printf "%s\n" * | paste -sd' ')" "applications xdg-terminal-exec" "session folder: launchers and the terminal list, nothing else"
+assert_eq "$(cd "$s/session" 2>&1 && printf "%s\n" * | paste -sd' ')" "applications fonts.conf glass.css xdg-terminal-exec" "session folder: launchers, the terminal list and the two files, nothing else"
 assert_eq "$(cd "$s/session/applications" 2>&1 && find . -type f -name '*.desktop' | LC_ALL=C sort | paste -sd' ')" "./Two Words.desktop ./omarchy-launch-editor.desktop" "session folder: every launcher, as a file"
 same "desktop/applications/Two Words.desktop" "usr/share/tinkero/session/applications/Two Words.desktop"
 assert_contains "$(cat "$s/session/applications/mimeinfo.cache" 2>&1)" "text/plain=omarchy-launch-editor.desktop" "session folder: and what they open"

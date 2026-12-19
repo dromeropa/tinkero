@@ -175,7 +175,6 @@ The Tinkero shell (bar, notifications, plugins, idle) is configured in
 | fastfetch | `/usr/share/tinkero/fastfetch/config.jsonc` default (About); `~/.config/fastfetch/config.jsonc` user override |
 | lazygit | `~/.config/lazygit/config.yml` |
 | starship | `~/.config/starship.toml` |
-| git | `~/.config/git/config` |
 | tmux | `~/.config/tmux/tmux.conf` (`omarchy restart tmux`) |
 | Shell aliases and exports | `~/.bashrc` |
 | Desktop environment variables | `~/.config/uwsm/env.d/` (see [`system.md`](system.md)) |
