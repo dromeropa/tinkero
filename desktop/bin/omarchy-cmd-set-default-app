@@ -2,8 +2,7 @@
 
 # omarchy:summary=Open file types with an app, in the Tinkero session only
 # omarchy:args=<app>.desktop <type>...
-# omarchy:examples=omarchy cmd set-default-app org.gnome.Papers.desktop application/pdf
-# omarchy:hidden=true
+# omarchy:examples=omarchy cmd set default app org.gnome.Papers.desktop application/pdf
 
 set -euo pipefail
 

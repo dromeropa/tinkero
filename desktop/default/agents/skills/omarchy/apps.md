@@ -11,9 +11,9 @@ Read this before changing which app opens something, adding a launcher for a ter
 | Editor (GUI and `$EDITOR`) | `omarchy default editor <code\|cursor\|zed\|sublime_text\|helix\|vim\|emacs\|nvim>` |
 | Dictation | `omarchy default dictation voxtype` |
 | Coding agent | `omarchy default agent <claude\|codex\|opencode\|pi\|...>` |
-| Files | `omarchy cmd set-default-app <app>.desktop inode/directory`, and rebind Super+Shift+F, which always opens Files (Nautilus) |
-| Images, video, music, PDF | `omarchy cmd set-default-app <app>.desktop <mimetype>...` |
-| Email links | `omarchy cmd set-default-app <app>.desktop x-scheme-handler/mailto` |
+| Files | `omarchy cmd set default app <app>.desktop inode/directory`, and rebind Super+Shift+F, which always opens Files (Nautilus) |
+| Images, video, music, PDF | `omarchy cmd set default app <app>.desktop <mimetype>...` |
+| Email links | `omarchy cmd set default app <app>.desktop x-scheme-handler/mailto` |
 
 Each `omarchy default` command prints the current choice when run without an argument. The terminal, browser, and editor choices are also in the menu under Setup > Defaults, which lists the ones that are installed. `omarchy default` sets a program that is already installed and says so when it is not; only `omarchy default agent <name>` installs a missing one. The terminal is reached through `xdg-terminal-exec` (`$TERMINAL`), and every editor through `omarchy-launch-editor` (`$EDITOR`), so bindings and scripts that use those follow the choice.
 

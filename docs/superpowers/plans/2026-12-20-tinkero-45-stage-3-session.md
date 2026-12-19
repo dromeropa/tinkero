@@ -229,7 +229,7 @@ Task 0:
 Task 1:
 
 - The list that keeps foot out of GNOME's choice is in `distro/fedora/xdg-terminal-exec/`; the session's own is the one upstream already had in `desktop/default/xdg-terminal-exec/`. `config/` holds nothing now, so `build/install-desktop` does without it.
-- `xdg-mime`, `xdg-settings` and `xdg-open` do read `hyprland-mimeapps.list`. The review's check had test launchers with `Exec=true`, a shell builtin, which `xdg-mime` takes for a program that is not installed. They write to GNOME's `mimeapps.list`, though, so no command of ours sets anything with them, and the skill names `omarchy cmd set-default-app` instead.
+- `xdg-mime`, `xdg-settings` and `xdg-open` do read `hyprland-mimeapps.list`. The review's check had test launchers with `Exec=true`, a shell builtin, which `xdg-mime` takes for a program that is not installed. They write to GNOME's `mimeapps.list`, though, so no command of ours sets anything with them, and the skill names `omarchy cmd set default app` instead.
 - Tinkero's commands read the Hyprland lists by name, not through `XDG_CURRENT_DESKTOP`, so they answer the same over SSH.
 - `omarchy-default-terminal` puts the choice first in `hyprland-xdg-terminals.list` and keeps the other lines, for a user who had such a list.
 - GNOME's program is used as the fallback only for a window. `omarchy-launch-editor --inline` (`$EDITOR`) goes on to `vi`: GNOME Text Editor answers at once when it is open already, and `git commit` would see an empty message.
