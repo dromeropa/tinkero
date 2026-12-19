@@ -77,6 +77,11 @@ rows > "$tsv"
 rows > "$tsv"
 "$mk" "$d/b.tar.gz" "${pics[@]:1}"; install "$d/b.tar.gz"; refused "no LICENSE" "an archive without a licence"
 
+rows > "$tsv"; fresh; echo mine > "$t/LICENSE.w"
+out=$("$W" install "$d/a.tar.gz" "$tsv" "$t" "$t/LICENSE.w" 2>&1) && rc=0 || rc=$?
+assert_eq "$rc:$(cat "$t/LICENSE.w")" "1:mine" "install: a file in the way stops it, and is kept"
+assert_contains "$out" "stopped partway" "install: and says it stopped partway, not that nothing was written"
+
 # --- an archive is data from outside
 bad() {   # WHAT MESSAGE SPEC...
   local what=$1 msg=$2; shift 2

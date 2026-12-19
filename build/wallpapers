@@ -158,7 +158,8 @@ def main(argv):
             for path, data in sorted(read_archive(argv[1])[0].items()):
                 print("%s\t%s" % (path, sha256(data)))
     except (Finding, OSError, UnicodeError) as e:
-        print("wallpapers: nothing written:", file=sys.stderr)
+        # every finding comes before the first write; the system can also fail during them
+        print("wallpapers: %s:" % ("nothing written" if isinstance(e, Finding) else "stopped partway"), file=sys.stderr)
         for line in str(e).split("\n"):
             print("  " + line, file=sys.stderr)
         return 1

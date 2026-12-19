@@ -22,6 +22,10 @@ READ_ELSEWHERE = {
     "shell": {},
     "menu": {"root": "the first page's title, menuCatalog.root in shell/plugins/menu/Menu.qml"},
 }
+# omarchy-i18n calls whose key is only known at run time, each with the reason it is safe.
+BUILT_FOR_CLI = {
+    "bin/omarchy-agent-account-state": "tr(lookup, english) there: every caller writes its key as 'omarchy-i18n <key>', which the check reads",
+}
 KEY = r"[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+"
 COMMENT = re.compile(r"^\s*(#|//)")
 
@@ -66,9 +70,12 @@ class Strings(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.used = {"cli": set(), "shell": set(), "menu": set(rows())}
-        cls.literal, cls.built = set(), []
+        cls.literal, cls.built, cls.built_cli = set(), [], set()
         for path, text in sources():
             cls.used["cli"] |= set(re.findall(r'omarchy-i18n(?:\s+--count\s+\S+)?\s+"?(' + KEY + ")", text))
+            # a key that holds a "$", in shell, or a name instead of a string, in a list of arguments
+            if re.search(r'omarchy-i18n(?:\s+--count\s+\S+)?\s+"?[^"\s)]*\$|[\'"]omarchy-i18n[\'"]\s*,\s*[A-Za-z_]', text):
+                cls.built_cli.add(path)
             if path.startswith("shell/") and path.endswith((".qml", ".js")):
                 cls.used["shell"] |= set(re.findall("[\"'](" + KEY + ")[\"']", text))
                 cls.literal |= set(re.findall(r'I18n\.tn?\(\s*"(' + KEY + ')"', text))
@@ -97,6 +104,9 @@ class Strings(unittest.TestCase):
         self.assertEqual(sorted(self.literal - set(catalog("shell"))), [])
         self.assertEqual(self.built, [], "a key built at run time: give its strings rows in READ_ELSEWHERE, and allow it here")
 
+    def test_command_keys_built_at_run_time_are_written_down(self):
+        self.assertEqual(sorted(self.built_cli), sorted(BUILT_FOR_CLI))
+
     def test_the_menu_strings_are_the_rows(self):
         strings = catalog("menu")
         for name, row in rows().items():
@@ -112,6 +122,19 @@ class Names(unittest.TestCase):
 
     def test_nothing_local_is_offered(self):
         self.assertNotRegex(catalog("shell")["agents.addKinds"], "(?i)local")
+
+    def test_every_described_group_has_a_command(self):
+        described = set(re.findall(r"(?m)^GROUP_DESCRIPTIONS\[(\w+)\]=", read("bin/omarchy")))
+        held = set()
+        for name in os.listdir(os.path.join(D, "bin")):
+            if name.startswith("omarchy-"):
+                group = re.search(r"(?m)^# *omarchy:group=(\S+)", read("bin", name))
+                held.add(group[1] if group else name.split("-")[1])
+        self.assertGreater(len(described), 30)
+        self.assertEqual(sorted(described - held), [])
+
+    def test_the_input_method_theme_names_its_origin(self):
+        self.assertIn("Author=Tinkero (from Omarchy)", read("default/themed/fcitx5-theme.conf.tpl"))
 
     def test_the_menu_key_sorts_first(self):
         label = re.search(r'o\.bind\("SUPER \+ SPACE", "([^"]+)"', read("default/hypr/bindings/utilities.lua"))[1]

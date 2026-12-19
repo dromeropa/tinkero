@@ -20,7 +20,8 @@ fi
 
 svg=$(mktemp --suffix=.svg)
 trap 'rm -f -- "$svg"' EXIT
-sed "s/currentColor/$accent/g" "$OMARCHY_PATH/logo.svg" >"$svg" || exit 1
+# omarchy-theme-color lets a colour hold a slash, and never a bar
+sed "s|currentColor|$accent|g" "$OMARCHY_PATH/logo.svg" >"$svg" || exit 1
 
 mkdir -p "$theme/backgrounds"
 magick -background "$background" -density 300 "$svg" -resize 1574x \
