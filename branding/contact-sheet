@@ -10,11 +10,11 @@ mapfile -d '' -t files < <(find "$tree/themes" -path '*/backgrounds/*' -type f -
 args=()
 for f in "${files[@]}"; do
   rel=${f#"$tree"/themes/}
-  args+=( -label "${rel%%/*}: ${rel##*/}" "$f" )
+  args+=( -label "${rel%%/*}: ${rel##*/}" "${f}[480x270]" )   # shrunk as it is read
 done
 # settings first, then the labelled images, then the layout: the montage idiom. The -limit
-# flags bound ImageMagick's own memory use: some upstream originals run to 6144 pixels, and
-# decoding all of them at once under the default limits can exhaust an 11 GiB machine.
+# flags bound ImageMagick's own memory use: the originals run to 6144 pixels, and holding all of
+# them at full size fills the memory or the temporary folder.
 magick montage -limit memory 1GiB -limit map 2GiB -limit thread 1 -pointsize 16 -background '#808080' \
   "${args[@]}" -tile 4x -geometry 480x270+6+6 "$out"
 echo "contact-sheet: ${#files[@]} wallpapers on $out"

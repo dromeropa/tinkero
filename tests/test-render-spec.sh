@@ -31,6 +31,10 @@ assert_contains "$s" " fastfetch" "fastfetch is a hard requirement (drives the A
 assert_contains "$s" "Source0:        https://github.com/omacom/omarchy-themes-backgrounds/archive/0123456789abcdef0123456789abcdef01234567.tar.gz#/omarchy-themes-backgrounds-0123456789abcdef0123456789abcdef01234567.tar.gz" "the wallpapers are a source, under the name build/fetch-wallpapers gives them"
 assert_contains "$s" "Source1:        tinkero-src.tar.gz" "this repository is the other"
 assert_eq "$(grep -c '^Source' "$d/out.spec")" 2 "and there are no more"
+# most of them are WebP, which the shell decodes with Qt's plugin; the picker's thumbnails are vipsthumbnail's
+for p in qt6-qtimageformats vips-tools; do
+  if grep -qE "^Requires:.* $p( |$)" "$d/out.spec"; then ok "requires $p"; else not_ok "requires $p"; fi
+done
 assert_contains "$s" "TINKERO_WALLPAPERS=%{SOURCE0}" "the install step gets the archive from the source RPM"
 assert_contains "$s" "%license %{_datadir}/licenses/tinkero/LICENSE.omarchy-themes-backgrounds" "the wallpapers' licence is a licence file"
 assert_contains "$s" "%posttrans" "posttrans scriptlet present (plan 2F, PAM sync)"

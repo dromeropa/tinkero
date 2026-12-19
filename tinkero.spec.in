@@ -32,7 +32,7 @@ Requires:       foot xdg-terminal-exec tmux herdr mise
 Requires:       grim slurp wl-clipboard wtype omasnap hyprland-preview-share-picker
 # Screen recording, text recognition, transcoding and the pictures the shell reads. ffmpeg is
 # named by its path: Fedora's ffmpeg-free and RPM Fusion's ffmpeg both have it.
-Requires:       gpu-screen-recorder v4l-utils /usr/bin/ffmpeg tesseract tesseract-langpack-eng ImageMagick file
+Requires:       gpu-screen-recorder v4l-utils /usr/bin/ffmpeg tesseract tesseract-langpack-eng ImageMagick vips-tools file
 # Programs that the keys, the panels and the commands run. Workstation has most of them today.
 Requires:       nautilus vim-minimal ripgrep pulseaudio-utils pipewire-utils upower iw iproute iputils hostname
 Requires:       dbus-tools libxkbcommon-utils dconf libsecret procps-ng gawk python3 python3-gobject-base
