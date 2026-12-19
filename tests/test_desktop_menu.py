@@ -250,6 +250,19 @@ class Menu(Case):
         self.assertEqual(OPTIONAL & required, set(), "no longer optional")
         self.assertIn("tesseract-langpack-eng", required, "the language that omarchy-capture-text reads")
 
+    def test_perl_modules(self):
+        """Fedora packages Perl's modules one by one: each one that is used is required by its name."""
+        used = set()
+        for folder, _, names in os.walk(D):
+            for name in names:
+                with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as f:
+                    for line in f:
+                        if re.match(r"\s*perl ", line):
+                            used |= set(re.findall(r" -M([A-Z][\w:]+)", line))
+        self.assertIn("JSON::PP", used)
+        required = re.findall(r"perl\(([\w:]+)\)", read(os.path.join(ROOT, "tinkero.spec.in")))
+        self.assertEqual(used - set(required), set())
+
     def test_needs(self):
         """What a command runs is required, or every row that offers the command asks for it."""
         for command, programs in NEEDS.items():

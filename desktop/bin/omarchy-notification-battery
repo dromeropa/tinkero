@@ -2,4 +2,6 @@
 
 # omarchy:summary=Show the current battery status notification
 
-omarchy-notification-send -g 󰁹 -u low "$(omarchy-battery-status)"
+# omarchy-battery-status prints nothing on a computer without a battery
+status=$(omarchy-battery-status)
+omarchy-notification-send -g 󰁹 -u low "${status:-$(omarchy-i18n battery.none)}"

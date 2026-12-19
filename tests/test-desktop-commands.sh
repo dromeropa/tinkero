@@ -374,6 +374,18 @@ assert_contains "$(cat "$LOG")" "omarchy-notification-send -u critical" "transco
 lacks "$(cat "$LOG")" "Saved and copied" "transcode, ffmpeg fails: does not say that it is saved"
 stub magick 'exit 1'; transcode "$d/home/a.png" jpg low; assert_contains "$(cat "$LOG")" "omarchy-notification-send -u critical" "transcode, magick fails: notifies"
 unset ENCODERS; stub magick; rm "$d/bin"/{omarchy-*,hyprpicker,slurp,wl-copy,grim,tesseract,gpu-screen-recorder,file,ffmpeg}
+# what a key says when there is nothing to work on (found in the VM, docs/research/tinkero-45-stage-2-vm-check.md)
+stub omarchy-notification-send; stub file 'echo image/png'
+newhome; mkdir -p "$HOME/Pictures" "$HOME/Videos"; omarchy-transcode >/dev/null 2>&1; rc=$?
+assert_eq "$rc" 1 "transcode, no pictures or videos: fails"
+assert_contains "$(cat "$LOG")" "No pictures or videos" "transcode, no pictures or videos: says so"
+newhome; omarchy-transcode >/dev/null 2>&1; assert_contains "$(cat "$LOG")" "No pictures or videos" "transcode, no such folders: says so"
+stub omarchy-menu-select 'cat >/dev/null; exit 1'; newhome; mkdir -p "$HOME/Pictures" "$HOME/Videos"; : > "$HOME/Pictures/a.png"; omarchy-transcode >/dev/null 2>&1
+lacks "$(cat "$LOG")" "omarchy-notification-send" "transcode, nothing picked: says nothing"
+stub upower; newhome; omarchy-notification-battery >/dev/null 2>&1
+assert_contains "$(cat "$LOG")" "No battery found" "battery key, no battery: says so"
+rm "$d/bin"/{omarchy-*,file,upower}
+assert_contains "$(code "$D/default/hypr/toggles/window-opaque.lua")" 'o.window({ tag = "transparent" }, { opacity = "0.985 0.96" })' "opaque windows: one made transparent by its key stays so"
 # --- Qt: its own portal theme, which every Qt has, with the icons that GTK uses
 env_lua=$(code "$D/default/hypr/envs.lua")
 assert_contains "$env_lua" 'hl.env("QT_QPA_PLATFORMTHEME", "xdgdesktopportal")' "Qt follows the portal's light or dark"
