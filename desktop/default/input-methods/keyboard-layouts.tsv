@@ -1,49 +1,49 @@
-# Keyboard layouts as label, XKB layout, variant and options (- is empty), from install/provisioning/setup-form.sh of Omarchy v4.6.1.
-English (US)	us	-	terminate:ctrl_alt_bksp
-English (UK)	gb	-	terminate:ctrl_alt_bksp
-English (US, Dvorak)	us	dvorak	terminate:ctrl_alt_bksp
-English (US, Colemak)	us	colemak	terminate:ctrl_alt_bksp
-Belarusian	by,us	-	terminate:ctrl_alt_bksp,grp:shifts_toggle,grp_led:scroll
-Belgian	be	-	terminate:ctrl_alt_bksp
-Bulgarian	bg,us	phonetic,	terminate:ctrl_alt_bksp,grp:shifts_toggle,grp_led:scroll
-Croatian	hr	-	terminate:ctrl_alt_bksp
-Czech	cz,us	qwerty,	terminate:ctrl_alt_bksp,grp:shifts_toggle,grp_led:scroll
-Danish	dk	-	terminate:ctrl_alt_bksp
-Dutch	nl	-	terminate:ctrl_alt_bksp
-Estonian	ee	-	terminate:ctrl_alt_bksp
-Finnish	fi	-	terminate:ctrl_alt_bksp
-French	fr	-	terminate:ctrl_alt_bksp
-French (Canada)	ca	-	terminate:ctrl_alt_bksp
-French (Switzerland)	ch	fr	terminate:ctrl_alt_bksp
-Georgian	ge,us	-	terminate:ctrl_alt_bksp
-German	de	-	terminate:ctrl_alt_bksp
-German (Switzerland)	ch	-	terminate:ctrl_alt_bksp
-Greek	gr,us	-	terminate:ctrl_alt_bksp,grp:shifts_toggle,grp_led:scroll
-Hebrew	il	-	terminate:ctrl_alt_bksp
-Hungarian	hu	-	terminate:ctrl_alt_bksp
-Icelandic	is	-	terminate:ctrl_alt_bksp
-Irish	ie	-	terminate:ctrl_alt_bksp
-Italian	it	-	terminate:ctrl_alt_bksp
-Japanese	jp	-	terminate:ctrl_alt_bksp
-Kazakh	kz,us	-	terminate:ctrl_alt_bksp,grp:shifts_toggle,grp_led:scroll
-Korean	kr	kr104	terminate:ctrl_alt_bksp
-Kyrgyz	kg,us	-	terminate:ctrl_alt_bksp,grp:shifts_toggle,grp_led:scroll
-Lao	la	-	terminate:ctrl_alt_bksp
-Latvian	lv	apostrophe	terminate:ctrl_alt_bksp
-Lithuanian	lt	-	terminate:ctrl_alt_bksp
-Macedonian	mk,us	-	terminate:ctrl_alt_bksp,grp:shifts_toggle,grp_led:scroll
-Norwegian	no	-	terminate:ctrl_alt_bksp
-Polish	pl	-	terminate:ctrl_alt_bksp
-Portuguese	pt	-	terminate:ctrl_alt_bksp
-Portuguese (Brazil)	br	-	terminate:ctrl_alt_bksp
-Romanian	ro	-	terminate:ctrl_alt_bksp
-Russian	ru,us	-	terminate:ctrl_alt_bksp,grp:shifts_toggle,grp_led:scroll
-Serbian	rs	latin	terminate:ctrl_alt_bksp
-Slovak	sk	-	terminate:ctrl_alt_bksp
-Slovenian	si	-	terminate:ctrl_alt_bksp
-Spanish	es	-	terminate:ctrl_alt_bksp
-Spanish (Latin American)	latam	-	terminate:ctrl_alt_bksp
-Swedish	se	-	terminate:ctrl_alt_bksp
-Tajik	tj	-	terminate:ctrl_alt_bksp
-Turkish	tr	-	terminate:ctrl_alt_bksp
-Ukrainian	ua,us	-	terminate:ctrl_alt_bksp,grp:shifts_toggle,grp_led:scroll
+# Keyboard layouts as label, XKB layout and variant (- is none), from install/provisioning/setup-form.sh of Omarchy v4.6.1.
+English (US)	us	-
+English (UK)	gb	-
+English (US, Dvorak)	us	dvorak
+English (US, Colemak)	us	colemak
+Belarusian	by	-
+Belgian	be	-
+Bulgarian	bg	phonetic
+Croatian	hr	-
+Czech	cz	qwerty
+Danish	dk	-
+Dutch	nl	-
+Estonian	ee	-
+Finnish	fi	-
+French	fr	-
+French (Canada)	ca	-
+French (Switzerland)	ch	fr
+Georgian	ge	-
+German	de	-
+German (Switzerland)	ch	-
+Greek	gr	-
+Hebrew	il	-
+Hungarian	hu	-
+Icelandic	is	-
+Irish	ie	-
+Italian	it	-
+Japanese	jp	-
+Kazakh	kz	-
+Korean	kr	kr104
+Kyrgyz	kg	-
+Lao	la	-
+Latvian	lv	apostrophe
+Lithuanian	lt	-
+Macedonian	mk	-
+Norwegian	no	-
+Polish	pl	-
+Portuguese	pt	-
+Portuguese (Brazil)	br	-
+Romanian	ro	-
+Russian	ru	-
+Serbian	rs	latin
+Slovak	sk	-
+Slovenian	si	-
+Spanish	es	-
+Spanish (Latin American)	latam	-
+Swedish	se	-
+Tajik	tj	-
+Turkish	tr	-
+Ukrainian	ua	-

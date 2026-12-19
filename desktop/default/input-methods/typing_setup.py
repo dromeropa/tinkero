@@ -14,20 +14,19 @@ def localized(command, *args):
   return subprocess.run(command.split() + list(args), text=True, capture_output=True, check=True).stdout.strip()
 
 
-def xkb_choice(layout, variant):
-  # The first layout and variant of an XKB pair, as "layout" or "layout:variant".
-  layout, variant = layout.split(",")[0], variant.split(",")[0]
-  return layout + (":" + variant if variant and variant != "-" else "")
-
-
 def keyboard_catalog():
   # Composition engines belong in Input Methods, so the list holds keyboards only.
+  # Switching between two of them is input.lua's, whichever they are.
+  path = setup.ROOT / "default/input-methods/keyboard-layouts.tsv"
   catalog = {}
-  for line in (setup.ROOT / "default/input-methods/keyboard-layouts.tsv").read_text(encoding="utf-8").splitlines():
-    if line.startswith("#"):
+  for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+    if not line.strip() or line.startswith("#"):
       continue
-    label, layout, variant, _options = line.split("\t")
-    catalog[xkb_choice(layout, variant)] = label
+    fields = line.split("\t")
+    if len(fields) != 3:
+      raise ValueError(f"{path}:{number}: not a label, a layout and a variant: {line}")
+    label, layout, variant = fields
+    catalog[layout if variant == "-" else f"{layout}:{variant}"] = label
   return catalog
 
 

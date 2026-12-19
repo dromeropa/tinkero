@@ -3,7 +3,9 @@
 running anything, and turned into the layouts that Hyprland gets."""
 import importlib
 import os
+import pathlib
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -33,9 +35,25 @@ class Layouts(unittest.TestCase):
         self.assertIn("setup-form.sh", lines[0])
         rows = {line.split("\t")[0]: line.split("\t")[1:] for line in lines[1:]}
         self.assertEqual(len(rows), len(lines) - 1)
-        self.assertEqual({len(row) for row in rows.values()}, {3})
-        self.assertEqual(rows["English (US)"][:2], ["us", "-"])
-        self.assertEqual(rows["Bulgarian"], ["bg,us", "phonetic,", "terminate:ctrl_alt_bksp,grp:shifts_toggle,grp_led:scroll"])
+        self.assertEqual({len(row) for row in rows.values()}, {2})
+        self.assertEqual(rows["English (US)"], ["us", "-"])
+        self.assertEqual(rows["Bulgarian"], ["bg", "phonetic"])
+
+    def read_rows(self, text):
+        with tempfile.TemporaryDirectory() as d:
+            path = pathlib.Path(d, "default/input-methods")
+            path.mkdir(parents=True)
+            (path / "keyboard-layouts.tsv").write_text(text, encoding="utf-8")
+            with mock.patch.object(self.setup.setup, "ROOT", pathlib.Path(d)):
+                return self.setup.keyboard_catalog()
+
+    def test_blank_lines(self):
+        self.assertEqual(self.read_rows("# c\n\nDanish\tdk\t-\n  \nLao\tla\t-\n"), {"dk": "Danish", "la": "Lao"})
+
+    def test_malformed_line(self):
+        for line in ("Danish dk -", "Danish\tdk", "Danish\tdk\t-\tx"):
+            with self.assertRaisesRegex(ValueError, r"keyboard-layouts\.tsv:3: .*Danish"):
+                self.read_rows("# c\nLao\tla\t-\n" + line + "\n")
 
     def test_values(self):
         for selected, want in ((["us"], ("us", "")), (["us:dvorak"], ("us", "dvorak")), (["us", "dk"], ("us,dk", ",")),
