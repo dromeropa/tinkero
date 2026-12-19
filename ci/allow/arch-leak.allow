@@ -1,6 +1,5 @@
 # Baseline written by './dev baseline'. Entries may only be removed, never added by hand.
 # Most are work owed by a later plan; a few are permanent (comment-only mentions). See the audit.
-usr/share/omarchy/config/herdr/config.toml
 usr/share/omarchy/default/agents/skills/omarchy-diagnose-crash/SKILL.md
 usr/share/omarchy/default/agents/skills/omarchy/hooks.md
 usr/share/omarchy/default/agents/skills/omarchy/system.md

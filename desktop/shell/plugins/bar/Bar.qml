@@ -56,7 +56,7 @@ Item {
   property bool useTransparentForeground: false
   property bool transparent: false
   // A soft edge gradient behind a clear bar when the wallpaper strip cannot
-  // hold readable contrast on its own, matching the dock's mist.
+  // hold readable contrast on its own.
   property bool barMist: false
   // The shell has just started. A bar going clear at runtime keeps its
   // background until its text color is known, but at startup there is no bar
@@ -1523,15 +1523,6 @@ Item {
 
   property bool transparentForegroundRefreshPending: false
 
-  // A theme or background switch holds a still of the outgoing wallpaper over
-  // the desktop while the new one loads underneath, then reveals it, on its
-  // first intro frame where it has an intro. The bar's text color and mist
-  // belong to what is on screen, so they keep to the old wallpaper until the
-  // reveal and move to the new one's with it, in one motion. Two wallpapers
-  // that both want the mist never see it leave.
-  readonly property bool backgroundCovered: !!shell && !!shell.bootIntro && shell.bootIntro.themeToken !== ""
-  onBackgroundCoveredChanged: settleTransparentForeground()
-
   // What an answer is for: the theme's colors, the bar's edge, and the
   // wallpaper, counted by its changes. An answer is used only while all of
   // it still stands (settleTransparentForeground). Widgets that shift while
@@ -1546,13 +1537,9 @@ Item {
   property string sampledSpans: ""
   property string sampledAnswer: ""
 
-  // Uses the answer in hand once the wallpaper it is for is on screen, or
-  // asks again where it has been overtaken. A background change keeps the
-  // theme, so the answer worked out under the cover is ready the moment the
-  // reveal starts. A theme change brings new colors at the reveal, and asks
-  // then.
+  // Uses the answer in hand, or asks again where it has been overtaken.
   function settleTransparentForeground() {
-    if (backgroundCovered || !requestedTransparent) return
+    if (!requestedTransparent) return
     if (sampledKey !== sampleKey()) refreshTransparentForeground()
     else if (sampledAnswer) applyTransparentForeground(sampledAnswer)
   }

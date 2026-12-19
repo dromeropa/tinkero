@@ -216,12 +216,3 @@ usr/share/omarchy/default/omarchy/omarchy-menu.jsonc:omarchy-update-time
 usr/share/omarchy/default/omarchy/omarchy-menu.jsonc:omarchy-webapp-install
 usr/share/omarchy/default/omarchy/omarchy-menu.jsonc:omarchy-webapp-remove
 usr/share/omarchy/default/omarchy/omarchy-menu.jsonc:omarchy-windows-vm
-usr/share/omarchy/shell/plugins/README.md:omarchy-dock
-usr/share/omarchy/shell/plugins/README.md:omarchy-setup-security-fingerprint-enroll
-usr/share/omarchy/shell/plugins/clipboard/capture.sh:omarchy-language
-usr/share/omarchy/shell/plugins/image-picker/ImagePicker.qml:omarchy-theme-bg-boot-intro
-usr/share/omarchy/shell/plugins/panels/clock/BarWidget.qml:omarchy-menu-timezone
-usr/share/omarchy/shell/plugins/polkit/PolkitAgent.qml:omarchy-drive-unlock
-usr/share/omarchy/shell/services/AppLibrary.qml:omarchy-launch-versions
-usr/share/omarchy/shell/services/BackgroundIntro.qml:omarchy-theme-bg-boot-intro
-usr/share/omarchy/shell/startup-cover.qml:usr/share/omarchy/default/splash/ui/Logo.qml

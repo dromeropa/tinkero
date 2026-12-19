@@ -21,8 +21,5 @@ fi
 exec 9>"${XDG_RUNTIME_DIR:-/tmp}/omarchy-theme-set.lock"
 flock 9
 
-# The shell sequences the change with its transition and repoints the link itself once nothing on screen can flash.
-if [[ $(omarchy-shell shell switchBackground "$BACKGROUND" "" 2>/dev/null) != "ok" ]]; then
-  ln -nsf "$BACKGROUND" "$CURRENT_BACKGROUND_LINK"
-  omarchy-shell -q background set "$BACKGROUND"
-fi
+ln -nsf "$BACKGROUND" "$CURRENT_BACKGROUND_LINK"
+omarchy-shell -q background set "$BACKGROUND"

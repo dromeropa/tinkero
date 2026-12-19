@@ -721,7 +721,6 @@ shell/services/AppLibrary.qml	shell/services/AppLibrary.qml	v4.6.1	fde7c92b8e07f
 shell/services/AppSearch.js	shell/services/AppSearch.js	v4.6.1	bbc4965f7b46932bd7127b5d921b977679f2a892e6bd9672f29049d340821bd7
 shell/services/AuthServiceStore.js	shell/services/AuthServiceStore.js	v4.6.1	f47026ea2b8a0f23d5d4b3f0a9f47f60e94d7d81d2930b4486334c92575c8ccc
 shell/services/BackgroundIntro.qml	shell/services/BackgroundIntro.qml	v4.6.1	6918d21824c74a425b969f2c9c78b50b4ace560507ab2be0deab0024ccfb14fc
-shell/services/BackgroundSwitch.qml	shell/services/BackgroundSwitch.qml	v4.6.1	b688801e9a516653462a9dbbaab53512021dcb3040f932f0d5a68d09efbf724e
 shell/services/BarWidgetRegistry.qml	shell/services/BarWidgetRegistry.qml	v4.6.1	e59391d65904febf95399748c3866b6065d2cfceb9a15cc7c28a72eef6356799
 shell/services/BrightnessKeys.qml	shell/services/BrightnessKeys.qml	v4.6.1	493709be151ca5b518be0ea11384dc2615bda7fb5cceffca9a78be6452218248
 shell/services/BrightnessModel.js	shell/services/BrightnessModel.js	v4.6.1	c1b36ce4cdf17d671ccac0eb70fae23af4025c4fc867879353c0275024ce087d

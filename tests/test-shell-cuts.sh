@@ -107,6 +107,33 @@ echo one > "$d/home/.local/state/omarchy/background-intro.session-id"
 assert_eq "$(covers HYPRLAND_INSTANCE_SIGNATURE=one)" 0 "startup: a restart in the marked session is not"
 assert_eq "$(covers HYPRLAND_INSTANCE_SIGNATURE=two)" 1 "startup: the next session is covered again"
 
+lacks "$(cat "$S/startup-cover.qml" "$S/services/BackgroundIntro.qml" "$S/shell.qml")" 'omarchy-splash|default/splash|STARTUP_COVER_IMAGE|[tT]hemeIntro|"owe"' "startup: no boot splash, setup picture, theme intro or video renderer"
+lacks "$(cat "$S/plugins/polkit/PolkitAgent.qml")" '[dD]rive|udisksctl' "polkit: no card for encrypted drives"
+
+# --- backgrounds: a command moves the link and tells the shell
+export HOME=$d/home; mkdir -p "$HOME/.local/state/omarchy/current/theme/backgrounds"
+touch "$HOME/.local/state/omarchy/current/theme/backgrounds/"{a,b}.png; echo t > "$HOME/.local/state/omarchy/current/theme.name"
+printf '#!/bin/bash\necho "omarchy-shell $*" >> "$LOG"\n' > "$d/bin/omarchy-shell"; chmod +x "$d/bin/omarchy-shell"
+for n in a b a; do
+  : > "$LOG"; PATH=$d/bin:$D/bin:$PATH omarchy-theme-bg-next >/dev/null 2>&1
+  b=$HOME/.local/state/omarchy/current/theme/backgrounds/$n.png
+  assert_eq "$(readlink "$HOME/.local/state/omarchy/current/background")" "$b" "background: next moves the link to $n"
+  assert_eq "$(cat "$LOG")" "omarchy-shell -q background set $b" "background: and has the shell show $n"
+done
+# every function a command calls on the shell itself is one it has
+functions=$(awk '/target: "shell"$/ {on=1} on' "$S/shell.qml" | sed -nE 's/^    function ([A-Za-z]+)\(.*/\1/p')
+called=$(grep -rhoE '(omarchy-shell|shell_ipc)( -q)? shell [a-z][A-Za-z]+' "$D/bin" "$D/default" | awk '{print $NF}' | sort -u)
+assert_contains "$called" applyTheme "shell IPC: the calls are read"
+assert_eq "$(comm -23 <(echo "$called") <(sort -u <<<"$functions"))" "" "shell IPC: every function a command calls exists"
+
+# --- the app list: entries that stay out of it
+apps=$HOME/.local/share/applications; mkdir -p "$apps"
+printf '[Desktop Entry]\nName=A\n' > "$apps/shown.desktop"; printf '[Desktop Entry]\nNoDisplay=true\n' > "$apps/hidden one.desktop"
+printf '[Desktop Entry]\nOnlyShowIn=KDE;\n' > "$apps/kde.desktop"; printf '[Desktop Entry]\nOnlyShowIn=KDE;Hyprland;\nX-Omarchy-Dock-Click=new\n' > "$apps/both.desktop"
+printf '[Desktop Entry]\nNotShowIn=Hyprland;\n[Desktop Action x]\nNoDisplay=true\n' > "$apps/not.desktop"
+assert_eq "$(XDG_DATA_DIRS=$d/none "$S/services/desktop-entries.sh" Hyprland:omarchy | sort | paste -sd,)" "hidden one,kde,not" "apps: the hidden entries, by id and nothing else"
+lacks "$(cat "$S/services/AppLibrary.qml" "$S/services/desktop-entries.sh")" '[dD]ock|[vV]ersion' "apps: no dock clicks or package versions"
+
 if ! command -v node >/dev/null; then ok "skipped: node is not installed"; rm -rf "$d"; finish; exit; fi
 
 # --- agents panel: dragging a line

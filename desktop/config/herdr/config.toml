@@ -98,6 +98,6 @@ tab_bar_right = [{ type = "zoom" }, { type = "hostname" }]
 window_title = "{hostname}: {workspace}"
 
 [update]
-# pacman installs and updates herdr. Its own check would tell you to run
-# `herdr update`, which can't replace the packaged /usr/bin/herdr.
+# The system's package manager installs and updates herdr. Its own check would
+# tell you to run `herdr update`, which can't replace the packaged /usr/bin/herdr.
 version_check = false
