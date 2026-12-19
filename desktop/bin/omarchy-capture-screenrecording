@@ -2,19 +2,19 @@
 
 # omarchy:summary=Start or stop screen recording
 # omarchy:group=capture
-# omarchy:args=[--fullscreen] [--with-desktop-audio] [--with-microphone-audio] [--with-webcam] [--webcam-device=<device>] [--webcam-size=<small|medium|large>] [--resolution=<size>] [--stop-recording] [--status]
+# omarchy:args=[--direct] [--fullscreen] [--with-desktop-audio] [--with-microphone-audio] [--with-webcam] [--webcam-device=<device>] [--webcam-size=<small|medium|large>] [--resolution=<size>] [--stop-recording] [--status]
 # omarchy:examples=omarchy screenrecord | omarchy capture screenrecording --with-desktop-audio
 # omarchy:aliases=omarchy screenrecord
 #
 # What to record is picked in the desktop portal's window: a screen, a window or
 # a region. The portal needs no privilege, so that is the only question.
 #
-# Env: OMARCHY_SCREENRECORD_USE_PORTAL=false uses the built-in slurp picker, or
-# the focused monitor with --fullscreen, and the recorder's own kms backend,
-# which reads the screen as root: polkit asks for an administrator's password
-# each time. It is there for graphics cards on which the portal's pictures cannot
-# be imported, which the recorder's authors report of AMD under Hyprland. When
-# the portal fails, the notification offers this way.
+# --direct, or OMARCHY_SCREENRECORD_USE_PORTAL=false in the environment, uses the
+# built-in slurp picker, or the focused monitor with --fullscreen, and the
+# recorder's own kms backend, which reads the screen as root: polkit asks for an
+# administrator's password each time. It is there for graphics cards on which the
+# portal's pictures cannot be imported, which the recorder's authors report of
+# AMD under Hyprland. When the portal fails, the notification offers this way.
 #
 # Env: OMARCHY_SCREENRECORD_DEBUG=true appends the recorder's stderr (and the
 # picker target it was launched with) to $XDG_RUNTIME_DIR/omarchy-screenrecord.log
@@ -72,6 +72,7 @@ for arg in "$@"; do
   --webcam-size=*) WEBCAM_SIZE="${arg#*=}" ;;
   --resolution=*) RESOLUTION="${arg#*=}" ;;
   --fullscreen) FULLSCREEN="true" ;;
+  --direct) OMARCHY_SCREENRECORD_USE_PORTAL="false" ;;
   --stop-recording) STOP_RECORDING="true" ;;
   --status) STATUS="true" ;;
   esac
@@ -483,7 +484,7 @@ start_screenrecording() {
   done
 
   if [[ $portal_failed == "true" ]]; then
-    local again=(--action "$(omarchy-i18n capture.recordingDirectly)" env OMARCHY_SCREENRECORD_USE_PORTAL=false omarchy-capture-screenrecording)
+    local again=(--action "$(omarchy-i18n capture.recordingDirectly)" omarchy-capture-screenrecording --direct)
     (( ${#ARGS[@]} )) && again+=(--with "${ARGS[@]}")
     omarchy-notification-send -u critical "$(omarchy-i18n capture.recordingError)" "$(omarchy-i18n capture.recordingPortalFailed)" "${again[@]}"
     return 1

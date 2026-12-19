@@ -440,9 +440,10 @@ lacks "$(cat "$LOG")" "omarchy-notification-send" "screen recording, the picker 
 stub gpu-screen-recorder 'exit 50'; record --with-desktop-audio --webcam-size=small
 said=$(grep '^omarchy-notification-send' "$LOG")
 assert_contains "$said" "asks for an administrator's password" "screen recording, the portal fails: says what the direct way asks for"
-assert_contains "$said" "--action Record directly env OMARCHY_SCREENRECORD_USE_PORTAL=false omarchy-capture-screenrecording --with --with-desktop-audio --webcam-size=small" "screen recording, the portal fails: and offers it, with the same options"
+assert_contains "$said" "--action Record directly omarchy-capture-screenrecording --direct --with --with-desktop-audio --webcam-size=small" "screen recording, the portal fails: and offers it, with the same options"
 assert_eq "$(grep -c '^omarchy-notification-send' "$LOG")" 1 "screen recording, the portal fails: in one notification"
-OMARCHY_SCREENRECORD_USE_PORTAL=false record; lacks "$(cat "$LOG")" "Record directly" "screen recording, the direct way fails: it is not offered again"
+record --direct; lacks "$(cat "$LOG")" "Record directly" "screen recording, the direct way fails: it is not offered again"
+assert_contains "$(cat "$LOG")" "gpu-screen-recorder -w 5x5+1+1 " "screen recording --direct: does without the portal"
 # wf-recorder, which nothing requires, needs no password: with it the region picker follows a failed portal, and no closed one
 stub wf-recorder 'for f; do :; done; : > "$f"; exec sleep 5'; record
 assert_contains "$(cat "$LOG")" "wf-recorder -g 1,1 5x5" "screen recording, the portal fails: wf-recorder records a region where it is installed"

@@ -28,7 +28,7 @@ Optional flags: `--with-desktop-audio`, `--with-microphone-audio`,
 `--with-webcam` (plus `--webcam-device=` and `--webcam-size=`), and
 `--resolution=<size>`. The desktop portal's picker opens first and waits for the
 user, so say that it will. `--fullscreen` has no effect with it.
-With `OMARCHY_SCREENRECORD_USE_PORTAL=false` a region picker opens instead, or
+With `--direct`, or `OMARCHY_SCREENRECORD_USE_PORTAL=false`, a region picker opens instead, or
 `--fullscreen` records the focused screen, and the user is asked for an
 administrator's password each time. That is for a portal that cannot record: the
 recorder's authors report it of AMD graphics under Hyprland.
