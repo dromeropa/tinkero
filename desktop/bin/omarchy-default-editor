@@ -14,7 +14,10 @@ if (($# == 0)); then
   # sublime-text-4 ships `subl`; older defaults stored `sublime_text`.
   [[ $editor == sublime_text ]] && editor=subl
 
-  [[ -n $editor ]] && echo "$editor" || echo "nvim"
+  # The first that is installed, which is the one omarchy-launch-editor opens.
+  omarchy-cmd-present "$editor" || editor="nvim"
+  omarchy-cmd-present "$editor" || editor="vi"
+  echo "$editor"
   exit 0
 fi
 

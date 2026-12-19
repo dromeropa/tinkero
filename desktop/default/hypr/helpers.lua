@@ -330,15 +330,7 @@ function o.software_rendering_defaults()
     and not file_exists(paths.home .. "/.local/state/omarchy/toggles/animations-without-gpu")
 end
 
--- What makes apps float on their own account, so a floating workspace can
--- leave their floating to them: the class and title patterns of rules that
--- float them, the tags rules float, and the patterns of rules that tag them.
-o.floating_apps = { class = {}, title = {}, tags = {}, tagged = {} }
--- Helpers reload before workspace modes, so discard the previous config's hook.
-o.floating_apps_changed = nil
-
 function o.window(match, rules)
-  local floating_changed = false
   rules.match = rules.match or {}
 
   if type(match) == "string" then
@@ -349,36 +341,7 @@ function o.window(match, rules)
     end
   end
 
-  if rules.float == true then
-    -- Only a rule floating a tag alone floats everything with that tag; one
-    -- that also names a class or title floats just those, recorded below.
-    if type(rules.match.tag) == "string" and rules.match.class == nil and rules.match.title == nil then
-      o.floating_apps.tags[rules.match.tag] = true
-      floating_changed = true
-    end
-    for _, key in ipairs({ "class", "title" }) do
-      if type(rules.match[key]) == "string" then
-        table.insert(o.floating_apps[key], rules.match[key])
-        floating_changed = true
-      end
-    end
-  end
-
-  if type(rules.tag) == "string" and rules.tag:sub(1, 1) == "+" then
-    local tag = rules.tag:sub(2)
-    o.floating_apps.tagged[tag] = o.floating_apps.tagged[tag] or {}
-    for _, key in ipairs({ "class", "title" }) do
-      if type(rules.match[key]) == "string" then
-        table.insert(o.floating_apps.tagged[tag], { key = key, pattern = rules.match[key] })
-        floating_changed = true
-      end
-    end
-  end
-
   hl.window_rule(rules)
-  if floating_changed and o.floating_apps_changed then
-    o.floating_apps_changed()
-  end
 end
 
 -- Opt a window in to Omarchy's standard active/inactive transparency. The tag
@@ -387,12 +350,3 @@ function o.transparent_window(match, opacity)
   o.window(match, { opacity = opacity or "0.985 0.96", tag = "+transparent-window" })
 end
 
--- Dynamic tags carry their name; rule-applied tags carry a trailing "*".
-function o.has_tag(window, name)
-  for _, tag in ipairs(window.tags or {}) do
-    if tag == name or tag == name .. "*" then
-      return true
-    end
-  end
-  return false
-end

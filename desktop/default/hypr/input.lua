@@ -20,9 +20,8 @@ end
 
 local kb_layout = vconsole.XKBLAYOUT or "us"
 local kb_variant = vconsole.XKBVARIANT or ""
--- Caps Lock is Caps Lock, and Shift + Caps Lock is the compose key. Stock XKB
--- has no such option, so Omarchy defines it in /etc/xkb.
-local kb_options = "omarchy:shift_caps_compose"
+-- Caps Lock is the compose key.
+local kb_options = "compose:caps"
 
 -- Hyprland resolves keybindings against the first entry in kb_layout, not the
 -- layout that's currently active, so Omarchy's Latin-keysym bindings (SUPER + W

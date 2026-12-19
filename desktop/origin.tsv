@@ -144,7 +144,6 @@ bin/omarchy-hyprland-toggle-disabled	bin/omarchy-hyprland-toggle-disabled	v4.6.1
 bin/omarchy-hyprland-toggle-enabled	bin/omarchy-hyprland-toggle-enabled	v4.6.1	9e00dfd49ffdea12c25ccd1e84654aeb168a2222bb8fb09cb38509d0d937df35
 bin/omarchy-hyprland-window-close-all	bin/omarchy-hyprland-window-close-all	v4.6.1	e646c7cfc3157bbbee48e6e0a2c298a59a8c2dfff74b4785418a2fd286221cd0
 bin/omarchy-hyprland-window-gaps-toggle	bin/omarchy-hyprland-window-gaps-toggle	v4.6.1	3f880af65a33717a0fa39b6a24c7642cc203c807f28c6e7bd21c508a57dd0699
-bin/omarchy-hyprland-window-minimize	bin/omarchy-hyprland-window-minimize	v4.6.1	04003db49edd3fd0300285e800c09151456b68511e3c45efd25e68de25695a20
 bin/omarchy-hyprland-window-pop	bin/omarchy-hyprland-window-pop	v4.6.1	3fd7c8b2483b0f725dd0cd0f76b9a06998fca6ccdb0bdb31960290bc0976c346
 bin/omarchy-hyprland-window-single-square-aspect-toggle	bin/omarchy-hyprland-window-single-square-aspect-toggle	v4.6.1	34df622cc3fa3c79d80eb2a5d72565b7a7d73596ec0b4accc03b3ba4c310f5f3
 bin/omarchy-hyprland-window-tiled-fullscreen-toggle	bin/omarchy-hyprland-window-tiled-fullscreen-toggle	v4.6.1	b5bf5e5eab1e220b58b7c5aae0c246141b2d80837d28fdadbd47899f909285d2
