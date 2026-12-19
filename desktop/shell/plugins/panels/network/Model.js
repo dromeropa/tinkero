@@ -444,8 +444,46 @@ function shouldRepromptPassphrase(reason, needsCredentials, reasons) {
   return reason === r.NoSecrets || reason === r.WifiAuthTimeout
 }
 
+// The rows the keyboard cursor walks, top to bottom: the ones on screen. The
+// networks are the last control of the panel.
+function cursorRows(canToggleWifi, hasPortal, canSelectBand, pillsVisible, networkCount) {
+  var rows = []
+  if (canToggleWifi) rows.push("header")
+  if (hasPortal) rows.push("portal")
+  if (canSelectBand) rows.push("bandAuto")
+  if (pillsVisible) rows.push("bandPills")
+  if (networkCount > 0) rows.push("wifi")
+  return rows
+}
+
+// The row above or below `row`, or `row` itself at either end: no wrapping.
+function stepRow(rows, row, delta) {
+  var index = rows.indexOf(row)
+  if (index < 0) return restingRow(rows)
+  return rows[Math.max(0, Math.min(rows.length - 1, index + delta))]
+}
+
+// Where the cursor waits when the panel opens; "" when there is no row.
+function restingRow(rows) {
+  var order = ["portal", "wifi", "bandPills", "bandAuto", "header"]
+  for (var i = 0; i < order.length; i++)
+    if (rows.indexOf(order[i]) >= 0) return order[i]
+  return ""
+}
+
+// Where the cursor goes when the rows change: the pills fold into their switch.
+function nearestRow(rows, row) {
+  if (rows.indexOf(row) >= 0) return row
+  if (row === "bandPills" && rows.indexOf("bandAuto") >= 0) return "bandAuto"
+  return restingRow(rows)
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
+    cursorRows: cursorRows,
+    stepRow: stepRow,
+    restingRow: restingRow,
+    nearestRow: nearestRow,
     parseNetworkStatus: parseNetworkStatus,
     wifiIconFor: wifiIconFor,
     connectionIcon: connectionIcon,

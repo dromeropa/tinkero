@@ -401,8 +401,7 @@ ShellRoot {
     var allowed = {
       "omarchy.audio": ["omarchy.osd"],
       "omarchy.media": ["omarchy.osd"],
-      "omarchy.monitor": ["omarchy.osd"],
-      "omarchy.network": ["omarchy.speedtest", "omarchy.wifiqr"]
+      "omarchy.monitor": ["omarchy.osd"]
     }
     var targets = allowed[sourceId] || []
     return targets.indexOf(String(requestedId || "")) !== -1

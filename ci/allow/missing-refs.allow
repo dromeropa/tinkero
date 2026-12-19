@@ -232,8 +232,6 @@ usr/share/omarchy/shell/plugins/menu/MenuModel.js:omarchy-dns
 usr/share/omarchy/shell/plugins/menu/MenuModel.js:omarchy-dock
 usr/share/omarchy/shell/plugins/menu/MenuModel.js:omarchy-region
 usr/share/omarchy/shell/plugins/panels/clock/BarWidget.qml:omarchy-menu-timezone
-usr/share/omarchy/shell/plugins/panels/network/Panel.qml:omarchy-dns
-usr/share/omarchy/shell/plugins/panels/network/Panel.qml:omarchy-region
 usr/share/omarchy/shell/plugins/polkit/PolkitAgent.qml:omarchy-drive-unlock
 usr/share/omarchy/shell/services/AppLibrary.qml:omarchy-launch-versions
 usr/share/omarchy/shell/services/BackgroundIntro.qml:omarchy-theme-bg-boot-intro

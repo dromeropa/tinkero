@@ -565,7 +565,6 @@ shell/Ui/PopupCard.qml	shell/Ui/PopupCard.qml	v4.6.1	24a11bede86198847a6b01df29a
 shell/Ui/PopupMenuRow.qml	shell/Ui/PopupMenuRow.qml	v4.6.1	4231d3354b242829bb6e5cea0d52db918ec234b47eee5a318dd0ace43656927f
 shell/Ui/SearchableDropdown.qml	shell/Ui/SearchableDropdown.qml	v4.6.1	bb6033fd724c8986f34d26a0146404efecdeca076ba807b6192f73f074a7f0b9
 shell/Ui/SizedImage.qml	shell/Ui/SizedImage.qml	v4.6.1	a6253a4676af75b07038a6fbe34f73768e8565ad51d384856dd7b8b62372797a
-shell/Ui/SpeedTestOverlay.qml	shell/Ui/SpeedTestOverlay.qml	v4.6.1	e0bd6e1307bde6e3e6d5932a488fb40e58c3197f71535f2e6a5ce0d5f4077a37
 shell/Ui/TextField.qml	shell/Ui/TextField.qml	v4.6.1	46995b2b6f1d47686483c71e6e216ffa16f0101e702a9de3f5c6d2c02ff772d4
 shell/Ui/Toggle.qml	shell/Ui/Toggle.qml	v4.6.1	d3f16d42d64249363e4b80c1d7c6f3513344a8fd98d645fbe41e74dc5bf12b5f
 shell/Ui/ToggleSwitch.qml	shell/Ui/ToggleSwitch.qml	v4.6.1	d4495460a937a13afc045f6997eb931aebc7537d213f8c84d3360cb75227c04d
