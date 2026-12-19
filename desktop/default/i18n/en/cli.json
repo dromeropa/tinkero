@@ -133,6 +133,7 @@
   "lock.unlockedTimeout": "The session was left unlocked (the shell did not secure the session within %1ms).",
   "monitor.laptopDisabled": "Laptop display disabled",
   "monitor.laptopEnabled": "Laptop display enabled",
+  "monitor.needsDdcutil": "The brightness of an external monitor is changed with it.",
   "monitor.noExternalForMirror": "No external monitors found for mirror",
   "monitor.noLaptopDisplay": "No laptop display found",
   "monitor.noLaptopToMirror": "No laptop monitor found to mirror",

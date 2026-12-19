@@ -23,6 +23,10 @@ On a machine with Tinkero 4.0.4: `tinkero-provision --remove`, then `sudo dnf re
 - Hold what was chosen and own it. A new Omarchy release creates no work.
 - The default agent is part of the desktop: it customizes it and builds plugins for it.
 
+## Web searches of Pi
+
+Tinkero gives the agent Pi, if you install it, a web search. Pi sends its web searches to [Exa](https://exa.ai), without an account, unless `SEARXNG_URL`, `TAVILY_API_KEY`, `BRAVE_API_KEY` or `EXA_API_KEY` names another service.
+
 ## Branding
 
 Nothing on screen says Omarchy, apart from the attribution. The mark and the wordmark are Tinkero's, still placeholders, and live in `branding/`. Commands, paths and plugin ids keep Omarchy's names, because they are identifiers. Tinkero says that it is built on Omarchy in the About screen, in every plugin's author line and here.

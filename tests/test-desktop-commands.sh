@@ -142,6 +142,14 @@ for p in $(jq -r '.[].packages[]' "$D/default/input-methods/presets.json"); do
   if grep -q "^$p"$'\tdnf\t' "$ROOT/distro/fedora/pkgmap.tsv"; then ok "setup-input: $p is on the name map"; else not_ok "setup-input: $p is on the name map"; fi
 done
 
+# --- what is not held is not named either
+assert_eq "$(grep -rl 'browser-prewarm' "$D" "$ROOT"/{bin,provision,session,systemd} | paste -sd' ')" "" "nothing stops a hidden browser that nothing starts"
+lacks "$(cat "$D/default/agents/skills/omarchy-make-theme/SKILL.md")" "keyboard" "the theme skill promises no keyboard colours"
+assert_eq "$(find "$D" -name 'keyboard.rgb*')" "" "and no theme or template has any"
+# what leaves the computer without being asked is said where a person reads first
+assert_contains "$(cat "$D/default/agents/pi/lib/web-search.ts")" "https://mcp.exa.ai/mcp" "Pi's web search asks Exa"
+assert_contains "$(tr '\n' ' ' < "$ROOT/README.md")" "Pi sends its web searches to [Exa]" "README: and it says so"
+
 # --- names built at run time
 for f in "$R"/omarchy-agent-usage-*; do [[ ${f##*/} == *-update ]] || readers+="${f##*-} "; done
 assert_eq "$readers" "agy claude codex copilot cursor grok muse opencode qwen " "usage readers: those of the agents offered"
@@ -200,6 +208,17 @@ if [[ -e /usr/share/omarchy-platform ]]; then ok "platform: skipped, the folder 
   out=$(BINDS=$'bindd\n\tmodmask: 64\n\tsubmap: \n\tkey: T\n\tkeycode: 0\n\tcatchall: false\n\tdescription: Terminal here\n\tdispatcher: exec\n\targ: foot\n' omarchy-menu-keybindings --print 2>&1); rc=$?
   assert_eq "$rc" 0 "menu-keybindings, no platform folder: succeeds"; assert_contains "$out" "Terminal here" "menu-keybindings, no platform folder: lists a binding"
 fi
+# an external monitor without ddcutil, which is only recommended: the change says so, once a session, and reading does not
+stub omarchy-notification-send; newhome; rm -rf "$d/run"; mkdir "$d/run"
+omarchy-brightness-display --monitor DP-1 >/dev/null 2>&1; rc=$?; assert_eq "$rc:$(cat "$LOG")" "1:" "brightness, no ddcutil: reading fails and says nothing"
+omarchy-brightness-display --monitor DP-1 +5% >/dev/null 2>&1; rc=$?; assert_eq "$rc" 1 "brightness, no ddcutil: the key changes nothing"
+assert_contains "$(cat "$LOG")" "ddcutil is not installed" "brightness, no ddcutil: and says what is missing"
+omarchy-brightness-display --monitor DP-1 +5% >/dev/null 2>&1; omarchy-brightness-display --no-osd --monitor DP-2 40% >/dev/null 2>&1
+assert_eq "$(grep -c omarchy-notification-send "$LOG")" 1 "brightness, no ddcutil: once"
+stub ddcutil 'exit 1'; newhome; rm -rf "$d/run"; mkdir "$d/run"; omarchy-brightness-display --monitor DP-1 +5% >/dev/null 2>&1
+assert_contains "$(cat "$LOG")" "ddcutil" "brightness, a monitor that does not answer: it was asked"
+lacks "$(cat "$LOG")" "omarchy-notification-send" "brightness, a monitor that does not answer: ddcutil is not missing"
+rm "$d/bin/"{ddcutil,omarchy-notification-send}
 if (($(find "$R" -type f | wc -l) <= 292)); then ok "desktop/bin holds at most 292 commands"; else not_ok "desktop/bin holds at most 292 commands"; fi
 
 # --- the lock screen's fingerprint file (patch 0011)

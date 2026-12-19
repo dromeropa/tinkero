@@ -109,6 +109,15 @@ exec {lock_fd}>"${XDG_RUNTIME_DIR:-/tmp}/omarchy-brightness-display.lock"
 flock -n "$lock_fd" || exit 0
 
 if use_ddc_display; then
+  if omarchy-cmd-missing ddcutil; then
+    # Said once a session: the key repeats, and the answer stays the same.
+    told="${XDG_RUNTIME_DIR:-/tmp}/omarchy-brightness-display.no-ddcutil"
+    if [[ ! -e $told ]]; then
+      : >"$told"
+      omarchy-notification-send "$(omarchy-i18n capture.notInstalled ddcutil)" "$(omarchy-i18n monitor.needsDdcutil)"
+    fi
+    exit 1
+  fi
   brightness="$(omarchy-brightness-display-ddc "$monitor" "$step")" || exit 1
   (( no_osd )) || omarchy-osd -i brightness -p "$brightness"
 elif ! use_backlight_display; then
