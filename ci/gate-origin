@@ -1,0 +1,21 @@
+#!/bin/bash
+# gate-origin DESKTOP: every row of DESKTOP/origin.tsv names a file that is still
+# there, and no path has two rows. A file without a row is fine (Tinkero's own).
+set -euo pipefail
+export LC_ALL=C
+[[ $# -eq 1 ]] || { echo "usage: gate-origin DESKTOP" >&2; exit 2; }
+dir=$1; tsv=$dir/origin.tsv; rc=0
+[[ -f $tsv ]] || { echo "FAIL: no origin.tsv in $dir"; exit 2; }
+declare -A seen=()
+while IFS=$'\t' read -r path _; do
+  [[ -z $path || $path == '#'* ]] && continue
+  if [[ -n ${seen[$path]:-} ]]; then echo "FAIL: duplicate row: $path"; rc=1; fi
+  seen[$path]=1
+  if [[ $path == /* || /$path/ == */../* || /$path/ == */./* || /$path/ == *//* ]]; then
+    echo "FAIL: row path is not a plain relative path: $path"; rc=1; continue
+  fi
+  if [[ -L $dir/$path ]]; then echo "FAIL: row names a symlink: $path"; rc=1; continue; fi
+  if [[ ! -f $dir/$path ]]; then echo "FAIL: row without a file: $path"; rc=1; fi
+done < "$tsv"
+[[ $rc -eq 0 ]] && echo "PASS: every origin row has its file (${#seen[@]} rows)"
+exit $rc

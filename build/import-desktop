@@ -1,0 +1,201 @@
+#!/usr/bin/python3 -I
+"""import-desktop ARCHIVE TAG LIST [DESKTOP]
+
+Copy the files named in LIST (one path per line, relative to the archive's single
+top folder) out of the tar ARCHIVE into DESKTOP (default: desktop), and add one row
+per file to DESKTOP/origin.tsv: path, upstream path, TAG, sha256 at import.
+
+The archive is data. It is read member by member with tarfile and never extracted.
+All-or-nothing: everything is checked before the first byte is written, and a failed
+write removes whatever this run created.
+
+Exit 0 on success, 1 on a finding (nothing is written), 2 on bad usage.
+"""
+import hashlib
+import os
+import sys
+import tarfile
+
+HEADER = ("# path\tupstream path\ttag\tsha256 at import "
+          "(tab-separated, sorted by path; written by build/import-desktop)\n")
+
+
+OWN_NAMES = ("origin.tsv", "origin.tsv.tmp")
+
+
+class Finding(Exception):
+    pass
+
+
+def usage(msg):
+    print("import-desktop: " + msg, file=sys.stderr)
+    print("usage: import-desktop ARCHIVE TAG LIST [DESKTOP]", file=sys.stderr)
+    sys.exit(2)
+
+
+def read_list(path):
+    try:
+        with open(path, encoding="utf-8", newline="") as f:
+            text = f.read()
+    except (OSError, UnicodeDecodeError) as e:
+        usage("cannot read list %s: %s" % (path, e))
+    paths = text.split("\n")
+    if paths and paths[-1] == "":
+        paths.pop()
+    return paths
+
+
+def check_path(p, seen):
+    if not p or p.startswith("/"):
+        raise Finding("not a relative path: %r" % p)
+    if any(c in p for c in "\t\r\0"):
+        raise Finding("control character in path: %r" % p)
+    if any(part in ("", ".", "..") for part in p.split("/")):
+        raise Finding("path with an empty, . or .. part: %r" % p)
+    if p in seen:
+        raise Finding("listed twice: %s" % p)
+    if p in OWN_NAMES:
+        raise Finding("a name this tool keeps for itself: %s" % p)
+    seen.add(p)
+
+
+def check_prefixes(paths):
+    """A listed path may not be a folder another listed path lives in."""
+    s = set(paths)
+    for p in paths:
+        parts = p.split("/")
+        for i in range(1, len(parts)):
+            if "/".join(parts[:i]) in s:
+                raise Finding("listed as a file and as a folder: %s" % "/".join(parts[:i]))
+
+
+def read_archive(archive, paths):
+    """Return {path: (data, executable)} for every listed path, or raise Finding."""
+    try:
+        tf = tarfile.open(archive, "r|*")
+    except (OSError, tarfile.TarError) as e:
+        usage("cannot read archive %s: %s" % (archive, e))
+    wanted = set(paths)
+    found = {}
+    tops = set()
+    with tf:
+        for m in tf:
+            top, _, rest = m.name.rstrip("/").partition("/")
+            tops.add(top)
+            if len(tops) > 1:
+                raise Finding("the archive has more than one top folder")
+            if rest not in wanted:
+                continue
+            if rest in found:
+                raise Finding("in the archive twice: %s" % rest)
+            if not m.isreg():
+                raise Finding("not a regular file in the archive: %s" % rest)
+            data = tf.extractfile(m).read()
+            found[rest] = (data, bool(m.mode & 0o100))
+    for p in paths:
+        if p not in found:
+            raise Finding("not in the archive: %s" % p)
+    return found
+
+
+def read_origin(desktop):
+    rows = []
+    path = os.path.join(desktop, "origin.tsv")
+    if not os.path.exists(path):
+        return rows
+    with open(path, encoding="utf-8", newline="") as f:
+        for line in f.read().split("\n"):
+            if line and not line.startswith("#"):
+                rows.append(line.split("\t"))
+    return rows
+
+
+def check_targets(desktop, paths, rows):
+    old = {r[0] for r in rows}
+    for p in paths:
+        if p in old:
+            raise Finding("already has a row in origin.tsv: %s" % p)
+        parts = p.split("/")
+        for i in range(1, len(parts) + 1):
+            q = os.path.join(desktop, *parts[:i])
+            if i < len(parts):
+                if os.path.lexists(q) and (os.path.islink(q) or not os.path.isdir(q)):
+                    raise Finding("a parent is not a folder: %s" % q)
+            elif os.path.lexists(q):
+                raise Finding("already exists: %s" % q)
+
+
+def write_all(desktop, tag, paths, files, rows):
+    made_files, made_dirs = [], []
+    try:
+        for p in paths:
+            data, exe = files[p]
+            target = os.path.join(desktop, *p.split("/"))
+            parent = os.path.dirname(target)
+            missing = []
+            while parent and not os.path.isdir(parent):
+                missing.append(parent)
+                parent = os.path.dirname(parent)
+            for d in reversed(missing):
+                os.mkdir(d)
+                made_dirs.append(d)
+            fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o755 if exe else 0o644)
+            made_files.append(target)
+            with os.fdopen(fd, "wb") as f:
+                f.write(data)
+            os.chmod(target, 0o755 if exe else 0o644)
+        for p in paths:
+            rows.append([p, p, tag, hashlib.sha256(files[p][0]).hexdigest()])
+        rows.sort(key=lambda r: r[0].encode("utf-8"))
+        origin = os.path.join(desktop, "origin.tsv")
+        tmp = origin + ".tmp"
+        made_files.append(tmp)
+        with open(tmp, "w", encoding="utf-8", newline="") as f:
+            f.write(HEADER)
+            for r in rows:
+                f.write("\t".join(r) + "\n")
+        os.replace(tmp, origin)
+        made_files.pop()
+        made_files.append(origin)
+    except BaseException:
+        for f in reversed(made_files):
+            try:
+                os.unlink(f)
+            except OSError:
+                pass
+        for d in reversed(made_dirs):
+            try:
+                os.rmdir(d)
+            except OSError:
+                pass
+        raise
+
+
+def main(argv):
+    if len(argv) not in (3, 4):
+        usage("expected 3 or 4 arguments")
+    archive, tag, listfile = argv[:3]
+    desktop = argv[3] if len(argv) == 4 else "desktop"
+    if not tag or "\t" in tag or "\n" in tag:
+        usage("bad tag")
+    paths = read_list(listfile)
+    if not paths:
+        usage("the list is empty")
+    try:
+        seen = set()
+        for p in paths:
+            check_path(p, seen)
+        check_prefixes(paths)
+        files = read_archive(archive, paths)
+        rows = read_origin(desktop)
+        check_targets(desktop, paths, rows)
+        write_all(desktop, tag, paths, files, rows)
+    except (Finding, OSError, UnicodeError, tarfile.TarError, EOFError) as e:
+        print("FAIL: " + str(e), file=sys.stderr)
+        return 1
+    print("imported %d file(s) into %s" % (len(paths), desktop))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
