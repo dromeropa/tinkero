@@ -49,6 +49,8 @@ Item {
   property bool pendingStayAwakePersist: false
   property bool idledThisCycle: false
   property bool screensaverStartedThisCycle: false
+  // Input in the launch grace, which is judged when the grace ends.
+  property bool inputDuringLaunch: false
   property string lastEvent: "starting"
   property string lastEventAt: ""
   // Apps holding org.freedesktop.ScreenSaver inhibits. They suppress idle like
@@ -107,6 +109,7 @@ Item {
     logEvent("idle-cycle-start", "screensaver=" + root.screensaverTimeoutSeconds + " lock=" + root.lockTimeoutSeconds)
     root.idledThisCycle = true
     root.screensaverStartedThisCycle = false
+    root.inputDuringLaunch = false
 
     // Set this cycle's deadlines once: a bound interval would restart a pending
     // timer from the moment shell.json changes, locking early or late.
@@ -139,12 +142,25 @@ Item {
     root.screensaverStartedThisCycle = false
   }
 
+  // Hyprland also ends the idle state when no one touched anything: a layer that held the keyboard
+  // goes away, as a crashed screensaver does, or a window opens. Only input means the user is back,
+  // or a screensaver that keeps crashing would put the lock off for ever.
+  function userIsBack() {
+    return root.inputDuringLaunch || (!idleMonitor.isIdle && !inputMonitor.isIdle)
+  }
+
   function handleActiveSignal() {
     if (!root.idledThisCycle) return
+
+    if (!userIsBack()) {
+      logEvent("idle-monitor-active", "no input, cycle remains armed")
+      return
+    }
 
     // Starting the screensaver can make the compositor report activity, so the
     // launch grace ignores it.
     if (root.screensaverStartedThisCycle && screensaverLaunchGraceTimer.running) {
+      root.inputDuringLaunch = true
       logEvent("idle-monitor-active", "screensaver cycle remains armed")
       return
     }
@@ -160,7 +176,7 @@ Item {
 
   function handleScreensaverExited() {
     // Closing while the user is active is a dismissal, even inside the launch grace.
-    if (root.idleEnabled && root.idledThisCycle && root.screensaverStartedThisCycle && !idleMonitor.isIdle) {
+    if (root.idleEnabled && root.idledThisCycle && root.screensaverStartedThisCycle && userIsBack()) {
       cancelIdleCycle("screensaver-dismissed")
     }
   }
@@ -181,6 +197,7 @@ Item {
       stayAwakeStatePath: root.stayAwakeStatePath,
       appInhibitors: root.appInhibitors,
       idle: idleMonitor.isIdle,
+      inputIdle: inputMonitor.isIdle,
       inIdleCycle: root.idledThisCycle,
       screensaverStarted: root.screensaverStartedThisCycle,
       screensaver: root.screensaverTimeoutSeconds,
@@ -280,6 +297,15 @@ Item {
     }
   }
 
+  // Input alone, whatever inhibits idling. Its short timeout keeps it idle before a cycle starts.
+  IdleMonitor {
+    id: inputMonitor
+    enabled: root.idleEnabled && root.idleTimersEnabled
+    timeout: 1
+    respectInhibitors: false
+    onIsIdleChanged: if (!isIdle) root.handleActiveSignal()
+  }
+
   Timer {
     id: idleMonitorRearmTimer
     interval: 150
@@ -298,7 +324,7 @@ Item {
     onTriggered: {
       if (!root.idleEnabled || !root.idledThisCycle || !root.lockEnabled) return
       // A deadline inside the launch grace must not lock a user who is already back.
-      if (root.screensaverStartedThisCycle && screensaverLaunchGraceTimer.running && !idleMonitor.isIdle) root.userReturned()
+      if (root.screensaverStartedThisCycle && screensaverLaunchGraceTimer.running && root.userIsBack()) root.userReturned()
       else root.lockSystem("lock-timeout")
     }
   }
@@ -308,7 +334,7 @@ Item {
     interval: 3000
     repeat: false
     onTriggered: {
-      if (root.idleEnabled && root.idledThisCycle && root.screensaverStartedThisCycle && !idleMonitor.isIdle) root.userReturned()
+      if (root.idleEnabled && root.idledThisCycle && root.screensaverStartedThisCycle && root.userIsBack()) root.userReturned()
     }
   }
 

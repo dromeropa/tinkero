@@ -153,6 +153,23 @@ found=$(XDG_DATA_DIRS=$d/icons-data bash -c "$scan")
 assert_contains "$found" "AdwaitaLegacy/48x48/legacy/web-browser.png" "icons: the largest of Adwaita's older icons is found"
 lacks "$found" "zoom" "icons: and an action icon is still not"
 
+# --- idle: the lock comes on time whatever the screensaver does
+cycle() { node "$ROOT/tests/fixtures/idle-cycle.js" "$S/plugins/services/idle/Service.qml" "$@"; }
+on_time="screensaver@150 lock@300"
+assert_eq "$(cycle idle +200)" "$on_time" "idle: a screensaver that never ends is followed by the lock"
+assert_eq "$(cycle idle exit:127 +200)" "$on_time" "idle: so is a missing one"
+assert_eq "$(cycle idle exit:1 +200)" "$on_time" "idle: so is one that is turned off"
+assert_eq "$(cycle idle +10 resume exit:139 +200)" "$on_time" "idle: so is one that crashes, though Hyprland reports activity when its layer goes"
+assert_eq "$(cycle idle +10 exit:139 resume +200)" "$on_time" "idle: in either order"
+assert_eq "$(cycle idle +1 resume exit:139 +200)" "$on_time" "idle: and just after it started"
+assert_eq "$(cycle idle +10 resume +200)" "$on_time" "idle: activity that no input made does not end the screensaver"
+assert_eq "$(cycle idle +10 input exit:0 +200)" "screensaver@150 screensaverStop@160 wake@160" "idle: a key ends the cycle, and nothing locks"
+assert_eq "$(cycle idle +10 input +200)" "screensaver@150 screensaverStop@160 wake@160" "idle: input the screensaver does not see stops it"
+assert_eq "$(cycle idle +1 input exit:0 +200)" "screensaver@150 wake@151" "idle: a key in the first seconds does too"
+assert_eq "$(cycle idle +1 input +200)" "screensaver@150 screensaverStop@153 wake@153" "idle: and so does input it does not see"
+assert_eq "$(cycle idle +1 input +1 pause +200)" "screensaver@150 screensaverStop@153 wake@153" "idle: even a single touch"
+assert_eq "$(cycle idle +10 resume exit:139 +20 input +200)" "screensaver@150 screensaverStop@180 wake@180" "idle: after a crash, the user coming back still ends the cycle"
+
 # --- backgrounds: what the desktop shows for the link, run as the panel runs it
 # resolve TARGET [BACKGROUND...]: the answer for a link at TARGET and a theme with these
 resolve() {
