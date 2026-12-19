@@ -1,14 +1,12 @@
 #!/bin/bash
 
 # omarchy:summary=Launch the default coding agent in a terminal
-# omarchy:args=[--inline] [--pick] [--local-model <recipe>] [--agent <id>] [--provider <fireworks|openrouter|deepseek|minimax|synthetic|zai>] [--session <id>|--continue] [--app-id=<app-id>]
+# omarchy:args=[--inline] [--pick] [--agent <id>] [--provider <fireworks|openrouter|deepseek|minimax|synthetic|zai>] [--session <id>|--continue] [--app-id=<app-id>]
 # omarchy:examples=omarchy agent | omarchy agent --inline | omarchy agent --agent codex | omarchy agent --provider fireworks
 
 inline=false
 pick=false
 check_only=false
-use_local=false
-local_model=""
 agent_override=""
 provider=""
 session=""
@@ -33,11 +31,6 @@ while (($#)); do
     --check)
       check_only=true
       shift
-      ;;
-    --local-model)
-      use_local=true
-      local_model=${2:?--local-model needs a recipe id}
-      shift 2
       ;;
     --agent)
       agent_override=${2:?--agent needs an agent id}
@@ -100,25 +93,6 @@ fi
 # the panel's sign-in saves its key.
 [[ -n $provider ]] && agent=opencode
 
-# A default of "local" is the local model. It opens in pi, as --local-model
-# does whatever the default agent is: the agents panel launches a model
-# whether or not a default was chosen. An agent asked for by name is opened
-# as asked.
-if [[ $agent == "local" ]]; then
-  use_local=true
-  agent=pi
-  # The model the default pins, unless it's since been removed from this
-  # machine; a paired machine's is that machine's to answer for.
-  pinned=$(cat "$HOME/.config/omarchy/defaults/local-model" 2>/dev/null)
-  if [[ -z $local_model && -n $pinned ]]; then
-    if [[ $pinned == */* ]] || omarchy-models status --json 2>/dev/null | jq -e --arg recipe "$pinned" '.models[$recipe]' >/dev/null; then
-      local_model=$pinned
-    fi
-  fi
-elif [[ $use_local == "true" ]]; then
-  agent=pi
-fi
-
 # Omarchy ships without a default, so there is nothing to launch until one is
 # picked. --pick offers the choice instead of the error, which is what the
 # keybinding wants: a keypress that opens nothing explains nothing.
@@ -137,9 +111,7 @@ if [[ -z $agent ]]; then
   exit 1
 fi
 
-# OpenClaw's launcher sets OpenClaw up when the package became the seed before
-# this user's OpenClaw moved, so with the package a missing command is its to fix.
-if [[ $check_only != "true" ]] && omarchy-cmd-missing "$agent" && ! { [[ $agent == "openclaw" ]] && omarchy-pkg-present openclaw; }; then
+if [[ $check_only != "true" ]] && omarchy-cmd-missing "$agent"; then
   # An agent you still have a sign-in for can be missing its CLI: removed, or
   # signed in to on another machine and copied over. Launching it installs the
   # CLI first and then opens as asked, in this terminal or a floating one.
@@ -157,7 +129,7 @@ if [[ $check_only != "true" ]] && omarchy-cmd-missing "$agent" && ! { [[ $agent 
 fi
 
 # Agents launched from the keybinding or menu run unattended, so each one starts
-# with its own spelling of "don't stop to ask". Pi and Ori have none to skip.
+# with its own spelling of "don't stop to ask". Pi has none to skip.
 resume_supported=false
 case "$agent" in
 opencode)
@@ -206,15 +178,6 @@ grok)
   command=(grok --permission-mode bypassPermissions)
   [[ -n ${prompt:-} ]] && command+=(-- "$prompt")
   ;;
-openclaw)
-  # The launcher owns onboarding and the gateway dance: OpenClaw's terminal UI
-  # must attach to the running gateway (the embedded `openclaw chat` refuses to
-  # start while the gateway owns the state directory). It has no permission
-  # prompts to skip, and --message seeds the session while keeping it
-  # interactive.
-  command=(omarchy-launch-openclaw --tui)
-  [[ -n ${prompt:-} ]] && command+=(--message "$prompt")
-  ;;
 codex)
   resume_supported=true
   if [[ -n $session ]]; then
@@ -234,13 +197,6 @@ cursor-agent)
   command=(cursor-agent --yolo --trust)
   [[ -n ${prompt:-} ]] && command+=(agent -- "$prompt")
   ;;
-hermes)
-  if [[ -n ${prompt:-} ]]; then
-    command=(env -u HERMES_SESSION_SOURCE hermes chat --yolo --tui "--query=$prompt")
-  else
-    command=(hermes --yolo)
-  fi
-  ;;
 muse)
   # --approval-mode never skips the tool prompts but keeps Muse's own sandbox.
   command=(muse --approval-mode never)
@@ -249,13 +205,6 @@ muse)
 omp)
   command=(omp --auto-approve)
   [[ -n ${prompt:-} ]] && command+=(-- "$prompt")
-  ;;
-ori)
-  # Ori is a harness launcher, and `ori code` is the agent it runs itself.
-  # A prompt alone means one headless turn there, printed after the turn ends,
-  # so --interactive is what seeds the session with it and keeps the window.
-  command=(ori code)
-  [[ -n ${prompt:-} ]] && command+=(--interactive --prompt "$prompt")
   ;;
 pi)
   resume_supported=true
@@ -267,54 +216,10 @@ pi)
   fi
   [[ -n ${prompt:-} ]] && command+=("$prompt")
   ;;
-kimi)
-  # --prompt is non-interactive print mode only; it cannot combine with --yolo.
-  if [[ -n ${prompt:-} ]]; then
-    command=(kimi --prompt "$prompt")
-  else
-    command=(kimi --yolo)
-  fi
-  ;;
 qwen)
   # Bind the value so a prompt starting with a dash stays literal.
   command=(qwen --yolo)
   [[ -n ${prompt:-} ]] && command+=("--prompt-interactive=$prompt")
-  ;;
-dsh)
-  # The browser UI has no prompt option, and the headless profile would run the
-  # prompt with full access in a window that closes with its answer, so a
-  # prompt goes to the clipboard below instead.
-  command=(env DSH_PERMISSION_MODE=danger-full-access dsh web)
-  prompt_via_clipboard="DeepSeek Harness"
-  ;;
-mcode)
-  # The TUI has no no-approval flag; permission options belong to exec mode.
-  command=(mcode)
-  [[ -n ${prompt:-} ]] && command+=(-- "$prompt")
-  ;;
-freebuff)
-  # Freebuff takes no starting prompt and asks no tool permissions, so a
-  # prompt goes to the clipboard below instead.
-  command=(freebuff)
-  prompt_via_clipboard="Freebuff"
-  ;;
-kilo)
-  # Kilo is built on OpenCode and shares its flags. Bind the prompt so one
-  # starting with a dash stays literal.
-  resume_supported=true
-  command=(kilo --auto)
-  if [[ -n $session ]]; then
-    command+=(--session "$session")
-  elif [[ $continue_last == "true" ]]; then
-    command+=(--continue)
-  fi
-  [[ -n ${prompt:-} ]] && command+=("--prompt=$prompt")
-  ;;
-devin)
-  # A bare positional is a path that opens Devin Desktop, so the prompt
-  # always follows --, which starts an interactive session with it.
-  command=(devin --permission-mode dangerous --respect-workspace-trust false)
-  [[ -n ${prompt:-} ]] && command+=(-- "$prompt")
   ;;
 amp)
   # Amp takes its first interactive message from piped input; a positional
@@ -338,35 +243,6 @@ fi
 
 if [[ $check_only == "true" ]]; then
   exit 0
-fi
-
-# A model that is set up but not running, as one opened from its launcher may
-# be, is started first, in the terminal the agent will have: loading takes a
-# minute or so, and omarchy-models-warmup puts on a show for it there. So
-# a launch from outside a terminal reruns itself inside one. A model on a
-# paired machine is that machine's to start.
-if [[ $use_local == "true" && $local_model != */* ]]; then
-  local_state=$(omarchy-models status --json 2>/dev/null | jq -r --arg recipe "$local_model" '
-    (if $recipe == "" then .last // "" else $recipe end) as $recipe
-    | .models[$recipe] // empty | "\(.unit)/\(.sub_state)"' 2>/dev/null)
-  if [[ -n $local_state && $local_state != "active/running" ]]; then
-    if [[ $inline == "true" ]]; then
-      omarchy-models-warmup ${local_model:+"$local_model"} || exit 1
-    else
-      exec omarchy-launch-tui --app-id="$app_id" omarchy-agent --inline "${launch_args[@]}"
-    fi
-  fi
-fi
-
-# A local model points pi at the model `omarchy models use` runs, through a
-# launch-time overlay Omarchy owns, never by editing pi's own config.
-if [[ $use_local == "true" ]]; then
-  mapfile -t overlay < <(omarchy-models overlay pi ${local_model:+"$local_model"})
-  if (( ${#overlay[@]} != 3 )); then
-    omarchy-notification-send -u critical "$(omarchy-i18n agents.localMissing)" "$(omarchy-i18n agents.localMissingBody)"
-    exit 1
-  fi
-  command+=(--extension "${overlay[0]}" --provider "${overlay[1]}" --model "${overlay[2]}")
 fi
 
 # --provider starts the session on one of the provider's models, passed at
@@ -410,15 +286,6 @@ if [[ -n $provider ]]; then
     model=$(jq -nc --arg model "$provider_id/$provider_model" '{model: $model}')
     command=(env "OPENCODE_CONFIG_CONTENT=$model" "${command[@]}" --standalone)
   fi
-fi
-
-# An agent with no way to take a starting prompt still opens, with the prompt
-# on the clipboard to paste as its first message, so a prompted launch from the
-# agents panel or a crash report is not lost.
-if [[ -n ${prompt:-} && -n ${prompt_via_clipboard:-} ]]; then
-  printf '%s' "$prompt" | wl-copy
-  omarchy-notification-send -g 󰅇 "$(omarchy-i18n agents.promptOnClipboard "$prompt_via_clipboard")" \
-    "$(omarchy-i18n agents.promptOnClipboardBody)"
 fi
 
 # A new session uses the current selection rather than its parent's account

@@ -1,21 +1,9 @@
 # Baseline written by './dev baseline'. Entries may only be removed, never added by hand.
 # Most are work owed by a later plan; a few are permanent (comment-only mentions). See the audit.
-usr/bin/omarchy-agent-account-add:omarchy-done
-usr/bin/omarchy-agent-account-add:omarchy-install-ai-cli
-usr/bin/omarchy-agent-account-add:omarchy-install-chromium-claude
-usr/bin/omarchy-agent-make:omarchy-games-vibes-launch
-usr/bin/omarchy-agent-usage-qwen:omarchy-models
-usr/bin/omarchy-agent:omarchy-install-ai-cli
-usr/bin/omarchy-agent:omarchy-launch-openclaw
-usr/bin/omarchy-agent:omarchy-models
-usr/bin/omarchy-agent:omarchy-models-warmup
 usr/bin/omarchy-apply-lock:usr/share/omarchy/default/systemd/system-sleep/fprintd-resume
 usr/bin/omarchy-apply-lock:usr/share/omarchy/default/systemd/system/fprintd.service.d/10-stop-timeout.conf
 usr/bin/omarchy-brightness-display:omarchy-brightness-display-apple
 usr/bin/omarchy-brightness-display:omarchy-hyprland-monitor-focused-apple
-usr/bin/omarchy-default-agent:omarchy-install-ai-cli
-usr/bin/omarchy-default-agent:omarchy-install-hermes-cli
-usr/bin/omarchy-default-agent:omarchy-install-openclaw-cli
 usr/bin/omarchy-default-browser:omarchy-install-browser
 usr/bin/omarchy-default-browser:omarchy-install-browser-extensions
 usr/bin/omarchy-default-editor:omarchy-install-editor-emacs
@@ -161,7 +149,6 @@ usr/share/omarchy/default/omarchy/omarchy-menu.jsonc:omarchy-icons-switcher
 usr/share/omarchy/default/omarchy/omarchy-menu.jsonc:omarchy-icons-update
 usr/share/omarchy/default/omarchy/omarchy-menu.jsonc:omarchy-install-ai-chatgpt
 usr/share/omarchy/default/omarchy/omarchy-menu.jsonc:omarchy-install-ai-claude
-usr/share/omarchy/default/omarchy/omarchy-menu.jsonc:omarchy-install-ai-cli
 usr/share/omarchy/default/omarchy/omarchy-menu.jsonc:omarchy-install-ai-herdr
 usr/share/omarchy/default/omarchy/omarchy-menu.jsonc:omarchy-install-ai-hermes
 usr/share/omarchy/default/omarchy/omarchy-menu.jsonc:omarchy-install-ai-openclaw
@@ -282,7 +269,6 @@ usr/share/omarchy/install/user/hardware/asus/fix-audio-mixer.sh:omarchy-hw-asus-
 usr/share/omarchy/install/user/hardware/asus/fix-mic.sh:omarchy-hw-asus-rog
 usr/share/omarchy/shell/plugins/README.md:omarchy-dock
 usr/share/omarchy/shell/plugins/README.md:omarchy-setup-security-fingerprint-enroll
-usr/share/omarchy/shell/plugins/agents/Panel.qml:omarchy-install-ai-cli
 usr/share/omarchy/shell/plugins/agents/Panel.qml:omarchy-models
 usr/share/omarchy/shell/plugins/agents/README.md:omarchy-models
 usr/share/omarchy/shell/plugins/clipboard/capture.sh:omarchy-language
