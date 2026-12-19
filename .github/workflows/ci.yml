@@ -31,7 +31,7 @@ jobs:
           tests/run tests/lib.sh tests/test-*.sh tests/fixtures/make-root.sh install.sh tests/fixtures/make-payload.sh
           desktop/bin/omarchy-pkg-add desktop/bin/omarchy-pkg-drop desktop/bin/omarchy-pkg-missing desktop/bin/omarchy-pkg-present
           desktop/bin/omarchy-setup-security-fingerprint desktop/bin/omarchy-remove-security-fingerprint
-          desktop/bin/omarchy-install-ai-cli
+          desktop/bin/omarchy-install-ai-cli desktop/bin/omarchy-version
           distro/fedora/lib/pkg.sh
           distro/fedora/specs/srpm.sh build/tinkero-copr bin/tinkero-* distro/fedora/bin/*
       - name: Unit tests

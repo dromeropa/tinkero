@@ -10,10 +10,9 @@
 
 LOGO_FILE="$HOME/.config/omarchy/branding/about.txt"
 FIT_FILE="$HOME/.local/state/omarchy/windows/about.fit"
-OMARCHY_FASTFETCH_DIR=/etc/fastfetch
-# Without a runtime directory there is nowhere private to put the translated
-# copy, so the untranslated config runs as it is.
-ABOUT_CONFIG=${XDG_RUNTIME_DIR:+$XDG_RUNTIME_DIR/omarchy/about-fastfetch.jsonc}
+# The package installs no /etc/fastfetch/config.jsonc, which would change
+# fastfetch for every session on this computer.
+ABOUT_CONFIG=/usr/share/tinkero/fastfetch/config.jsonc
 
 # The logo block in the fastfetch config. The fit below reproduces this layout to
 # size the window, and the sheen has to repaint the very cells fastfetch drew the
@@ -39,9 +38,8 @@ source omarchy-branding-about-animation
 
 # A user's own fastfetch config can relocate or restyle the logo in ways this
 # measurement cannot see, so leave sizing to the float rule in that case. It can
-# sit in any of several directories fastfetch searches ahead of Omarchy's own, so
-# ask fastfetch for that order rather than keep a copy here for its next release
-# to outdate.
+# sit in any of several directories fastfetch searches, so ask fastfetch for them
+# rather than keep a copy here for its next release to outdate.
 custom_fastfetch_config() {
   local directory listed=false
 
@@ -50,7 +48,6 @@ custom_fastfetch_config() {
   while IFS= read -r directory; do
     listed=true
     directory=${directory% (\*)}
-    [[ ${directory%/} == "$OMARCHY_FASTFETCH_DIR" ]] && return 1
     [[ -f ${directory%/}/config.jsonc ]] && return 0
   done < <(fastfetch --list-config-paths 2>/dev/null)
 
@@ -67,86 +64,12 @@ display_columns() {
   LC_ALL=C.UTF-8 wc -L
 }
 
-# A section heading as the config draws it: the title centred in the 52 columns
-# between the box corners.
-about_heading() {
-  local title=$1 width left right
-  width=$(printf '%s' "$title" | display_columns)
-  left=$(( (52 - width + 1) / 2 ))
-  right=$(( 52 - width - left ))
-  (( left > 0 )) || left=1
-  (( right > 0 )) || right=1
-  printf '\e[90m┌%s%s%s┐' "$(printf '─%.0s' $(seq "$left"))" "$title" "$(printf '─%.0s' $(seq "$right"))"
-}
-
-# fastfetch has no translations of its own, so the About box runs from a copy of
-# Omarchy's config with its section headings and keys in the current language.
-# Rows the copy does not recognise, as after a user edit, stay as they are.
-write_about_config() {
-  local headings keys language_file language="en" candidate stamp_file stamp
-
-  [[ -n $ABOUT_CONFIG ]] || return 0
-
-  language_file=${OMARCHY_LANGUAGE_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/language}
-  if [[ -f $language_file ]]; then
-    candidate=""
-    read -r candidate <"$language_file" || true
-    candidate=${candidate//[[:space:]]/}
-    if [[ $candidate =~ ^[a-z]{2,3}(-[A-Za-z]{2})?$ && -f $OMARCHY_PATH/default/i18n/$candidate/cli.json ]]; then
-      language=$candidate
-    fi
-  fi
-
-  # The shipped /etc/fastfetch/config.jsonc is already in English, so English
-  # needs no translated copy at all.
-  if [[ $language == "en" ]]; then
-    rm -f "$ABOUT_CONFIG" "$ABOUT_CONFIG.stamp"
-    return 0
-  fi
-
-  stamp_file="$ABOUT_CONFIG.stamp"
-  stamp=$(printf '%s\n' "$language"; stat -c '%y:%s' \
-    "$OMARCHY_FASTFETCH_DIR/config.jsonc" \
-    "$OMARCHY_PATH/default/i18n/$language/cli.json" \
-    "$OMARCHY_PATH/default/i18n/en/cli.json" 2>/dev/null || true)
-  if [[ -f $ABOUT_CONFIG && -f $stamp_file && $(<"$stamp_file") == "$stamp" ]]; then
-    return 0
-  fi
-
-  headings=$(jq -n \
-    --arg hardware "$(about_heading Hardware)" --arg hardware_to "$(about_heading "$(omarchy-i18n about.hardware)")" \
-    --arg software "$(about_heading Software)" --arg software_to "$(about_heading "$(omarchy-i18n about.software)")" \
-    --arg age "$(about_heading "Age / Uptime / Update")" --arg age_to "$(about_heading "$(omarchy-i18n about.ageUptimeUpdate)")" \
-    '{($hardware): $hardware_to, ($software): $software_to, ($age): $age_to}')
-  keys=$(jq -n \
-    --arg age "$(omarchy-i18n about.osAge)" --arg uptime "$(omarchy-i18n about.uptime)" --arg update "$(omarchy-i18n about.update)" \
-    '{"OS Age": $age, "Uptime": $uptime, "Update": $update}')
-
-  mkdir -p "${ABOUT_CONFIG%/*}"
-  if jq --argjson headings "$headings" --argjson keys "$keys" '
-    .modules |= map(
-      if type == "object" and .type == "custom" and $headings[.format] then .format = $headings[.format]
-      elif type == "object" and (.key // "" | test("^\\S+ ")) then
-        (.key | capture("^(?<icon>\\S+) (?<label>.+)$")) as $k
-        | if $keys[$k.label] then .key = "\($k.icon) \($keys[$k.label])" else . end
-      else . end
-    )' "$OMARCHY_FASTFETCH_DIR/config.jsonc" >"$ABOUT_CONFIG.new"
-  then
-    mv "$ABOUT_CONFIG.new" "$ABOUT_CONFIG"
-    printf '%s\n' "$stamp" >"$stamp_file"
-  else
-    # fastfetch reads JSONC; jq does not, so a comment or trailing comma ends
-    # here, and the untranslated config runs rather than an empty copy.
-    rm -f "$ABOUT_CONFIG.new" "$ABOUT_CONFIG" "$stamp_file"
-  fi
-}
-
-# A user's own fastfetch config runs as it is; otherwise the translated copy does.
+# A user's own fastfetch config runs as it is; otherwise Tinkero's does.
 about_fastfetch() {
-  if [[ -n $ABOUT_CONFIG && -f $ABOUT_CONFIG ]] && ! custom_fastfetch_config; then
-    fastfetch -c "$ABOUT_CONFIG" "$@"
-  else
+  if custom_fastfetch_config; then
     fastfetch "$@"
+  else
+    fastfetch -c "$ABOUT_CONFIG" "$@"
   fi
 }
 
@@ -301,8 +224,8 @@ measure_layout() {
   (( LAYOUT_ROWS > 0 )) || return 1
 
   # Find the logo in what fastfetch drew rather than working it out from the
-  # padding this file was written against. The config that runs is the one in
-  # /etc, which a checkout does not replace, so the two can disagree — and a logo
+  # padding this file was written against. The config that runs is the installed
+  # one, which a checkout does not replace, so the two can disagree — and a logo
   # measured two rows above where it was drawn is a logo the sheen moves. Not
   # finding it at all is the same answer as finding it somewhere unexpected:
   # whatever is on screen is not the text in the file, so leave it alone.
@@ -419,7 +342,6 @@ if [[ ${1:-} == "--render" ]]; then
   [[ ${2:-} == "--presized" ]] && presized=true
 
   printf '\e[?25l'
-  write_about_config
 
   # A sweep runs for seconds between polls, so it reads this instead. The polling
   # stays as the backstop, for a signal that arrived while it could not be taken.

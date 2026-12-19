@@ -1,0 +1,11 @@
+#!/bin/bash
+
+# omarchy:summary=Print Tinkero's version
+
+set -euo pipefail
+
+# The lock the package installs, so this needs no package manager.
+lock=${TINKERO_LOCK:-/usr/share/tinkero/versions.lock}
+version=$(sed -n 's/^version=//p' "$lock")
+release=$(sed -n 's/^release=//p' "$lock")
+echo "$version-$release"

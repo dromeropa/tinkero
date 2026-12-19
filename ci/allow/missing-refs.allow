@@ -1,7 +1,5 @@
 # Baseline written by './dev baseline'. Entries may only be removed, never added by hand.
 # Most are work owed by a later plan; a few are permanent (comment-only mentions). See the audit.
-usr/bin/omarchy-apply-lock:usr/share/omarchy/default/systemd/system-sleep/fprintd-resume
-usr/bin/omarchy-apply-lock:usr/share/omarchy/default/systemd/system/fprintd.service.d/10-stop-timeout.conf
 usr/bin/omarchy-brightness-display:omarchy-brightness-display-apple
 usr/bin/omarchy-brightness-display:omarchy-hyprland-monitor-focused-apple
 usr/bin/omarchy-hyprland-window-minimize:omarchy-dock
@@ -9,8 +7,6 @@ usr/bin/omarchy-launch-shell:omarchy-provision-owner
 usr/bin/omarchy-menu-keybindings:omarchy-language
 usr/bin/omarchy-network-captive-portal:omarchy-launch-webapp
 usr/bin/omarchy-notification-time:omarchy-language
-usr/bin/omarchy-remove-launcher-entry:omarchy-launch-webapp
-usr/bin/omarchy-remove-launcher-entry:omarchy-webapp-remove
 usr/bin/omarchy-system-lid-close:omarchy-setup-security-passwordless-login
 usr/bin/omarchy-system-sleep-lock:omarchy-setup-security-passwordless-login
 usr/bin/omarchy:omarchy-debug
@@ -29,7 +25,6 @@ usr/share/omarchy/default/agents/skills/omarchy/SKILL.md:omarchy-reinstall
 usr/share/omarchy/default/agents/skills/omarchy/SKILL.md:omarchy-reinstall-configs
 usr/share/omarchy/default/agents/skills/omarchy/SKILL.md:omarchy-setup-git
 usr/share/omarchy/default/agents/skills/omarchy/SKILL.md:omarchy-update
-usr/share/omarchy/default/agents/skills/omarchy/SKILL.md:omarchy-version
 usr/share/omarchy/default/agents/skills/omarchy/SKILL.md:omarchy-webapp-install
 usr/share/omarchy/default/agents/skills/omarchy/apps.md:omarchy-install-browser
 usr/share/omarchy/default/agents/skills/omarchy/apps.md:omarchy-install-dev-env
@@ -269,9 +264,4 @@ usr/share/omarchy/shell/plugins/polkit/PolkitAgent.qml:omarchy-drive-unlock
 usr/share/omarchy/shell/services/AppLibrary.qml:omarchy-launch-versions
 usr/share/omarchy/shell/services/BackgroundIntro.qml:omarchy-theme-bg-boot-intro
 usr/share/omarchy/shell/startup-cover.qml:usr/share/omarchy/default/splash/ui/Logo.qml
-usr/share/tinkero/fastfetch/config.jsonc:omarchy-branding-about-cpu
-usr/share/tinkero/fastfetch/config.jsonc:omarchy-version
-usr/share/tinkero/fastfetch/config.jsonc:omarchy-version-branch
-usr/share/tinkero/fastfetch/config.jsonc:omarchy-version-channel
-usr/share/tinkero/fastfetch/config.jsonc:omarchy-version-pkgs
 usr/share/uwsm/env.d/10-omarchy:omarchy-provision-owner

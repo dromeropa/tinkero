@@ -87,4 +87,61 @@ for p in $(jq -r '.[].packages[]' "$D/default/input-methods/presets.json"); do
   if grep -q "^$p"$'\tdnf\t' "$ROOT/distro/fedora/pkgmap.tsv"; then ok "setup-input: $p is on the name map"; else not_ok "setup-input: $p is on the name map"; fi
 done
 
+# --- the lock screen's fingerprint file (patch 0011)
+lock=$(code "$R/omarchy-apply-lock")
+lacks "$lock" "omarchy-lock-password" "apply-lock: the password file is tinkero-pam-sync's"
+lacks "$lock" "fprintd-resume" "apply-lock: no resume hook"
+lacks "$lock" "system-local-login" "apply-lock: names no Arch PAM stack"
+cp "$R/omarchy-apply-lock" "$d/apply-lock"; mkdir -p "$d/etc/pam.d"
+sed -i "s#/etc/pam.d#$d/etc/pam.d#g; s#/usr/bin/fprintd-list#$d/bin/fprintd-list#g" "$d/apply-lock"
+# shellcheck disable=SC2016  # the stub expands these at run time
+stub sudo 'exec "$@"'
+pam=$d/etc/pam.d/omarchy-lock-fingerprint
+finger() { printf '#!/bin/bash\necho "%s"\n' "$1" > "$d/bin/fprintd-list"; chmod +x "$d/bin/fprintd-list"; }
+enrolled=" - #0: right-index-finger"
+finger "$enrolled"; printf 'auth  sufficient  pam_fprintd.so\n' > "$d/etc/pam.d/system-auth"; USER=u bash "$d/apply-lock" >/dev/null 2>&1; rc=$?
+assert_eq "$rc" 0 "apply-lock: succeeds"
+assert_eq "$(sed 's/  */ /g' "$pam")" $'#%PAM-1.0\nauth required pam_fprintd.so\naccount include password-auth' "apply-lock: an enrolled finger and the host's own finger login give the file"
+printf '#auth  sufficient  pam_fprintd.so\nauth sufficient pam_unix.so\n' > "$d/etc/pam.d/system-auth"; USER=u bash "$d/apply-lock" >/dev/null 2>&1
+assert_no_path "$pam" "apply-lock: the host's finger login turned off removes it"
+printf -- '-auth  sufficient  pam_fprintd.so\n' > "$d/etc/pam.d/system-auth"; USER=u bash "$d/apply-lock" >/dev/null 2>&1; assert_file "$pam" "apply-lock: an optional line counts"
+finger "failed to claim device"; USER=u bash "$d/apply-lock" >/dev/null 2>&1; assert_file "$pam" "apply-lock: an unreadable reader keeps the file"
+finger "User u has no fingers enrolled for x."; USER=u bash "$d/apply-lock" >/dev/null 2>&1; assert_no_path "$pam" "apply-lock: no enrolled finger removes it"
+stub sudo
+
+# --- removing a launcher entry (patch 0004)
+newhome; share=$d/share; mkdir -p "$share/applications"; export XDG_DATA_DIRS=$share
+printf '[Desktop Entry]\nExec=owned\n' | tee "$share/applications/owned.desktop" > "$share/applications/stray.desktop"
+printf '[Desktop Entry]\nExec=mine\n' > "$HOME/.local/share/applications/mine.desktop"
+printf '#!/bin/bash\necho "terminal $*" >> "$LOG"\n' > "$d/bin/omarchy-launch-floating-terminal-with-presentation"; chmod +x "$d/bin/omarchy-launch-floating-terminal-with-presentation"
+assert_eq "$(omarchy-remove-launcher-entry owned "An App" 2>&1)" terminal "remove entry: a package's entry goes to a terminal"
+for _ in {1..40}; do grep -q '^terminal' "$LOG" && break; sleep 0.05; done
+assert_contains "$(cat "$LOG")" "pkexec dnf remove -y owned-package" "remove entry: removes the package that owns it, with dnf"
+assert_contains "$(cat "$LOG")" "rpm -qf --qf %{NAME}" "remove entry: asks rpm who owns it"
+out=$(omarchy-remove-launcher-entry stray 2>&1); rc=$?; assert_eq "$rc" 1 "remove entry: an entry nobody owns is an error"
+omarchy-remove-launcher-entry mine >/dev/null 2>&1; assert_no_path "$HOME/.local/share/applications/mine.desktop" "remove entry: a user's own entry is deleted"
+rm "$d/bin/omarchy-launch-floating-terminal-with-presentation"; unset XDG_DATA_DIRS
+
+# --- About
+printf 'version=45.0\nrelease=2\n' > "$d/lock"
+assert_eq "$(TINKERO_LOCK=$d/lock omarchy-version)" 45.0-2 "omarchy-version: the installed lock's version and release"
+assert_fails "omarchy-version: fails without a lock" env TINKERO_LOCK="$d/none" omarchy-version
+ff=$D/etc/fastfetch/config.jsonc
+if jq -e . "$ff" >/dev/null 2>&1; then ok "fastfetch: the config is JSON"; else not_ok "fastfetch: the config is JSON"; fi
+# shellcheck disable=SC2016  # the file's own text
+assert_contains "$(cat "$ff")" 'echo \"Tinkero $version, built on Omarchy\"' "fastfetch: names Tinkero and what it is built on"
+assert_contains "$(cat "$ff")" '"type": "os"' "fastfetch: names the Fedora underneath"
+assert_eq "$(grep -oE 'omarchy-[a-z0-9-]+' "$ff" | grep -vx 'omarchy-i18n' | sort -u | paste -sd' ')" "omarchy-theme-current omarchy-version" "fastfetch: no branch, channel or package count"
+for c in theme-current version i18n; do assert_file "$R/omarchy-$c" "fastfetch: omarchy-$c is held"; done
+about=$(code "$R/omarchy-launch-about")
+assert_contains "$about" "/usr/share/tinkero/fastfetch/config.jsonc" "about: runs Tinkero's config"
+lacks "$about" "/etc/fastfetch" "about: leaves the host's alone"
+newhome; sed -n '/^custom_fastfetch_config() {/,/^}/p; /^about_fastfetch() {/,/^}/p; /^ABOUT_CONFIG=/p' "$R/omarchy-launch-about" > "$d/about"
+# shellcheck disable=SC2016  # the stub expands these at run time
+stub fastfetch '[[ $1 == --list-config-paths ]] && printf "%s\n" "$HOME/.config/fastfetch/" "/etc/fastfetch/ (*)"; true'
+about() { : > "$LOG"; bash -c 'source "$1"; about_fastfetch --logo none' _ "$d/about"; tail -1 "$LOG"; }
+assert_eq "$(about)" "fastfetch -c /usr/share/tinkero/fastfetch/config.jsonc --logo none" "about: without a config of the user's"
+mkdir -p "$HOME/.config/fastfetch"; echo '{}' > "$HOME/.config/fastfetch/config.jsonc"
+assert_eq "$(about)" "fastfetch --logo none" "about: the user's own config wins"
+
 rm -rf "$d"; finish

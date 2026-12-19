@@ -26,16 +26,9 @@
       "keyColor": "green"
     },
     {
-      "type": "command",
+      "type": "cpu",
       "key": "│ ├",
-      "keyColor": "green",
-      "text": "omarchy-branding-about-cpu name"
-    },
-    {
-      "type": "command",
-      "key": " ",
-      "format": "{#1;32}│ │   {#}{result}",
-      "text": "omarchy-branding-about-cpu details"
+      "keyColor": "green"
     },
     {
       "type": "gpu",
@@ -72,19 +65,12 @@
       "type": "command",
       "key": "\ue900 OS",
       "keyColor": "blue",
-      "text": "version=$(omarchy-version) && echo \"Omarchy $version\""
+      "text": "version=$(omarchy-version) && echo \"Tinkero $version, built on Omarchy\""
     },
     {
-      "type": "command",
-      "key": "│ ├󰘬",
-      "keyColor": "blue",
-      "text": "omarchy-version-branch"
-    },
-    {
-      "type": "command",
-      "key": "│ ├󰔫",
-      "keyColor": "blue",
-      "text": "channel=$(omarchy-version-channel); echo \"$channel\""
+      "type": "os",
+      "key": "│ ├",
+      "keyColor": "blue"
     },
     {
       "type": "title",
@@ -135,7 +121,7 @@
     "break",
     {
       "type": "custom",
-      "format": "\u001b[90m┌────────────────Age / Uptime / Update───────────────┐"
+      "format": "\u001b[90m┌────────────────────Age / Uptime────────────────────┐"
     },
     {
       "type": "command",
@@ -148,12 +134,6 @@
       "key": "󱫐 Uptime",
       "keyColor": "magenta",
       "text": "up=$(cut -d. -f1 /proc/uptime); d=$((up / 86400)); h=$((up % 86400 / 3600)); m=$((up % 3600 / 60)); if [ \"$d\" -gt 0 ]; then omarchy-i18n agents.durationDaysHours \"$d\" \"$h\"; elif [ \"$h\" -gt 0 ]; then omarchy-i18n battery.durationHoursMinutes \"$h\" \"$m\"; else omarchy-i18n battery.durationMinutes \"$m\"; fi"
-    },
-    {
-      "type": "command",
-      "key": " Update",
-      "keyColor": "magenta",
-      "text": "updated=$(omarchy-version-pkgs); echo \"$updated\""
     },
     {
       "type": "custom",
