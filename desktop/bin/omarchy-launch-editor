@@ -34,7 +34,13 @@ if [[ $editor == "vi" && $inline == "false" && -n ${WAYLAND_DISPLAY:-} ]]; then
   entry=$(LC_ALL=C XDG_CURRENT_DESKTOP=GNOME XDG_DATA_DIRS=${data_dirs%:} gio mime text/plain 2>/dev/null |
     sed -n '1s/^Default application for .*: //p')
   if [[ $entry == *.desktop && $entry != "omarchy-launch-editor.desktop" ]]; then
-    exec setsid uwsm-app -- "$entry" "$@"
+    # uwsm turns a path into an address as it is, so a relative one would be lost.
+    files=()
+    for file in "$@"; do
+      [[ $file == /* || $file == *://* ]] || file=$PWD/$file
+      files+=("$file")
+    done
+    exec setsid uwsm-app -- "$entry" "${files[@]}"
   fi
 fi
 

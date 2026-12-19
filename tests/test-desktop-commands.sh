@@ -197,6 +197,8 @@ edit() { : > "$LOG"; PATH=$PATH:$d/apps XDG_CURRENT_DESKTOP=Hyprland XDG_DATA_DI
 export WAYLAND_DISPLAY=wayland-1
 newhome; assert_eq "$(GIO=org.gnome.TextEditor.desktop edit "/x/my note.txt")" "$(printf 'setsid uwsm-app -- org.gnome.TextEditor.desktop /x/my note.txt\nuwsm-app -- org.gnome.TextEditor.desktop /x/my note.txt')" "editor: GNOME's, when nothing is chosen and Neovim is absent"
 assert_eq "$(grep '^gio' "$LOG")" $'gio mime text/plain\ngio: desktop=GNOME dirs=/a:/b' "editor: asked as GNOME, without the session's folder"
+assert_eq "$(GIO=org.gnome.TextEditor.desktop edit "my note.txt" | tail -1)" "uwsm-app -- org.gnome.TextEditor.desktop $PWD/my note.txt" "editor: GNOME's gets the whole path, for uwsm makes a wrong address of a relative one"
+assert_eq "$(GIO=org.gnome.TextEditor.desktop edit | tail -1)" "uwsm-app -- org.gnome.TextEditor.desktop" "editor: GNOME's, without a file"
 assert_eq "$(GIO=omarchy-launch-editor.desktop edit n.txt)" "tui vi -- n.txt" "editor: vi when that is this command itself, which is not started again"
 assert_eq "$(GIO='' edit n.txt)" "tui vi -- n.txt" "editor: vi when GNOME has none"
 assert_eq "$(GIO=org.gnome.TextEditor.desktop edit --terminal n.txt)" "vi -- n.txt" "editor: vi in a terminal"
@@ -204,7 +206,7 @@ assert_eq "$(GIO=org.gnome.TextEditor.desktop edit --inline n.txt)" "vi -- n.txt
 assert_eq "$(GIO=org.gnome.TextEditor.desktop WAYLAND_DISPLAY='' edit n.txt)" "tui vi -- n.txt" "editor: vi without a display"
 PATH=$PATH:$d/apps omarchy-default-editor helix >/dev/null 2>&1
 assert_eq "$(GIO=org.gnome.TextEditor.desktop edit n.txt)" "tui hx -- n.txt" "editor: the chosen one"
-mv "$d/apps/hx" "$d/hx"; assert_eq "$(GIO=org.gnome.TextEditor.desktop edit n.txt | tail -1)" "uwsm-app -- org.gnome.TextEditor.desktop n.txt" "editor: GNOME's again when the chosen one was uninstalled"
+mv "$d/apps/hx" "$d/hx"; assert_eq "$(GIO=org.gnome.TextEditor.desktop edit n.txt | tail -1)" "uwsm-app -- org.gnome.TextEditor.desktop $PWD/n.txt" "editor: GNOME's again when the chosen one was uninstalled"
 assert_eq "$(GIO=omarchy-launch-editor.desktop edit n.txt)" "tui vi -- n.txt" "editor: or vi"; mv "$d/hx" "$d/apps/hx"
 unset WAYLAND_DISPLAY; rm "$d/bin/omarchy-launch-tui"
 newhome; PATH=$PATH:$d/apps omarchy-default-dictation voxtype >/dev/null 2>&1
