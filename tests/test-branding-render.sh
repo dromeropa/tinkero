@@ -7,6 +7,7 @@ if ! command -v magick >/dev/null || ! python3 -c 'import fontTools' 2>/dev/null
   echo "1..0 # skip ImageMagick and python3-fonttools are needed (sudo dnf install ImageMagick python3-fonttools)"; exit 0
 fi
 d=$(mktmp); B=$ROOT/branding
+export TINKERO_WALLPAPER_SIZE=384x216   # full size takes seconds a picture; one case below uses it
 # one theme: a flat wordmark wallpaper, a numbered one, a keeper and one to delete
 t=$d/tree; th=$t/themes/tokyo; mkdir -p "$th/backgrounds"
 printf 'accent = "#7AA2F7"\nbackground = "#1a1b26"\n' > "$th/colors.toml"
@@ -76,11 +77,16 @@ nb=$t/themes/bare; mkdir -p "$nb"; printf 'accent = "#FF9F0A"\nbackground = "#1c
 "$B/inventory-images" "$t" "$tsv" >/dev/null; sed -i 's/\treview$/\tkeep/' "$tsv"
 out=$(render) && rc=0 || rc=$?
 assert_eq "$rc" 0 "wordmark: a theme without a picture is no error"
-assert_eq "$(magick identify -format '%w %h' "$nb/backgrounds/tinkero.png" 2>&1)" "3840 2160" "wordmark: it gets one, 3840 by 2160"
+assert_eq "$(magick identify -format '%w %h' "$nb/backgrounds/tinkero.png" 2>&1)" "384 216" "wordmark: it gets one, in the size asked for"
 colours() { magick "$1" -format %c histogram:info:- | sort -rn | head -n2 | grep -oE '#[0-9A-Fa-f]{6}' | tr '[:upper:]' '[:lower:]' | sort | paste -sd' '; }
 assert_eq "$(colours "$nb/backgrounds/tinkero.png")" "#1c1c1e #ff9f0a" "wordmark: in the theme's background and accent"
 assert_contains "$out" "1 theme(s) without a picture got a wordmark" "wordmark: and the summary says so"
 assert_eq "$(find "$th/backgrounds" -type f | wc -l)" 3 "wordmark: a theme that has pictures gets nothing more"
+t3=$d/tree3; mkdir -p "$t3/themes/one"; cp "$nb/colors.toml" "$t3/themes/one/"
+env -u TINKERO_WALLPAPER_SIZE "$B/render-wallpapers" "$t3" "$tsv" "$d/wordmark.svg" >/dev/null 2>&1
+assert_eq "$(magick identify -format '%w %h' "$t3/themes/one/backgrounds/tinkero.png" 2>&1)" "3840 2160" "wordmark: 3840 by 2160 when no size is asked for"
+out=$(TINKERO_WALLPAPER_SIZE=big "$B/render-wallpapers" "$t3" "$tsv" "$d/wordmark.svg" 2>&1) && rc=0 || rc=$?
+assert_eq "$rc" 1 "wordmark: a size that is not WIDTHxHEIGHT is refused"
 t2=$d/tree2; mkdir -p "$t2/themes/one" "$t2/themes/two"; cp "$nb/colors.toml" "$t2/themes/one/"; cp "$th/colors.toml" "$t2/themes/two/"
 out=$("$B/render-wallpapers" "$t2" "$tsv" "$d/wordmark.svg" 2>&1) && rc=0 || rc=$?
 assert_eq "$rc" 0 "wordmark: a tree with no picture at all renders, whatever rows there are"

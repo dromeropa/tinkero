@@ -21,6 +21,8 @@ die() { echo "render-wallpapers: $*" >&2; exit 1; }
 [[ -r $wordmark ]] || die "cannot read $wordmark"
 command -v magick >/dev/null || die "ImageMagick (magick) is required"
 fraction=${TINKERO_MARK_FRACTION:-41}   # wordmark width as a percentage of the canvas width; upstream's flat wallpapers measure 41
+size=${TINKERO_WALLPAPER_SIZE:-3840x2160}   # of a picture for a theme that has none; the tests render small ones
+[[ $size =~ ^[1-9][0-9]*x[1-9][0-9]*$ ]] || die "TINKERO_WALLPAPER_SIZE must be WIDTHxHEIGHT: $size"
 
 declare -A verdict=() sha=() accent=() bg=() present=() has_picture=()
 n=0
@@ -95,6 +97,6 @@ while IFS= read -r p; do
 done < <(printf '%s\n' "${!present[@]}" | sort)
 for theme in "${bare[@]}"; do
   mkdir -p "$tree/themes/$theme/backgrounds"
-  wordmark "$theme" 3840 2160 "$tree/themes/$theme/backgrounds/tinkero.png"
+  wordmark "$theme" "${size%x*}" "${size#*x}" "$tree/themes/$theme/backgrounds/tinkero.png"
 done
 echo "render-wallpapers: $((kept + rendered + deleted)) wallpapers: $kept kept, $rendered regenerated, $deleted deleted; ${#bare[@]} theme(s) without a picture got a wordmark"
