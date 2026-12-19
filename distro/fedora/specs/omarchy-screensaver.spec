@@ -79,7 +79,8 @@ install -Dm0755 target/release/omarchy-launch-screensaver %{buildroot}%{_prefix}
 %cargo_test
 # The drawing it falls back to, when there is no file of the user's: 60 frames without a display.
 HOME=$PWD/no-home %{buildroot}%{_prefix}/lib/omarchy-screensaver/omarchy-screensaver \
-  --headless --frames 60 --cols 137 --rows 33 --effect print --seed 1 | tee frames.txt
+  --headless --frames 60 --cols 137 --rows 33 --effect print --seed 1 > frames.txt
+cat frames.txt
 grep -q '^frames=60 cells=137x33 non_space=[1-9]' frames.txt
 
 %files

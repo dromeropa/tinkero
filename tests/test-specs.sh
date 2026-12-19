@@ -49,6 +49,7 @@ assert_contains "$ss" "cp -f %{SOURCE${logo:-none}} assets/screensaver.txt" "oma
 assert_contains "$ss" '[source."git+https://github.com/omacom/ttfx?tag=v0.5.1"]' "omarchy-screensaver.spec takes ttfx from the vendored crates"
 assert_contains "$ss" "%license LICENSE.ttfx" "omarchy-screensaver.spec ships the licence of ttfx"
 assert_contains "$ss" "%license NOTICE.ttfx" "omarchy-screensaver.spec ships the notice of ttfx, which credits the effects"
+if sed -n '/^%check/,/^%files/p' <<<"$ss" | grep -v '^#' | grep -q '|'; then not_ok "omarchy-screensaver.spec: %check hides no exit status in a pipe"; else ok "omarchy-screensaver.spec: %check hides no exit status in a pipe"; fi
 assert_contains "$ss" "Requires:       fontconfig" "omarchy-screensaver.spec requires what finds its font"
 t=$(cat "$ROOT/tinkero.spec.in"); req=$(grep -E '^Requires:' <<<"$t" | tr ' ' '\n')
 for p in omasnap omarchy-screensaver libatomic; do
