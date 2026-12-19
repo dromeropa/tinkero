@@ -20,7 +20,6 @@ TINKERO_LOCK=${TINKERO_LOCK:-$TINKERO_SHARE/versions.lock}
 TINKERO_DCONF_PROFILE=${TINKERO_DCONF_PROFILE:-/etc/dconf/profile/tinkero}
 TINKERO_UNIT_DIR=${TINKERO_UNIT_DIR:-/usr/lib/systemd/user}
 config_home=${XDG_CONFIG_HOME:-$HOME/.config}
-data_home=${XDG_DATA_HOME:-$HOME/.local/share}
 state_home=${XDG_STATE_HOME:-$HOME/.local/state}
 state=$state_home/tinkero
 seeded=$state/seeded.tsv
@@ -155,10 +154,6 @@ collect_sources() {
   [[ -f $OMARCHY_PATH/icon.txt ]] && add_source "$config_home/omarchy/branding/about.txt" "$OMARCHY_PATH/icon.txt"
   [[ -f $OMARCHY_PATH/logo.txt ]] && add_source "$config_home/omarchy/branding/screensaver.txt" "$OMARCHY_PATH/logo.txt"
   [[ -f $OMARCHY_PATH/default/hypr/toggles/flags.lua ]] && add_source "$state_home/omarchy/toggles/hypr/flags.lua" "$OMARCHY_PATH/default/hypr/toggles/flags.lua"
-  for f in "$OMARCHY_PATH"/applications/*.desktop; do
-    [[ -f $f ]] || continue
-    add_source "$data_home/applications/$(basename "$f")" "$f"
-  done
   render_xcompose
 }
 

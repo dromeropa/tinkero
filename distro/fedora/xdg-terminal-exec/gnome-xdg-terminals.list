@@ -1,0 +1,6 @@
+# Tinkero: foot comes with it, for its own session. GNOME keeps the terminal it had:
+# without this list, installing foot and xdg-terminal-exec would make foot GNOME's.
+# A list of your own (~/.config/gnome-xdg-terminals.list or xdg-terminals.list) comes first.
+-foot.desktop
+-footclient.desktop
+-foot-server.desktop

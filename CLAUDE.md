@@ -29,7 +29,7 @@ not follow Omarchy releases. Read these before touching anything:
 
 - `./dev check`: the tests. They need no network and are safe on any machine.
 - `./dev gates`: installs the desktop into `.cache/payload`, as the RPM does, and runs the CI
-  gates on it. Needs `python3-fonttools` and `ImageMagick`; without them `./dev check` skips the
+  gates on it. Needs `python3-fonttools`, `ImageMagick` and `desktop-file-utils`; without them `./dev check` skips the
   tests that use them. The first run downloads the pinned wallpapers.
 - `./dev` alone lists the rest.
 

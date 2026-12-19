@@ -47,6 +47,14 @@ same config/hypr/bindings.lua usr/share/tinkero/config/hypr/bindings.lua
 same provision/skip.list usr/share/tinkero/provision/skip.list
 same provision/session-units.list usr/share/tinkero/provision/session-units.list
 same config-notes/0.0.md usr/share/tinkero/config-notes/0.0.md
+# the launchers and the terminal that only the session sees, through its XDG_DATA_DIRS
+same distro/fedora/xdg-terminal-exec/gnome-xdg-terminals.list usr/share/xdg-terminal-exec/gnome-xdg-terminals.list
+same desktop/default/xdg-terminal-exec/hyprland-xdg-terminals.list usr/share/tinkero/session/xdg-terminal-exec/hyprland-xdg-terminals.list
+assert_eq "$(cd "$s/session" 2>&1 && ls | paste -sd' ')" "applications xdg-terminal-exec" "session folder: launchers and the terminal list, nothing else"
+assert_eq "$(cd "$s/session/applications" 2>&1 && find . -type f -name '*.desktop' | LC_ALL=C sort | paste -sd' ')" "./Two Words.desktop ./omarchy-launch-editor.desktop" "session folder: every launcher, as a file"
+same "desktop/applications/Two Words.desktop" "usr/share/tinkero/session/applications/Two Words.desktop"
+assert_contains "$(cat "$s/session/applications/mimeinfo.cache" 2>&1)" "text/plain=omarchy-launch-editor.desktop" "session folder: and what they open"
+assert_no_path "$p/usr/share/applications" "no launcher where GNOME looks"
 assert_eq "$(stat -c %a "$s/pam/omarchy-lock-password.wrapped" 2>&1)" 644 "a PAM variant is mode 0644"
 assert_contains "$out" "4 commands" "the log counts the commands"
 
@@ -65,8 +73,20 @@ for f in default/agents/skills/omarchy etc/fastfetch/config.jsonc LICENSE; do
   mv "$d/aside" "$r/desktop/$f"; rm -rf "$d/dest-missing"
 done
 
+mv "$r/config" "$d/aside"; run "$d/dest-noconfig" >/dev/null && rc=0 || rc=$?
+assert_eq "$rc" 0 "a repository without config/, which git does not keep when it is empty, installs"; mv "$d/aside" "$r/config"
+mkdir "$d/few"; for t in bash dirname basename cat grep cut sed awk find ls; do ln -s "$(type -P "$t")" "$d/few/$t"; done
+out=$(PATH=$d/few run "$d/dest3") && rc=0 || rc=$?
+assert_eq "$rc" 1 "without update-desktop-database nothing is installed"; assert_contains "$out" "desktop-file-utils" "and the package it is in is named"
+assert_no_path "$d/dest3" "before the first byte is written"
+
 # the real desktop/
 D=$ROOT/desktop
+assert_eq "$(grep -vE '^(#|$)' "$D/default/xdg-terminal-exec/hyprland-xdg-terminals.list")" foot.desktop "the session's terminal is foot"
+assert_eq "$(grep -vE '^(#|$)' "$ROOT/distro/fedora/xdg-terminal-exec/gnome-xdg-terminals.list" 2>&1)" $'-foot.desktop\n-footclient.desktop\n-foot-server.desktop' "and not GNOME's"
+for f in "$D"/default/applications/omarchy-agent-*.desktop; do
+  assert_eq "$(grep '^OnlyShowIn=' "$f")" "OnlyShowIn=Hyprland;" "$(basename "$f"), which goes to the home folder, stays out of GNOME"
+done
 assert_eq "$(grep -rl '\[Install\]' "$D/default/systemd/user" "$ROOT/systemd")" "" "no unit has an [Install] section"
 for c in pkg-add pkg-drop pkg-present pkg-missing setup-security-fingerprint remove-security-fingerprint install-ai-cli version; do
   if [[ -x $D/bin/omarchy-$c ]]; then ok "omarchy-$c is in desktop/bin"; else not_ok "omarchy-$c is in desktop/bin"; fi
