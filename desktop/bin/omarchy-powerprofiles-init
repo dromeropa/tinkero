@@ -16,7 +16,7 @@ if [[ ${1:-} == "--inhibited" ]]; then
   exit 0
 fi
 
-omarchy-cmd-present powerprofilesctl || exit 0
+omarchy-powerprofiles-list >/dev/null || exit 0
 
 # Left from a session that never ended, as after a power cut.
 omarchy-powerprofiles-set restore

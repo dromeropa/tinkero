@@ -179,7 +179,7 @@ Item {
   Process {
     id: powerProfileReadProcess
     // Read the property straight from the daemon rather than via
-    // `powerprofilesctl get`. That is a PyGObject script, and spawning a Python
+    // power-profiles-daemon's own command. That is a PyGObject script, and spawning a Python
     // interpreter for it trips a CPython 3.14 shutdown race
     // (python/cpython#124619): the GLib D-Bus worker thread re-enters the
     // interpreter after finalization and the process dies with SIGSEGV.

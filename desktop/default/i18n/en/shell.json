@@ -236,6 +236,7 @@
   "menu.powerProfileBalanced": "balanced",
   "menu.powerProfilePerformance": "performance",
   "menu.powerProfilePowerSaver": "power-saver",
+  "menu.powerProfilesUnavailable": "No power profile service answers",
   "menu.selectPrompt": "Select",
   "menu.selectedCount": {
     "one": "%1 selected",

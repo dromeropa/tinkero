@@ -354,14 +354,15 @@ Item {
       actionFor: function(value) { return "omarchy-font-set " + Util.shellQuote(value) }
     },
     "power-profiles": {
-      script: "current=$(powerprofilesctl get 2>/dev/null); omarchy-powerprofiles-list 2>/dev/null | while read -r p; do [[ -z $p ]] && continue; printf '%s\\t%s\\t%s\\n' \"$p\" \"$p\" \"$current\"; done",
+      script: "rows=$(omarchy-powerprofiles-list --active-state 2>/dev/null) || rows=unavailable; while IFS=$'\\t' read -r p on; do printf '%s\\t%s\\t%s\\n' \"$p\" \"$p\" \"$([[ $on == 1 ]] && echo \"$p\")\"; done <<<\"$rows\"",
       icon: "\udb81\udc0b",
-      // Profile names are powerprofilesctl ids; only the label is translated,
+      // Profile names are the service's ids; only the label is translated,
       // and the id stays searchable through searchTerms.
       labelFor: function(value) {
         if (value === "power-saver") return Commons.I18n.t("menu.powerProfilePowerSaver")
         if (value === "balanced") return Commons.I18n.t("menu.powerProfileBalanced")
         if (value === "performance") return Commons.I18n.t("menu.powerProfilePerformance")
+        if (value === "unavailable") return Commons.I18n.t("menu.powerProfilesUnavailable")
         return value
       },
       actionFor: function(value) { return "omarchy-powerprofiles-set autodetect " + Util.shellQuote(value) }

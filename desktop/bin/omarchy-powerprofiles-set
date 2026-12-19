@@ -19,14 +19,22 @@ state_dir="${OMARCHY_POWERPROFILES_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/sta
 # Tinkero set its own is kept here, with the one Tinkero set, and "restore" brings
 # it back at the end of the session. A profile set by others since then stays.
 before_file="$state_dir/before"
+active_profile() {
+  local states
+  states=$(omarchy-powerprofiles-list --active-state) && awk -F'\t' '$2 == 1 { print $1 }' <<<"$states"
+}
+activate() {
+  busctl set-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles \
+    org.freedesktop.UPower.PowerProfiles ActiveProfile s "$1"
+}
 before="" ours=""
 [[ ! -r $before_file ]] || read -r before ours <"$before_file"
 
 if [[ $action == "restore" ]]; then
   [[ -n $before ]] || exit 0
-  current=$(powerprofilesctl get) || exit
+  current=$(active_profile) || exit
   if [[ $current == "$ours" ]]; then
-    powerprofilesctl set "$before" || exit
+    activate "$before" || exit
   fi
   rm -f "$before_file"
   exit
@@ -46,7 +54,12 @@ case "$action" in
   *) usage ;;
 esac
 
-mapfile -t profiles < <(omarchy-powerprofiles-list)
+profiles=$(omarchy-powerprofiles-list) || {
+  # The menu shows nothing of what this prints.
+  [[ -z $requested_profile ]] || omarchy-notification-send -g 󰾆 "$(omarchy-i18n power.profilesUnavailable)" || true
+  exit 1
+}
+mapfile -t profiles <<<"$profiles"
 
 profile_available() {
   [[ " ${profiles[*]} " == *" $1 "* ]]
@@ -71,9 +84,9 @@ if [[ -z ${profile:-} ]] || ! profile_available "$profile"; then
   [[ -n $profile ]] || exit 0
 fi
 
-[[ -n $before ]] || before=$(powerprofilesctl get) || exit
+[[ -n $before ]] || before=$(active_profile) || exit
 mkdir -p "$state_dir" && printf '%s %s\n' "$before" "$profile" >"$before_file" || exit
-powerprofilesctl set "$profile" || exit
+activate "$profile" || exit
 omarchy-shell -q battery refreshPowerProfile >/dev/null 2>&1 || true
 
 if [[ -n $requested_profile ]]; then
