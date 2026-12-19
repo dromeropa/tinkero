@@ -18,7 +18,7 @@ jobs:
     container: fedora:45
     steps:
       - name: Tools
-        run: dnf -y install git-core curl diffutils findutils ShellCheck rpmlint rpm-build rpmdevtools make nodejs python3 python3-fonttools ImageMagick cpio jq
+        run: dnf -y install git-core curl diffutils findutils ShellCheck rpmlint rpm-build rpmdevtools make nodejs python3 python3-fonttools ImageMagick cpio jq lua
       - uses: actions/checkout@v4
       - name: Trust the workspace
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"

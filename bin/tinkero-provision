@@ -160,7 +160,6 @@ collect_sources() {
     add_source "$data_home/applications/$(basename "$f")" "$f"
   done
   render_xcompose
-  add_source "$state_home/omarchy/preinstalls-removed" /dev/null   # closes upstream's preinstalled-bindings gate
 }
 
 # --- plan and apply --------------------------------------------------------------------------

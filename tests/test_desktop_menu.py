@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
-"""What the menu offers exists: every command is held or comes from a package tinkero requires, and
-every submenu has rows. No command of the desktop is run."""
+"""What the menu, the keys and the launchers offer exists: every command is held or comes
+from a package tinkero requires, every submenu has rows, and no two bindings claim the same keys.
+The bindings are loaded by lua with a stand-in for Hyprland (CI installs lua; without it they are
+skipped). No command of the desktop is run."""
 import glob
 import json
 import os
 import re
 import shlex
+import shutil
+import subprocess
+import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -79,6 +84,18 @@ def commands(text):
         elif start and word not in SHELL_WORDS and not re.match(r"\w+=", word):
             found.append(word)
             start, wrapped = False, word in WRAPPERS
+    return found
+
+
+def metadata(name):
+    """The "# omarchy:key=value" lines at the top of a command."""
+    found = {}
+    for line in read(os.path.join(D, "bin", name)).split("\n")[:80]:
+        if line.strip() and not line.startswith("#"):
+            break
+        m = re.match(r"#\s*omarchy:([\w-]+)=(.*)$", line)
+        if m:
+            found[m.group(1)] = m.group(2)
     return found
 
 
@@ -248,6 +265,130 @@ class Menu(Case):
                     with self.subTest(file=os.path.relpath(path, ROOT)):
                         self.assertTrue(any(path.startswith(text) for path in paths), text)
         self.assertGreater(seen, 0)
+
+
+STAND_IN = r"""
+-- A stand-in for Hyprland: prints every binding as tab-separated fields.
+local noop = {}
+setmetatable(noop, {
+  __index = function(_, key) if type(key) == "number" then return nil end return noop end,
+  __call = function() return noop end, __len = function() return 0 end,
+  __lt = function() return false end, __le = function() return false end,
+  __concat = function() return "" end, __tostring = function() return "" end,
+})
+local function dispatchers(path)
+  return setmetatable({}, {
+    __index = function(_, key) return dispatchers(path .. "." .. key) end,
+    __call = function(_, first) return { path = path, first = first } end,
+  })
+end
+hl = setmetatable({
+  dsp = dispatchers("dsp"),
+  bind = function(keys, what, options)
+    local kind, value = "lua", ""
+    if type(what) == "table" then
+      if what.path == "dsp.exec_cmd" then kind, value = "exec", what.first
+      elseif what.path == "dsp.global" then kind, value = "global", what.first end
+    elseif o.bind_commands[what] then kind, value = "exec", o.bind_commands[what] end
+    print(keys, tostring((options or {}).release == true), kind, (value:gsub("\n", " ")))
+    return noop
+  end,
+}, { __index = function() return noop end })
+package.path = os.getenv("OMARCHY_PATH") .. "/?.lua;" .. package.path
+for word in ("helpers monitor-workspaces workspace-modes bindings"):gmatch("%S+") do require("default.hypr." .. word) end
+"""
+
+
+@unittest.skipUnless(shutil.which("lua"), "lua is not installed")
+class Keys(Case):
+    def load(self, installed=()):
+        """The default bindings on a US keyboard, with these optional programs installed."""
+        with tempfile.TemporaryDirectory() as home:
+            os.makedirs(home + "/bin")
+            os.makedirs(home + "/.config/omarchy/defaults")
+            for name in installed:
+                with open(f"{home}/bin/{name}", "w", encoding="utf-8") as f:
+                    f.write("#!/bin/sh\n")
+            for name, text in {"keyboard-layouts": "XKBLAYOUT=us\n", "defaults/dictation": "voxtype\n"}.items():
+                with open(f"{home}/.config/omarchy/{name}", "w", encoding="utf-8") as f:
+                    f.write(text)
+            # the few programs the configuration's own loader asks, and nothing else of the host
+            for name in ("sh", "find", "sort", "ls", "mkdir"):
+                os.symlink(shutil.which(name), f"{home}/bin/{name}")
+            run = subprocess.run([shutil.which("lua"), "-"], input=STAND_IN, text=True, capture_output=True,
+                                 env={"HOME": home, "PATH": home + "/bin", "OMARCHY_PATH": D})
+            self.assertEqual((run.returncode, run.stderr), (0, ""))
+            binds = [line.split("\t") for line in run.stdout.splitlines()]
+            self.assertGreater(len(binds), 150)
+            return binds
+
+    def test_targets(self):
+        shortcuts = {tuple(line.split()) for line in read(os.path.join(D, "default/omarchy/shortcuts")).splitlines()
+                     if line and not line.startswith("#")}
+        for installed in ((), ("btop", "localsend", "voxtype")):
+            for keys, _, kind, value in self.load(installed):
+                with self.subTest(keys=keys, installed=installed):
+                    if kind == "exec":
+                        self.check(keys, value, installed)
+                        for name in re.findall(r"omarchy-menu toggle '?([a-z.-]+)", value):
+                            self.route(keys, name)
+                    elif kind == "global":
+                        self.assertIn(tuple(value[len("omarchy:"):].split(".", 1)), shortcuts)
+
+    def test_shortcuts(self):
+        for line in read(os.path.join(D, "default/omarchy/shortcuts")).splitlines():
+            if not line or line.startswith("#"):
+                continue
+            kind, name = line.split()
+            with self.subTest(shortcut=line):
+                if kind == "menu":
+                    self.route(line, name)
+                elif kind == "panel":
+                    self.assertIn(name, PLUGINS)
+                elif kind == "ipc":
+                    target, _, method = name.rpartition(".")
+                    self.assertTrue(ipc_answers(target, method))
+                else:
+                    self.assertIn(kind, ("audio", "brightness", "panelAt"))
+
+    def test_one_binding_per_chord(self):
+        seen = {}
+        for keys, release, _, value in self.load(("btop", "localsend", "voxtype")):
+            *mods, key = [part.strip() for part in keys.split("+")]
+            chord = (tuple(sorted(m.upper() for m in mods)), key.upper(), release)
+            with self.subTest(keys=keys):
+                self.assertNotIn(chord, seen, f"{value!r} and {seen.get(chord)!r}")
+            seen[chord] = value
+
+    def test_chosen_keys(self):
+        binds = {keys: value for keys, release, _, value in self.load()}
+        self.assertEqual(binds["SUPER + L"], "omarchy-hyprland-workspace-layout-toggle")
+        self.assertEqual(metadata("omarchy-hyprland-workspace-layout-toggle")["args"], "[back|dwindle|scrolling]")
+        self.assertEqual(binds.get("SUPER + ALT + RETURN"), "omarchy-launch-terminal-tmux")
+        self.assertEqual(binds.get("SUPER + CTRL + RETURN"), "omarchy-launch-terminal-herdr")
+        self.assertEqual(binds["SUPER + ALT + SPACE"], "omarchy:menu.apps")
+
+    def test_seeded_files(self):
+        """The files a person edits offer no switch for what is not there."""
+        for path in glob.glob(os.path.join(D, "config/hypr/*.lua")):
+            with self.subTest(file=os.path.basename(path)):
+                self.assertNotRegex(read(path), "preinstalled|web ?app")
+
+
+class Launchers(Case):
+    def test_launchers(self):
+        # foot brings its own icon; the others are in adwaita-icon-theme-legacy, which adwaita-icon-theme requires.
+        icons = {"foot", "utilities-terminal", "web-browser", "accessories-text-editor", "applications-development", "applications-system"}
+        paths = glob.glob(os.path.join(D, "applications/*.desktop")) + glob.glob(os.path.join(D, "default/applications/*.desktop"))
+        self.assertGreater(len(paths), 15)
+        for path in paths:
+            with self.subTest(launcher=os.path.basename(path)):
+                text = read(path)
+                self.assertNotIn("X-Omarchy-", text)
+                self.assertIn(re.search(r"^Icon=(.*)$", text, re.M).group(1), icons)
+                tried = re.findall(r"^TryExec=(.*)$", text, re.M)
+                for line in re.findall(r"^Exec=(.*)$", text, re.M):
+                    self.check(path, line, [p for p in OPTIONAL if p in tried])
 
 
 if __name__ == "__main__":

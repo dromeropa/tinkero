@@ -68,6 +68,3 @@ usr/share/omarchy/default/agents/skills/omarchy/theming.md:omarchy-icons-list
 usr/share/omarchy/default/agents/skills/omarchy/theming.md:omarchy-icons-set
 usr/share/omarchy/default/agents/skills/omarchy/theming.md:omarchy-theme-bg-intro
 usr/share/omarchy/default/agents/skills/omarchy/theming.md:omarchy-theme-install
-usr/share/omarchy/default/hypr/bindings/applications.lua:omarchy-launch-1password
-usr/share/omarchy/default/hypr/bindings/applications.lua:omarchy-launch-docker-tui
-usr/share/omarchy/default/hypr/bindings/utilities.lua:omarchy-notification-weather
