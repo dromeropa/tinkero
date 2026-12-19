@@ -463,6 +463,14 @@ function stepRow(rows, row, delta) {
   return rows[Math.max(0, Math.min(rows.length - 1, index + delta))]
 }
 
+// Up or Down from `row`, `index` being the network chosen of `count`: a step
+// within the list, or past its first network to the row above it.
+function stepCursor(rows, row, index, count, delta) {
+  if (row === "wifi" && (delta > 0 || index > 0))
+    return { row: row, index: Math.max(0, Math.min(count - 1, index + delta)) }
+  return { row: stepRow(rows, row, delta), index: index }
+}
+
 // Where the cursor waits when the panel opens; "" when there is no row.
 function restingRow(rows) {
   var order = ["portal", "wifi", "bandPills", "bandAuto", "header"]
@@ -478,12 +486,20 @@ function nearestRow(rows, row) {
   return restingRow(rows)
 }
 
+// A cursor not shown yet waits where the panel would open it now, so rows that
+// arrive later do not leave it behind. One in use keeps its row while it can.
+function rowAfterChange(rows, row, cursorShown) {
+  return cursorShown ? nearestRow(rows, row) : restingRow(rows)
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     cursorRows: cursorRows,
     stepRow: stepRow,
+    stepCursor: stepCursor,
     restingRow: restingRow,
     nearestRow: nearestRow,
+    rowAfterChange: rowAfterChange,
     parseNetworkStatus: parseNetworkStatus,
     wifiIconFor: wifiIconFor,
     connectionIcon: connectionIcon,

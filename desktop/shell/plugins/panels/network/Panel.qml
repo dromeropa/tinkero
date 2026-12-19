@@ -174,8 +174,9 @@ Panel {
   property bool bandAutoFocused: true
 
   // A row can go while the cursor is on it: a portal signed in to, the radio
-  // switched off, the pills folding away under Automatic.
-  onCursorRowsChanged: if (cursorRows.indexOf(cursorRow) < 0) setCursorRow(Model.nearestRow(cursorRows, cursorRow))
+  // switched off, the pills folding away under Automatic. And rows can come
+  // after the panel opened, as the first networks do.
+  onCursorRowsChanged: setCursorRow(Model.rowAfterChange(cursorRows, cursorRow, cursorActive))
 
   // Availability shifts as scans land, so the option list can shrink out from
   // under the cursor.
@@ -190,10 +191,11 @@ Panel {
     else if (selectedIndex < 0) selectedIndex = 0
   }
 
-  // Past the first network, Up leaves the list for the row above it.
   function moveCursor(delta) {
-    if (focusSection === "wifi" && (delta > 0 || selectedIndex > 0)) selectByDelta(delta)
-    else setCursorRow(Model.stepRow(cursorRows, cursorRow, delta))
+    var next = Model.stepCursor(cursorRows, cursorRow, selectedIndex, wifiNetworks.length, delta)
+    selectedIndex = next.index
+    wifiActionFocused = false
+    setCursorRow(next.row)
   }
 
   function toggleNetwork() {
@@ -374,13 +376,6 @@ Panel {
 
   onWifiNetworkObjectsChanged: syncWifiNetworks()
   onWifiStateKeyChanged: Qt.callLater(rebuildWifiRows)
-
-  function selectByDelta(delta) {
-    if (wifiNetworks.length === 0) { selectedIndex = -1; return }
-    if (selectedIndex < 0) selectedIndex = delta > 0 ? 0 : wifiNetworks.length - 1
-    else selectedIndex = Math.max(0, Math.min(wifiNetworks.length - 1, selectedIndex + delta))
-    wifiActionFocused = false
-  }
 
   function canForgetNetwork(net) {
     return Model.canForgetNetwork(net)

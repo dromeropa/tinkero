@@ -169,6 +169,24 @@ near() { node -e 'const m = require(process.argv[1]); console.log(m.nearestRow(p
 assert_eq "$(near header,wifi wifi)" wifi "network: a row that is still there keeps the cursor"
 assert_eq "$(near header,bandAuto,wifi bandPills)" bandAuto "network: when the pills fold, the cursor goes to their switch"
 assert_eq "$(near header bandAuto)|$(near header wifi)|$(near header,wifi portal)|$(near "" wifi)" "header|header|wifi|" "network: when its row goes, the cursor rests on one that is there"
+# the list itself: key ROW INDEX KEYS, on four rows and three networks
+list() {
+  node -e '
+    const m = require(process.argv[1]); let at = { row: process.argv[3], index: Number(process.argv[4]) }; const seen = []
+    for (const key of process.argv[5]) { at = m.stepCursor(process.argv[2].split(","), at.row, at.index, 3, key === "D" ? 1 : -1); seen.push(at.row + at.index) }
+    console.log(seen.join(" "))' "$S/plugins/panels/network/Model.js" "$@"
+}
+assert_eq "$(list header,bandAuto,wifi wifi 0 DDDD)" "wifi1 wifi2 wifi2 wifi2" "network: Down steps through the networks and stops at the last"
+assert_eq "$(list header,bandAuto,wifi wifi 2 UUUUU)" "wifi1 wifi0 bandAuto0 header0 header0" "network: Up leaves the list from its first network, for the row above"
+assert_eq "$(list header,wifi header 2 DU)" "wifi2 wifi1" "network: back in the list, the cursor is where it was"
+assert_eq "$(list wifi wifi 0 UD)" "wifi0 wifi1" "network: with nothing above the list, Up stays on the first network"
+assert_eq "$(list header,wifi wifi -1 D)" "wifi0" "network: with no network chosen yet, Down takes the first"
+# rows that come and go: at ROWS ROW ACTIVE
+at() { node -e 'const m = require(process.argv[1]); console.log(m.rowAfterChange(process.argv[2].split(",").filter(Boolean), process.argv[3], process.argv[4] === "shown"))' "$S/plugins/panels/network/Model.js" "$@"; }
+assert_eq "$(at header,wifi header hidden)" wifi "network: opened before any network is listed, the cursor waits on the first one, not on the switch"
+assert_eq "$(at header,portal,wifi wifi hidden)|$(at header header hidden)|$(at "" header hidden)" "portal|header|" "network: until it shows, it waits where the panel would open it"
+assert_eq "$(at header,wifi header shown)|$(at header,wifi portal shown)|$(at header,bandAuto,wifi bandPills shown)" "header|wifi|bandAuto" "network: once it shows, only losing its row moves it"
+assert_contains "$(cat "$S/plugins/panels/network/Panel.qml")" "Model.rowAfterChange(cursorRows, cursorRow, cursorActive)" "network: the panel asks at every change of the rows"
 # every row and section the panel names is one the model gives
 rows=$(node -p 'require(process.argv[1]).cursorRows(true, true, true, true, 1).map(r => r.replace(/^band.*/, "band")).join("\n")' "$S/plugins/panels/network/Model.js" | sort -u)
 assert_eq "$(grep -ohE 'focusSection ===? "[a-z]+"' "$S/plugins/panels/network/Panel.qml" | grep -oE '"[a-z]+"' | tr -d '"' | sort -u | paste -sd' ')" "$(paste -sd' ' <<<"$rows")" "network: the panel's sections are the model's"
