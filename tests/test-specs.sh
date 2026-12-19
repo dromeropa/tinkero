@@ -40,6 +40,7 @@ assert_file "$D/quickshell-pam-acct-mgmt.patch" "quickshell patch present"
 assert_contains "$(cat "$D/quickshell.spec")" "Patch0:             quickshell-pam-acct-mgmt.patch" "quickshell.spec applies the pam_acct_mgmt patch"
 t=$(cat "$ROOT/tinkero.spec.in"); req=$(grep -E '^Requires:' <<<"$t" | tr ' ' '\n')
 if grep -qx omasnap <<<"$req"; then ok "tinkero requires omasnap"; else not_ok "tinkero requires omasnap"; fi
+if grep -qx libatomic <<<"$req"; then ok "tinkero requires libatomic"; else not_ok "tinkero requires libatomic"; fi
 # gnome-keyring takes the secrets service from oo7; tensaku and ttfx are not in the package set
 for p in gnome-keyring tensaku ttfx; do
   if grep -qx "$p" <<<"$req"; then not_ok "tinkero does not require $p"; else ok "tinkero does not require $p"; fi
