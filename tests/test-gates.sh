@@ -217,6 +217,25 @@ printf 'themes/t/backgrounds/2-new.png\t0\treview\n' >> "$d/images.tsv"
 out=$("$G" "$b" "$d/images.tsv" "$d/allow-b" 2>&1) && rc=0 || rc=$?
 assert_contains "$out" "not reviewed yet: themes/t/backgrounds/2-new.png" "branding: a review row fails"
 sed -i '/2-new/d' "$d/images.tsv"
+# pictures anywhere under themes/, not only in backgrounds/
+picture() {   # FILE BYTES: the gate names FILE
+  printf '%b' "$2" > "$b/$o/themes/t/$1"
+  out=$("$G" "$b" "$d/images.tsv" "$d/allow-b" 2>&1) && rc=0 || rc=$?
+  assert_eq "$rc" 1 "branding: themes/t/$1 fails"; assert_contains "$out" "no row in $d/images.tsv: themes/t/$1" "branding: and is named"
+  rm -- "${b:?}/$o/themes/t/$1"
+}
+o=usr/share/omarchy
+picture preview.png 'a preview'; picture art.svg '<svg/>'; picture unlabelled '\0\001\377'
+echo 'accent = "#ffffff"' > "$b/$o/themes/t/colors.toml"
+ln -s /etc/passwd "$b/$o/themes/t/link.toml"
+out=$("$G" "$b" "$d/images.tsv" "$d/allow-b" 2>&1) && rc=0 || rc=$?
+assert_contains "$out" "themes/t/link.toml" "branding: a link under themes/ fails"
+if [[ $out == *colors.toml* ]]; then not_ok "branding: a theme's text files are no pictures" "$out"; else ok "branding: a theme's text files are no pictures"; fi
+rm -- "${b:?}/$o/themes/t/link.toml"
+mv "$b/$o/themes/t/backgrounds/1-keep.png" "$d/aside"
+out=$("$G" "$b" "$d/images.tsv" "$d/allow-b" 2>&1) && rc=0 || rc=$?
+assert_contains "$out" "kept, but not in the payload: themes/t/backgrounds/1-keep.png" "branding: a kept picture that is missing fails"
+mv "$d/aside" "$b/$o/themes/t/backgrounds/1-keep.png"
 out=$("$G" "$d/no-payload" "$d/images.tsv" "$d/allow-b" 2>&1) && rc=0 || rc=$?
 assert_eq "$rc" 2 "branding: fails loudly without a payload"
 # what a person reads outside string literals: a command's help and messages, the skills, the files
