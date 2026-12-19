@@ -287,6 +287,35 @@ backends=$(sed -nE 's/^if \[\[ \$backend != "([a-z]+)" \]\].*/\1/p' "$R/omarchy-
 assert_eq "$backends" "voxtype" "dictation: voxtype is the only backend"
 assert_file "$R/omarchy-dictation-voxtype" "dictation: and it has its command"
 assert_eq "$(cat "$D/config/omarchy/defaults/dictation")" "$backends" "dictation: and it is the one a new home starts with"
+# cancel: what the lock calls. A daemon that does not answer is ended, with what it is typing with
+newhome; mkdir -p "$HOME/.config/omarchy/defaults" "$d/run/voxtype"; echo voxtype > "$HOME/.config/omarchy/defaults/dictation"
+took() { local from=${EPOCHREALTIME/./}; "$@" >"$d/said" 2>&1; rc=$?; ms=$(((${EPOCHREALTIME/./} - from) / 1000)); }
+within() { if ((ms < $1)); then ok "$2"; else not_ok "$2" "$ms ms"; fi; }
+took omarchy-dictation cancel; assert_eq "$rc:$(cat "$d/said")" "0:" "dictation cancel: without voxtype there is nothing to do"
+stub voxtype; took omarchy-dictation cancel
+assert_eq "$rc:$(grep voxtype "$LOG" | paste -sd,)" "0:voxtype record cancel" "dictation cancel: voxtype drops the recording, which 'stop' would type out"
+stub voxtype 'exit 1'; took omarchy-dictation cancel; assert_eq "$rc" 1 "dictation cancel: a failure is told"
+# a daemon in the middle of typing: the CLI waits for an answer that does not come
+cat > "$d/bin/voxtype-daemon" <<'S'
+#!/bin/bash
+typist & echo $$ > "$XDG_RUNTIME_DIR/voxtype/voxtype.lock"; wait; echo "voxtype fell back to another way to type" >> "$LOG"
+S
+printf '#!/bin/bash\nwhile :; do echo x >> "$XDG_RUNTIME_DIR/typed"; sleep 0.05; done\n' > "$d/bin/typist"; chmod +x "$d/bin/voxtype-daemon" "$d/bin/typist"
+daemon() { rm -f "$d/run/voxtype/voxtype.lock" "$d/run/typed"; setsid voxtype-daemon & while [[ ! -s $d/run/voxtype/voxtype.lock || ! -s $d/run/typed ]]; do sleep 0.02; done; }
+stub voxtype 'sleep 2'; daemon; took omarchy-dictation cancel
+typed=$(wc -l < "$d/run/typed"); sleep 0.3
+assert_eq "$(wc -l < "$d/run/typed")" "$typed" "dictation cancel: the typing stops at once when voxtype does not answer"
+kill -KILL "$(<"$d/run/voxtype/voxtype.lock")" 2>/dev/null; command -p pkill -KILL -f "$d/bin/typist" 2>/dev/null
+lacks "$(cat "$LOG")" "fell back" "dictation cancel: and voxtype does not go on another way"
+within 500 "dictation cancel: before the lock is on the screen, half a second after it was asked for"
+# the number in the lock file may belong to another program by now
+sleep 30 & other=$!; echo "$other" > "$d/run/voxtype/voxtype.lock"; took omarchy-dictation cancel
+if kill "$other" 2>/dev/null; then ok "dictation cancel: no other program is ended"; else not_ok "dictation cancel: no other program is ended"; fi
+stub voxtype 'trap "" TERM; sleep 60'; took omarchy-dictation cancel; within 1000 "dictation cancel: a command that hangs is not waited for"
+# a start or stop that hangs holds the lock of the commands
+stub voxtype; ( exec 9> "$HOME/.config/omarchy/defaults/dictation.lock"; flock 9; sleep 3 ) & : > "$LOG"; sleep 0.1; took omarchy-dictation cancel
+assert_contains "$(cat "$LOG")" "voxtype record cancel" "dictation cancel: is not held up by another dictation command"; within 1000 "dictation cancel: nor for long"
+rm "$d/bin"/{voxtype,voxtype-daemon,typist}
 verbs=$(sed -nE 's/^# omarchy:args=<([a-z|]+)>.*/\1/p' "$R/omarchy-menu-plugin")
 assert_contains "$verbs" "enable" "plugins: the menu's verbs are read"
 for v in ${verbs//|/ }; do assert_file "$R/omarchy-plugin-$v" "plugins: $v has its command"; done

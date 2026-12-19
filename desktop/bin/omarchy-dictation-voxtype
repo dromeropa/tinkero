@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # omarchy:summary=Record dictation using Voxtype
-# omarchy:args=<start|stop|toggle>
+# omarchy:args=<start|stop|toggle|cancel>
 
 case "${1:-}" in
   start|toggle) voxtype record "$1" ;;
@@ -12,5 +12,24 @@ case "${1:-}" in
       voxtype record stop
     fi
     ;;
-  *) echo "Usage: omarchy dictation voxtype <start|stop|toggle>" >&2; exit 1 ;;
+  cancel)
+    # The screen is locking, and nothing may be typed into its password field.
+    # Voxtype drops a recording, or a transcription still under way, within a
+    # tenth of a second of being told.
+    omarchy-cmd-missing voxtype && exit 0
+    timeout -k 0.1 0.3 voxtype record cancel
+    status=$?
+    ((status == 124 || status == 137)) || exit "$status"
+
+    # It doesn't listen while it types, or while a command of the user's cleans
+    # the text up first. End it then, together with the program it types with:
+    # stopped before that, so it can't start another one. Its service starts it
+    # again.
+    pid=$(cat "${XDG_RUNTIME_DIR:-/run/user/$UID}/voxtype/voxtype.lock" 2>/dev/null)
+    [[ $pid =~ ^[0-9]+$ && $(cat "/proc/$pid/comm" 2>/dev/null) == voxtype* ]] || exit 1
+    kill -STOP "$pid"
+    # shellcheck disable=SC2046  # one argument for each process
+    kill -KILL "$pid" $(cat "/proc/$pid/task"/*/children 2>/dev/null)
+    ;;
+  *) echo "Usage: omarchy dictation voxtype <start|stop|toggle|cancel>" >&2; exit 1 ;;
 esac
