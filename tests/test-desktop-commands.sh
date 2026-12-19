@@ -388,6 +388,18 @@ assert_contains "$(cat "$LOG")" "No pictures or videos" "transcode, no pictures 
 newhome; omarchy-transcode >/dev/null 2>&1; assert_contains "$(cat "$LOG")" "No pictures or videos" "transcode, no such folders: says so"
 stub omarchy-menu-select 'cat >/dev/null; exit 1'; newhome; mkdir -p "$HOME/Pictures" "$HOME/Videos"; : > "$HOME/Pictures/a.png"; omarchy-transcode >/dev/null 2>&1
 lacks "$(cat "$LOG")" "omarchy-notification-send" "transcode, nothing picked: says nothing"
+stub omarchy-menu-select 'cat > "$HOME/offered"; exit 1'
+for folder in Pictures Videos; do
+  newhome; mkdir -p "$HOME/$folder"; : > "$HOME/$folder/a.png"; omarchy-transcode >/dev/null 2>&1
+  assert_eq "$(cat "$HOME/offered" 2>/dev/null)" "$HOME/$folder/a.png" "transcode, only $folder exists: offers what is in it"
+done
+# find ends with 1 for a folder it may not read; a stub does so for root as well, who may read all
+stub find '"$(PATH=/usr/bin:/bin command -v find)" "$@"; echo "find: Permission denied" >&2; exit 1'
+newhome; mkdir -p "$HOME/Pictures" "$HOME/Videos"; : > "$HOME/Pictures/a.png"; omarchy-transcode >/dev/null 2>&1
+assert_eq "$(cat "$HOME/offered" 2>/dev/null)" "$HOME/Pictures/a.png" "transcode, a folder that cannot be read: offers the rest"
+newhome; mkdir -p "$HOME/Pictures" "$HOME/Videos"; omarchy-transcode >/dev/null 2>&1
+assert_contains "$(cat "$LOG")" "No pictures or videos" "transcode, a folder that cannot be read and nothing else: says so"
+rm "$d/bin/find"
 stub upower; newhome; omarchy-notification-battery >/dev/null 2>&1
 assert_contains "$(cat "$LOG")" "No battery found" "battery key, no battery: says so"
 rm "$d/bin"/{omarchy-*,file,upower}
