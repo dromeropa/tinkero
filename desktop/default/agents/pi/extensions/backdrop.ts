@@ -1,24 +1,24 @@
-// A large, faint Omarchy mark in braille dots, centered in the empty screen of
+// A large, faint Tinkero mark in braille dots, centered in the empty screen of
 // a new session, as Codex draws its own. It sizes itself to the terminal and
 // goes once the conversation has its first message.
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
-// icon.txt on its 13 by 13 grid.
+// branding/mark.svg on a 13 by 13 grid.
 const MARK = [
   "#############",
-  "#.....#.....#",
-  "#.#####..##.#",
-  "#.#.......#.#",
-  "#.#.......#.#",
-  "#.#.......#.#",
-  "###.......#.#",
-  "#.#.......#.#",
-  "#.#.......#.#",
-  "#.#.......#.#",
-  "#.#########.#",
-  "#.....#.....#",
-  "#######.#####",
+  "#############",
+  "#############",
+  "....#####....",
+  "....#####....",
+  "....#####....",
+  "....#####....",
+  "....#####....",
+  "....#####....",
+  "....#####....",
+  "....#####....",
+  "....#####....",
+  "....#####....",
 ];
 
 // The bit for each dot of a braille cell, two dots wide and four high.

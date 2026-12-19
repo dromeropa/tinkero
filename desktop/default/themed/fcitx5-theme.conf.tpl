@@ -1,8 +1,8 @@
 [Metadata]
-Name=Omarchy
+Name=Tinkero
 Version=1
-Author=Omarchy
-Description=Generated from the current Omarchy theme
+Author=Tinkero
+Description=Generated from the current Tinkero theme
 ScaleWithDPI=True
 
 [InputPanel]

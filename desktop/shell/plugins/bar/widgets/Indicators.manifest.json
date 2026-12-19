@@ -3,7 +3,7 @@
   "id": "omarchy.indicators",
   "name": "Indicators",
   "version": "1.0.0",
-  "author": "Omarchy",
+  "author": "Tinkero (from Omarchy)",
   "description": "Manual state indicators",
   "kinds": [
     "bar-widget"

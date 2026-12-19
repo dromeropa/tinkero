@@ -3,7 +3,7 @@
   "id": "omarchy.power",
   "name": "Power",
   "version": "1.0.0",
-  "author": "Omarchy",
+  "author": "Tinkero (from Omarchy)",
   "description": "Battery, power profile, and system stats",
   "kinds": [
     "bar-widget"

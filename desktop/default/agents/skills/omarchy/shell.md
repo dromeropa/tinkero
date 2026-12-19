@@ -1,4 +1,4 @@
-# Omarchy Shell: Bar, Widgets, and Idle
+# Tinkero Shell: Bar, Widgets, and Idle
 
 Read this before changing the status bar layout, notifications, built-in
 widgets, or idle/lock behavior. Writing a new plugin or widget, or the QML of

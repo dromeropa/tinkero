@@ -21,7 +21,7 @@ A theme cloned from a git repo into `~/.config/omarchy/themes/<slug>/` keeps eve
 `*.lua`, terminal configs, and `vscode.json` are regenerated from its
 `colors.toml` instead, and named on stderr.
 
-To change how Omarchy themes an app for every theme, write the template rather
+To change how Tinkero themes an app for every theme, write the template rather
 than the theme: `~/.config/omarchy/themed/<config-name>.tpl` overrides the
 built-in one, from `$OMARCHY_PATH/default/themed/`.
 

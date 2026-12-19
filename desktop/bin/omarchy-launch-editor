@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# omarchy:summary=Launch the default editor selected via Omarchy defaults.
+# omarchy:summary=Launch the default editor selected via Tinkero defaults.
 # omarchy:args=[--inline|--terminal] <path>
 
 # --inline waits for the editor; --terminal also keeps it in the calling

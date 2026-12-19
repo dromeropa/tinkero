@@ -445,7 +445,6 @@ default/hypr/windows.lua	default/hypr/windows.lua	v4.6.1	3a450ff823c82c3af9116be
 default/hypr/workspace-layouts.lua	default/hypr/workspace-layouts.lua	v4.6.1	5ca6371ef929987ab2a3da2858451cc5243f03666ceb69471edb8b3647bc9b89
 default/hypr/workspace-modes.lua	default/hypr/workspace-modes.lua	v4.6.1	9fb7f3a8cb4d415954e77859ba0d0716cf3432131c77978b97b825cc172170d8
 default/i18n/en/cli.json	default/i18n/en/cli.json	v4.6.1	992cc668618f3aeefb9bfb7a6a07464c54cc26d363f069726b3b512d7fa97965
-default/i18n/en/keybindings.json	default/i18n/en/keybindings.json	v4.6.1	93b89f7ea8751d832e99113e2237dcc76f0a06aac1a28ce9c513f8ff0f3adebf
 default/i18n/en/menu.json	default/i18n/en/menu.json	v4.6.1	908f7c9222b9013fbf64ae3b11db66fcb981a66cd97bf84ee5794caafd9ea7ad
 default/i18n/en/shell.json	default/i18n/en/shell.json	v4.6.1	69e896b2d59491194dcffdb8c981a13a98643502bcffea75d75258289c462766
 default/i18n/format-samples.json	default/i18n/format-samples.json	v4.6.1	2e5c19f211389eec1998cc24e09f0e407950a1ddfc946aa61982d40bb37bb528
@@ -490,8 +489,6 @@ default/xcompose	default/xcompose	v4.6.1	ab1881be9c1e54c2a12f5bf028ab71774edad39
 default/xdg-terminal-exec/hyprland-xdg-terminals.list	default/xdg-terminal-exec/hyprland-xdg-terminals.list	v4.6.1	0010e9cd39a2cafd7b25a48be7189baec19ef8e5117007e574cd0ecb98f11a15
 etc/fastfetch/config.jsonc	etc/fastfetch/config.jsonc	v4.6.1	160a4bb5c7a74d077580a9578d9702723d9d37200c7acb331e92e064cc128758
 etc/mise/conf.d/omarchy.toml	etc/mise/conf.d/omarchy.toml	v4.6.1	d6244e7d28cfbf6fd2f893aee2ad69e89e9efd715b1872dd57a5671d86cddaba
-icon.png	icon.png	v4.6.1	edd69e61d711d8b423555f27a5afc64935c299f6e7f779112d2ce970ec0236e4
-icon.txt	icon.txt	v4.6.1	5fe8adced2fe67e410e177477a7272d1807b3fedc81fbc3f030dd479bc046b76
 install/user/first-run/audio-tuning.sh	install/user/first-run/audio-tuning.sh	v4.6.1	ba595124fc81902509ca2680d46e3bccd94fa2c86192dba8ffe098d612f391d6
 install/user/hardware/asus/fix-audio-mixer.sh	install/user/hardware/asus/fix-audio-mixer.sh	v4.6.1	41c02104ecc86464eb84066c357d9c09be2a46a374af7ec6ddc4f5e4a5fe74a4
 install/user/hardware/asus/fix-mic.sh	install/user/hardware/asus/fix-mic.sh	v4.6.1	37a05c9a028d0ecc0bfe22bb36a2e889393aef23a6301fe66ab84c61846930f0
@@ -503,8 +500,6 @@ install/user/input-method.sh	install/user/input-method.sh	v4.6.1	5d0da0304ab89fa
 install/user/mise-work.sh	install/user/mise-work.sh	v4.6.1	de688338d8f78f5cc380acdbeaa9f48f9d939086ca91530ab00047bab3045f34
 install/user/theme.sh	install/user/theme.sh	v4.6.1	3c4edd788c0f7f80c65c74d33a046f0bf919a8c4981503dcd91eb78b961ac683
 install/user/xcompose.sh	install/user/xcompose.sh	v4.6.1	5e628718de95b856e55e3764d95878e3dfb25e52246c0276f1c435f4005e5861
-logo.svg	logo.svg	v4.6.1	e05ab723c3b9df19d4140b1d97eff0303ba07366aa1fe431b4ad0c8af7fc51f0
-logo.txt	logo.txt	v4.6.1	f98c966b1670d71ffc26620a6ff885a73ab355b370bff6082cea3215ee580a29
 shell/.qmllint.ini	shell/.qmllint.ini	v4.6.1	599ae2d8b038b3540b697f8253bba3ec5f48b25aa95f5fd60eff6b88776851be
 shell/Commons/AudioNodes.qml	shell/Commons/AudioNodes.qml	v4.6.1	f56c5dac50890998ea5a47f553241ec55b093117be809ad83fb88ad910821365
 shell/Commons/AudioNodesModel.js	shell/Commons/AudioNodesModel.js	v4.6.1	3be87c317b9960c4f57b71c65bd21be7240eb6212847db7a3575266266192628

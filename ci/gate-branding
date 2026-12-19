@@ -1,9 +1,12 @@
 #!/bin/bash
 # gate-branding DEST IMAGES ALLOW: nothing a user sees in the payload says or
 # shows Omarchy (design spec 4.13, section 8 item 4a). Three checks:
-#   1. no capitalised "Omarchy" inside a string literal of a QML, JS, Lua, JSON, JSONC or
-#      .desktop file, comment lines skipped, outside ALLOW (findings are file paths, and the
-#      allowlist may only shrink, like the other gates);
+#   1. no capitalised "Omarchy" where a person reads it, outside ALLOW (findings are file paths,
+#      and the allowlist may only shrink, like the other gates):
+#      - in a string literal of a QML, JS, TS, Lua, JSON or JSONC file, comment lines skipped;
+#      - anywhere in a launcher, a guide (.md), a theme template, or a file for the home folder;
+#      - in any other text file (commands, units), comment lines skipped but for a command's own
+#        "# omarchy:" help lines;
 #   2. no file named *omarchy* under a theme's backgrounds/;
 #   3. every wallpaper in the payload is a `keep` row of IMAGES with the recorded sha256, or a
 #      wordmark the build rendered: named tinkero.png, or for a `regenerate` row, and with the
@@ -21,18 +24,25 @@ dest=$1; images=$2; allow=$3
 tree=$dest/usr/share/omarchy
 rc=0
 
-# 1. String literals. Comment lines (//, --, #) are dropped before matching, so a comment that
-#    mentions upstream needs no allowlist entry; a string literal does. The two attribution
-#    phrases the design keeps on purpose ("built on Omarchy", "from Omarchy") are not findings.
+# 1. The words. Comment lines (//, --, #) are dropped where nobody reads them, so a comment that
+#    mentions upstream needs no allowlist entry. The attribution the design keeps on purpose
+#    ("built on Omarchy", "built from [Omarchy](...)", an author "Tinkero (from Omarchy)") is no
+#    finding.
 found=$(mktemp); trap 'rm -f "$found"' EXIT
+word='\bOmarchy\b'
 lit='"[^"]*\bOmarchy\b[^"]*"|'"'"'[^'"'"']*\bOmarchy\b[^'"'"']*'"'"''
-( cd "$dest" && find . -type f \( -name '*.qml' -o -name '*.js' -o -name '*.lua' -o -name '*.json' -o -name '*.jsonc' -o -name '*.desktop' \) | sort \
-    | while IFS= read -r f; do
-        # not grep -q: under pipefail an early exit turns the upstream grep's SIGPIPE into a failure
-        hits=$(grep -vE '^\s*(//|--|#)' "$f" | sed -E 's/(built on|from) Omarchy//g' | grep -cE "$lit" || true)
-        (( hits > 0 )) && echo "${f#./}"
-      done ) > "$found" || true
-compare_with_allowlist "$found" "$allow" "files with Omarchy in a string literal" || rc=1
+uncredited() { sed -E 's/([Bb]uilt (on|from)|\(from) \[?Omarchy//g'; }
+( cd "$dest" && { grep -rlIE "$word" usr etc 2>/dev/null || true; } | sort | while IFS= read -r f; do
+    # not grep -q: under pipefail an early exit turns the upstream grep's SIGPIPE into a failure
+    case $f in
+      usr/share/licenses/*) continue ;;
+      usr/share/omarchy/config/*|usr/share/tinkero/config/*|*.md|*.tpl|*.desktop) hits=$(uncredited < "$f" | grep -cE "$word" || true) ;;
+      *.qml|*.js|*.ts|*.lua|*.json|*.jsonc) hits=$(uncredited < "$f" | grep -vE '^\s*(//|--|#)' | grep -cE "$lit" || true) ;;
+      *) hits=$(uncredited < "$f" | grep -E '^# omarchy:|^\s*[^#[:space:]]' | grep -cE "$word" || true) ;;
+    esac
+    (( hits > 0 )) && echo "$f"
+  done ) > "$found" || true
+compare_with_allowlist "$found" "$allow" "files that say Omarchy to a person" || rc=1
 
 # 2. Branded wallpaper names.
 named=$(find "$tree/themes" -path '*/backgrounds/*' -iname '*omarchy*' 2>/dev/null | sed "s|^$dest/||" || true)
@@ -76,5 +86,5 @@ for p in "${!verdict[@]}"; do
 done
 if [[ -n $bad ]]; then echo "FAIL: wallpapers:"; printf '%s' "$bad"; rc=1; fi
 
-[[ $rc -eq 0 ]] && echo "PASS: branding (string literals, wallpaper names, $n wordmark(s), $kept reviewed picture(s))"
+[[ $rc -eq 0 ]] && echo "PASS: branding (words, wallpaper names, $n wordmark(s), $kept reviewed picture(s))"
 exit $rc

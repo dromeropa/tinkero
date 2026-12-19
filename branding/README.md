@@ -1,7 +1,8 @@
 # Branding inputs
 
-Everything a user sees that used to say or show Omarchy is generated at build time from
-this directory (design spec 4.13; plan 2D, `docs/superpowers/plans/2026-09-23-phase-2d-branding.md`).
+The pictures and marks that used to show Omarchy are generated at build time from this
+directory (design spec 4.13). The words are changed once, in the files under `desktop/`, and
+`ci/gate-branding` keeps them that way.
 Identifiers (`omarchy-*` commands, paths, plugin ids, the font family name) keep upstream's names.
 
 | File | Used for | Constraints |
@@ -12,9 +13,8 @@ Identifiers (`omarchy-*` commands, paths, plugin ids, the font family name) keep
 | `logo.txt` | the screensaver and the floating-terminal presentation screens | at most 26 rows; width is free |
 | `images.tsv` | the wallpapers of Omarchy v4.0.4, each with a person's verdict (`desktop/` holds no wallpapers yet, and the build uses the rows only for a tree that has some): `keep`, `regenerate` (a flat wordmark, rendered anew), `delete`, or `review` (not looked at yet; the build refuses it) | regenerate the rows with `branding/inventory-images`, look at the images with `branding/contact-sheet` |
 
-The tools (`rebuild-font`, `rewrite-manifests`, `render-wallpapers`) are run by
-`build/install-desktop` and never carry a verdict of their own. Other strings are changed in
-`desktop/` itself.
+The tools (`rebuild-font`, `render-wallpapers`) are run by
+`build/install-desktop` and never carry a verdict of their own.
 
 ## The artwork is a placeholder
 

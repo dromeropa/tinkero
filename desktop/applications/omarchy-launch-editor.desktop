@@ -1,6 +1,6 @@
 [Desktop Entry]
 Name=Editor
-Comment=Open files in the Omarchy default editor
+Comment=Open files in the Tinkero default editor
 Exec=omarchy-launch-editor %f
 Icon=accessories-text-editor
 Type=Application

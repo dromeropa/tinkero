@@ -527,7 +527,7 @@ main() {
     shift
   done
   [[ ${TINKERO_EUID:-$EUID} != 0 ]] || die "run as the user being provisioned, not as root"
-  [[ -d $OMARCHY_PATH/config ]] || die "no Omarchy tree at $OMARCHY_PATH (is the tinkero package installed?)"
+  [[ -d $OMARCHY_PATH/config ]] || die "no desktop tree at $OMARCHY_PATH (is the tinkero package installed?)"
   RELEASE="$(lock_get version)-$(lock_get release)"
   export OMARCHY_PATH OMARCHY_INSTALL="$OMARCHY_PATH/install"
   OMARCHY_USER_NAME=$(git config --global user.name 2>/dev/null || true); export OMARCHY_USER_NAME

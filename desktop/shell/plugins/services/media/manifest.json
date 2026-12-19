@@ -3,7 +3,7 @@
   "id": "omarchy.media",
   "name": "Media",
   "version": "1.0.0",
-  "author": "Omarchy",
+  "author": "Tinkero (from Omarchy)",
   "description": "MPRIS media control service",
   "kinds": [
     "service",

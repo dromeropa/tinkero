@@ -6,8 +6,8 @@
 # Inputs, relative to the repo root (override the root with TINKERO_ROOT):
 #   desktop/**                           the tree: commands to /usr/bin, the rest to /usr/share/omarchy
 #                                        (origin.tsv, the record of what was imported, stays here)
-#   branding/                            the mark into the font, the logo files, the plugin manifests'
-#                                        author and name fields, a wordmark wallpaper for every theme
+#   branding/                            the mark into the font, the logo files, a wordmark wallpaper for
+#                                        every theme
 #   distro/fedora/skills/*.md            the host guide, into the omarchy skill inside the tree
 #   config/**, provision/*.list, config-notes/*.md, distro/fedora/dconf/profile/tinkero
 #                                        provisioning data under /usr/share/tinkero and /etc/dconf
@@ -51,7 +51,6 @@ if [[ -d $root/branding ]]; then
   install -m 0644 "$root/branding/icon.txt" "$tree/icon.txt"
   install -m 0644 "$root/branding/wordmark.svg" "$tree/logo.svg"
   magick -background none -density 300 "$root/branding/mark.svg" -resize 300x300 -strip "$tree/icon.png" || die "icon.png render failed"
-  python3 "$root/branding/rewrite-manifests" "$tree" || die "manifest rewrite failed"
   "$root/branding/render-wallpapers" "$tree" "$root/branding/images.tsv" "$root/branding/wordmark.svg" || die "wallpaper rendering failed"
 fi
 

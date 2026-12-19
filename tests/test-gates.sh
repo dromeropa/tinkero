@@ -219,6 +219,30 @@ assert_contains "$out" "not reviewed yet: themes/t/backgrounds/2-new.png" "brand
 sed -i '/2-new/d' "$d/images.tsv"
 out=$("$G" "$d/no-payload" "$d/images.tsv" "$d/allow-b" 2>&1) && rc=0 || rc=$?
 assert_eq "$rc" 2 "branding: fails loudly without a payload"
+# what a person reads outside string literals: a command's help and messages, the skills, the files
+# copied to the home folder, launchers, units. A comment in a command is not read by anybody.
+o=usr/share/omarchy
+mkdir -p "$b/$o"/default/{i18n/en,agents/skills/x,themed,systemd/user} "$b/$o/config/hypr" "$b/$o/applications"
+says() {   # FILE TEXT EXPECTED(yes|no) WHAT: whether the gate names FILE when it holds TEXT
+  local f=${b:?}/$1 got=no
+  printf '%s\n' "$2" > "$f"
+  out=$("$G" "$b" "$d/images.tsv" "$d/allow-b" 2>&1)
+  [[ $out == *"  $1"* ]] && got=yes
+  assert_eq "$got" "$3" "branding: $4"
+  rm -- "${f:?}"
+}
+says "$o/default/i18n/en/cli.json" '{"a.b": "The Omarchy menu"}' yes "a string in default/i18n/en is a finding"
+says usr/bin/omarchy-x 'echo "Omarchy is ready"' yes "a command's message is a finding"
+says usr/bin/omarchy-x '# omarchy:summary=Restart the Omarchy shell' yes "a command's help is a finding"
+says usr/bin/omarchy-x 'run --title=Omarchy' yes "a window title is a finding"
+says usr/bin/omarchy-x '# as Omarchy does it' no "a command's comment is none"
+says usr/bin/omarchy-x 'echo "built on Omarchy"' no "attribution in a command is none"
+says "$o/default/agents/skills/x/SKILL.md" 'Open the Omarchy menu.' yes "a skill's text is a finding"
+says "$o/default/agents/skills/x/SKILL.md" 'Built from [Omarchy](https://omarchy.org/).' no "attribution in a skill is none"
+says "$o/config/hypr/x.lua" '-- Change the Omarchy look.' yes "a comment in a file for the home folder is a finding"
+says "$o/default/themed/x.tpl" 'Name=Omarchy' yes "a theme's name is a finding"
+says "$o/applications/x.desktop" 'Comment=The Omarchy editor' yes "a launcher's comment is a finding"
+says "$o/default/systemd/user/x.service" 'Description=Omarchy lock' yes "a unit's description is a finding"
 
 # session-units (plan 2F): unit-a is bound directly, unit-b only through a drop-in, unit-c is a
 # plain oneshot; all three pass, so this fixture is also the "bound through a drop-in" and

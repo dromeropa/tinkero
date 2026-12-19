@@ -111,11 +111,9 @@ fb.setupGlyf({".notdef": TTGlyphPen(None).glyph(), "omarchy": square(0, 0, 1024,
 fb.setupHorizontalMetrics({".notdef": (1024, 0), "omarchy": (1024, 0), "pi": (1024, 64)}); fb.setupHorizontalHeader(ascent=1024, descent=0)
 fb.setupNameTable({"familyName": "omarchy", "styleName": "Regular"}); fb.setupOS2(); fb.setupPost(); fb.save(sys.argv[1])
 PY
-mkdir -p "$src/shell/plugins/menu" "$src/themes/tokyo" "$r/branding"
-printf '{\n  "id": "omarchy.menu",\n  "name": "Omarchy menu",\n  "author": "Omarchy"\n}\n' > "$src/shell/plugins/menu/manifest.json"
+mkdir -p "$src/themes/tokyo" "$r/branding"
 cp "$th/colors.toml" "$src/themes/tokyo/"
-for f in logo.txt icon.txt logo.svg icon.png; do echo upstream > "$src/$f"; done
-cp "$B"/{rebuild-font,rewrite-manifests,render-wallpapers,mark.svg,images.tsv} "$r/branding/"
+cp "$B"/{rebuild-font,render-wallpapers,mark.svg,images.tsv} "$r/branding/"
 cp "$d/wordmark.svg" "$r/branding/"; echo 'T logo' > "$r/branding/logo.txt"; echo 'T icon' > "$r/branding/icon.txt"
 out=$(TINKERO_ROOT=$r "$ROOT/build/install-desktop" "$d/dest" 2>&1) && rc=0 || rc=$?
 o=$d/dest/usr/share/omarchy
@@ -123,12 +121,10 @@ assert_eq "$rc" 0 "install: the branding step runs on a root with branding/"
 mark() { python3 -c 'from fontTools.ttLib import TTFont; import sys; g=TTFont(sys.argv[1])["glyf"]["omarchy"]; print(g.numberOfContours, g.xMin)' "$1" 2>&1; }
 assert_eq "$(mark "$d/dest/usr/share/fonts/omarchy/omarchy.ttf")" "1 148" "install: the shipped font carries the mark at U+E900"
 assert_eq "$(mark "$o/default/fonts/omarchy/omarchy.ttf")" "1 148" "install: the tree's copy too"
-assert_eq "$(grep -c '"author": "Tinkero (from Omarchy)"' "$o/shell/plugins/menu/manifest.json" 2>/dev/null)" 1 "install: manifests rewritten"
 assert_file "$o/themes/tokyo/backgrounds/tinkero.png" "install: the theme has a wordmark wallpaper"
-assert_eq "$(cat "$o/logo.txt" "$o/icon.txt" 2>/dev/null)" $'T logo\nT icon' "install: logo.txt and icon.txt replaced"
+assert_eq "$(cat "$o/logo.txt" "$o/icon.txt" 2>/dev/null)" $'T logo\nT icon' "install: logo.txt and icon.txt come from branding/"
 if cmp -s "$d/wordmark.svg" "$o/logo.svg"; then ok "install: logo.svg is the wordmark"; else not_ok "install: logo.svg is the wordmark"; fi
 assert_eq "$(magick identify -format '%w %h %m' "$o/icon.png" 2>/dev/null)" "300 300 PNG" "install: icon.png rendered from the mark"
-assert_eq "$(cat "$src/logo.txt")" upstream "install: desktop/ itself is not touched"
 
 # 6. the gate takes a wordmark only when it is one: the name alone is not enough
 : > "$d/allow"

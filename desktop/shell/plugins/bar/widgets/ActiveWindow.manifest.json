@@ -3,7 +3,7 @@
   "id": "omarchy.active-window",
   "name": "Active window",
   "version": "1.0.0",
-  "author": "Omarchy",
+  "author": "Tinkero (from Omarchy)",
   "description": "Title of the focused window",
   "kinds": [
     "bar-widget"

@@ -27,7 +27,7 @@ import {
 const WebSearchParams = Type.Object({
   query: Type.String({
     description:
-      "What to search for. Clear, descriptive queries work well (e.g. 'Omarchy Linux keybindings documentation').",
+      "What to search for. Clear, descriptive queries work well (e.g. 'Hyprland keybindings documentation').",
   }),
   num_results: Type.Optional(
     Type.Number({
