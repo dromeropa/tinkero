@@ -271,3 +271,12 @@ Task 3:
 - `cancel` tells voxtype also when no backend was chosen, for somebody who starts it with a key of their own.
 - The second user's `tinkero-pam-sync --tally` was not in the README yet, so it is now.
 - `tinkero-pam-sync` and its PAM files are unchanged: every check of them passed.
+
+Task 4:
+
+- The preflight tells four things apart, not two: no packages for this Fedora, packages but no `tinkero` (the COPR today), an error of the COPR's server, and no network. curl asks first, because dnf takes a repository that does not answer for an empty one.
+- `TINKERO_REPO_URL` names another place for that question. Task 5 needs it: its `tinkero` is in a repository inside the VM, and the COPR has none yet. What is enabled and installed from does not change with it.
+- `TINKERO_REF` is no longer read from the environment: it is the tag the script was fetched from, as `TINKERO_FEDORA` is the release.
+- A failed `tinkero-pam-sync` or `tinkero-provision` also says that the package is installed and that a second run continues.
+- The README asks for `tinkero-provision --remove` from GNOME, because the next Tinkero login would set everything up again.
+- The README keeps a line for 4.0.4 on Fedora 44: its package does not delete the lockout file.
