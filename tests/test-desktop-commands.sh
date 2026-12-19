@@ -230,7 +230,8 @@ printf '[Desktop Entry]\nExec=mine\n' > "$HOME/.local/share/applications/mine.de
 printf '#!/bin/bash\necho "terminal $*" >> "$LOG"\n' > "$d/bin/omarchy-launch-floating-terminal-with-presentation"; chmod +x "$d/bin/omarchy-launch-floating-terminal-with-presentation"
 assert_eq "$(omarchy-remove-launcher-entry owned "An App" 2>&1)" terminal "remove entry: a package's entry goes to a terminal"
 for _ in {1..40}; do grep -q '^terminal' "$LOG" && break; sleep 0.05; done
-assert_contains "$(cat "$LOG")" "pkexec dnf remove -y owned-package" "remove entry: removes the package that owns it, with dnf"
+assert_contains "$(cat "$LOG")" "terminal omarchy-remove-launcher-entry --package owned-package An\\ App" "remove entry: where the package that owns it is looked at first"
+lacks "$(cat "$LOG")" "dnf remove" "remove entry: and nothing is removed before that"
 assert_contains "$(cat "$LOG")" "rpm -qf --qf %{NAME}" "remove entry: asks rpm who owns it"
 out=$(omarchy-remove-launcher-entry stray 2>&1); rc=$?; assert_eq "$rc:$out" "1:Don't know how to uninstall stray.desktop" "remove entry: an entry nobody owns is an error"
 : > "$LOG"; assert_eq "$(FLATPAKS=stray omarchy-remove-launcher-entry stray 2>&1)" terminal "remove entry: a Flatpak's entry goes to a terminal"
@@ -238,6 +239,45 @@ for _ in {1..40}; do grep -q '^terminal' "$LOG" && break; sleep 0.05; done
 assert_eq "$(grep '^terminal' "$LOG")" "terminal flatpak uninstall stray" "remove entry: and flatpak removes it, not dnf"
 omarchy-remove-launcher-entry mine >/dev/null 2>&1; assert_no_path "$HOME/.local/share/applications/mine.desktop" "remove entry: a user's own entry is deleted"
 rm "$d/bin/omarchy-launch-floating-terminal-with-presentation"; unset XDG_DATA_DIRS
+# the terminal's part: dnf says what it would remove (as dnf 5 of Fedora 45 prints it), and only then is it run
+plan() {
+  printf 'Package              Arch   Version         Repository      Size\nRemoving:\n %-19s x86_64 0:51.2-3.fc45   updates     14.1 MiB\n' "$1"; shift
+  [[ $# == 0 ]] || { echo "Removing unused dependencies:"; printf ' %-19s noarch 1:2.2.6-1.fc45  fedora     282.6 KiB\n' "$@"; }
+}
+total() { printf '\nTransaction Summary:\n Removing:           %s package%s\n\nAfter this operation, 17 MiB will be freed (install 0 B, remove 17 MiB).\nOperation aborted by the user.\n' "$1" "$2"; }
+stub dnf '[[ $* != *--assumeno* ]] || { cat "$HOME/plan"; exit "${PLAN_RC:-1}"; }'; stub pkexec
+uninstall() { : > "$LOG"; cat > "$HOME/plan"; out=$(omarchy-remove-launcher-entry --package an-app "An App" 2>&1 </dev/null); rc=$?; }
+ran="dnf remove --assumeno an-app|pkexec dnf remove an-app"
+uninstall < <(plan an-app libportal gdm-themes; total 3 s)
+assert_eq "$rc:$(paste -sd'|' "$LOG")" "0:$ran" "uninstall: the plan is read without root, then dnf shows its list and asks"
+uninstall < <(plan an-app; total 1 ""); assert_eq "$rc:$(paste -sd'|' "$LOG")" "0:$ran" "uninstall: so for a program that takes nothing with it"
+for p in tinkero hyprland-no-session quickshell gdm gnome-shell gnome-session; do
+  uninstall < <(plan an-app libportal "$p"; total 3 s)
+  assert_eq "$rc:$(cat "$LOG")" "1:dnf remove --assumeno an-app" "uninstall: nothing is removed when $p would go too"
+  assert_contains "$out" "  $p" "uninstall: and the terminal names $p"
+  assert_contains "$out" "Nothing was removed" "uninstall: and says that nothing was removed"
+done
+uninstall < <(plan an-app gdm gnome-shell; total 3 s); assert_contains "$out" $'  gdm\n  gnome-shell' "uninstall: all of them are named"
+uninstall < <(plan gnome-shell; total 1 ""); assert_eq "$rc:$(grep -c pkexec "$LOG")" "1:0" "uninstall: nor is one of them removed by itself"
+# no plan to read: dnf refuses, says nothing, finds nothing, or prints something else
+uninstall < <(printf 'Failed to resolve the transaction:\nProblem: The operation would result in removing the following protected packages: systemd\n')
+assert_eq "$rc:$(cat "$LOG")" "1:dnf remove --assumeno an-app" "uninstall: nothing is removed when dnf protects a package"
+assert_contains "$out" "protected packages: systemd" "uninstall: and dnf's reason is shown"; assert_contains "$out" "Nothing was removed" "uninstall: with what came of it"
+for c in "nothing" "only the rows" "only the total" "fewer rows than the total" "another program's rows"; do
+  case $c in
+    nothing) uninstall </dev/null ;;
+    "only the rows") uninstall < <(plan an-app) ;;
+    "only the total") uninstall < <(total 1 "") ;;
+    fewer*) uninstall < <(plan an-app libportal; total 3 s) ;;
+    another*) uninstall < <(plan other; total 1 "") ;;
+  esac
+  assert_eq "$rc:$(cat "$LOG")" "1:dnf remove --assumeno an-app" "uninstall: nothing is removed when the plan holds $c"
+  assert_contains "$out" "Nothing was removed" "uninstall, $c: and the terminal says so"
+done
+PLAN_RC=0 uninstall < <(echo "Nothing to do."); assert_eq "$rc:$(grep -c pkexec "$LOG")" "1:0" "uninstall: nor when dnf has nothing to do"
+for a in "" "-y"; do : > "$LOG"; omarchy-remove-launcher-entry --package "$a" "An App" >/dev/null 2>&1; rc=$?; assert_eq "$rc:$(cat "$LOG")" "1:" "uninstall: '$a' is no package"; done
+assert_eq "$(code "$R/omarchy-remove-launcher-entry" | grep -cE 'dnf .*(-y|--assumeyes)\b')" 0 "uninstall: dnf is never told yes"
+stub dnf
 
 # --- About
 printf 'version=45.0\nrelease=2\n' > "$d/lock"
