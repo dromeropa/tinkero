@@ -3,7 +3,7 @@
   "id": "omarchy.battery",
   "name": "Battery",
   "version": "1.0.0",
-  "author": "Omarchy",
+  "author": "Tinkero (from Omarchy)",
   "description": "Low battery warning service",
   "kinds": [
     "service"

@@ -3,9 +3,9 @@
   "id": "omarchy.agents",
   "name": "Agents",
   "version": "1.0.0",
-  "author": "Omarchy",
+  "author": "Tinkero (from Omarchy)",
   "license": "MIT",
-  "description": "Usage, limits, pace, and prepaid balances for every AI agent and provider in a native Omarchy bar panel.",
+  "description": "Usage, limits, pace, and prepaid balances for every AI agent and provider in a native Tinkero bar panel.",
   "kinds": ["bar-widget"],
   "activation": "on-demand",
   "entryPoints": {

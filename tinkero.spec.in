@@ -5,7 +5,10 @@ Release:        @RELEASE@%{?dist}
 Summary:        A tinkerable desktop for Hyprland, built from parts of Omarchy
 License:        MIT
 URL:            https://github.com/dromeropa/tinkero
-Source0:        tinkero-src.tar.gz
+# The themes' wallpapers, as versions.lock pins them. build/fetch-wallpapers downloads and verifies
+# the archive when the source RPM is made; the build itself verifies it again and uses no network.
+Source0:        https://github.com/omacom/omarchy-themes-backgrounds/archive/@WALLPAPERS_COMMIT@.tar.gz#/omarchy-themes-backgrounds-@WALLPAPERS_COMMIT@.tar.gz
+Source1:        tinkero-src.tar.gz
 BuildArch:      noarch
 BuildRequires:  python3 python3-fonttools ImageMagick
 
@@ -29,7 +32,7 @@ Requires:       foot xdg-terminal-exec tmux herdr mise
 Requires:       grim slurp wl-clipboard wtype omasnap hyprland-preview-share-picker
 # Screen recording, text recognition, transcoding and the pictures the shell reads. ffmpeg is
 # named by its path: Fedora's ffmpeg-free and RPM Fusion's ffmpeg both have it.
-Requires:       gpu-screen-recorder v4l-utils /usr/bin/ffmpeg tesseract tesseract-langpack-eng ImageMagick file
+Requires:       gpu-screen-recorder v4l-utils /usr/bin/ffmpeg tesseract tesseract-langpack-eng ImageMagick vips-tools file
 # Programs that the keys, the panels and the commands run. Workstation has most of them today.
 Requires:       nautilus vim-minimal ripgrep pulseaudio-utils pipewire-utils upower iw iproute iputils hostname
 Requires:       dbus-tools libxkbcommon-utils dconf libsecret procps-ng gawk python3 python3-gobject-base
@@ -45,15 +48,16 @@ Requires:       libatomic
 Tinkero is the desktop around the Hyprland compositor: the Quickshell shell,
 session wiring, keybindings, themes, tooling and agent harness, for Fedora
 Workstation. It is built from parts of Omarchy v4.6.1, chosen and changed here.
-Omarchy: https://github.com/omacom/omarchy, MIT licensed.
+Omarchy: https://github.com/omacom/omarchy, MIT licensed. The wallpapers come from
+https://github.com/omacom/omarchy-themes-backgrounds, MIT licensed too.
 
 %prep
-%setup -q -c -T -a 0
+%setup -q -c -T -a 1
 
 %build
 
 %install
-TINKERO_ROOT=$PWD TINKERO_LOCK=$PWD/versions.lock build/install-desktop %{buildroot}
+TINKERO_ROOT=$PWD TINKERO_LOCK=$PWD/versions.lock TINKERO_WALLPAPERS=%{SOURCE0} build/install-desktop %{buildroot}
 
 # tinkero-pam-sync writes the lock-screen PAM file for the host it is installed on (design
 # spec 4.8, plan 2F); nothing is created in the build root, so this runs on every install and
@@ -63,6 +67,7 @@ TINKERO_ROOT=$PWD TINKERO_LOCK=$PWD/versions.lock build/install-desktop %{buildr
 
 %files
 %license %{_datadir}/licenses/tinkero/LICENSE.omarchy
+%license %{_datadir}/licenses/tinkero/LICENSE.omarchy-themes-backgrounds
 %{_bindir}/omarchy*
 %{_bindir}/tinkero-*
 %{_datadir}/omarchy

@@ -1,7 +1,7 @@
 ---
 name: omarchy
 description: >
-  REQUIRED for end-user customization of an Omarchy desktop, and when editing ANY file in ~/.config/
+  REQUIRED for end-user customization of a Tinkero desktop, and when editing ANY file in ~/.config/
   (hypr, omarchy, alacritty, foot, kitty, ghostty). Triggers: Hyprland, keybindings, monitors, window
   rules, gaps, borders, blur, opacity, animations, workspaces, the bar and widgets, themes, fonts,
   backgrounds, terminal config, default apps (browser, terminal, editor), installing software,
@@ -11,12 +11,12 @@ description: >
   omarchy-make-plugin instead.
 ---
 
-# Omarchy Skill
+# Tinkero Skill
 
 Manage Tinkero, a Hyprland desktop on Fedora Linux, built from [Omarchy](https://omarchy.org/) and using its command names and paths.
 
 This skill is for end-user customization on installed systems.
-It is not for contributing to Omarchy source code.
+It is not for contributing to Tinkero source code.
 
 ## Topic Guides
 
@@ -25,7 +25,7 @@ matching guide before starting:
 
 - [`host.md`](host.md) - the Fedora side: packages, updates, passwords, recovery, and what never to edit
 - [`hyprland.md`](hyprland.md) - keybindings, monitors, window look and feel, keyboard and touchpad, window rules
-- [`shell.md`](shell.md) - the Omarchy shell: bar layout, built-in widgets, idle behavior
+- [`shell.md`](shell.md) - the Tinkero shell: bar layout, built-in widgets, idle behavior
 - [`theming.md`](theming.md) - switching and tweaking themes, backgrounds, and fonts
 - [`apps.md`](apps.md) - default apps, terminal app launchers, installing and removing software
 - [`system.md`](system.md) - environment variables, toggles, power, network, audio, security, updates, agents, dictation
@@ -48,7 +48,7 @@ overwritten on the next update.
 ├── config/                 # Default config templates
 ├── themes/                 # Stock themes
 ├── default/                # System defaults
-└── shell/                  # Omarchy shell source and defaults
+└── shell/                  # Tinkero shell source and defaults
 ```
 
 **Reading `/usr/share/omarchy/` is SAFE and useful** - do it freely to:
@@ -62,7 +62,7 @@ overwritten on the next update.
 - `~/.config/omarchy/themes/<custom-name>/` - Custom themes
 - `~/.config/omarchy/hooks/` - Custom automation hooks
 
-If the request is to develop Omarchy itself, this skill is out of scope. Follow repository development instructions instead of this skill.
+If the request is to develop Tinkero itself, this skill is out of scope. Follow repository development instructions instead of this skill.
 
 ## Privilege Escalation
 
@@ -86,13 +86,13 @@ The reason appears only on a prompt whose command line matches the one you gave 
 
 ## System Architecture
 
-Omarchy is built on:
+Tinkero is built on:
 
 | Component | Purpose | Config Location |
 |-----------|---------|-----------------|
 | **Fedora Linux** | Base OS | `/etc/`, `~/.config/` |
 | **Hyprland** | Wayland compositor/WM | `~/.config/hypr/` |
-| **Omarchy shell** | Bar, notifications, panels, OSD (Quickshell) | `~/.config/omarchy/shell.json` |
+| **Tinkero shell** | Bar, notifications, panels, OSD (Quickshell) | `~/.config/omarchy/shell.json` |
 | **Launcher/menus** | Quickshell menu | `~/.config/omarchy/extensions/omarchy-menu.jsonc` |
 | **foot** (default), Alacritty, Kitty, Ghostty | Terminals | `~/.config/<terminal>/` |
 | **UWSM** | Session and its environment | `~/.config/uwsm/env.d/` |
@@ -101,7 +101,7 @@ The terminal is foot and the file manager is Files (Nautilus); the browser and e
 
 ## Command Discovery
 
-Omarchy ships a single `omarchy` CLI that dispatches to all `omarchy-*` binaries via `omarchy <group> <action>`. Always prefer this form — it is self-documenting and stable. The underlying `omarchy-*` binaries still exist on `PATH` and remain safe to read for source.
+Tinkero ships a single `omarchy` CLI that dispatches to all `omarchy-*` binaries via `omarchy <group> <action>`. Always prefer this form — it is self-documenting and stable. The underlying `omarchy-*` binaries still exist on `PATH` and remain safe to read for source.
 
 ```bash
 # List every documented command and its summary (--all includes hidden commands)
@@ -153,7 +153,7 @@ Run `omarchy --help` for the full list. The most common groups:
 ## Configuration Locations
 
 Hyprland config lives in `~/.config/hypr/` — see [`hyprland.md`](hyprland.md).
-The Omarchy shell (bar, notifications, plugins, idle) is configured in
+The Tinkero shell (bar, notifications, plugins, idle) is configured in
 `~/.config/omarchy/shell.json` — see [`shell.md`](shell.md).
 
 ### Terminals
@@ -198,7 +198,7 @@ cp ~/.config/hypr/bindings.lua ~/.config/hypr/bindings.lua.bak.$(date +%s)
 
 # 4. Apply changes
 # - Hyprland: auto-reloads on save, but MUST validate with `hyprctl reload` and `hyprctl configerrors`
-# - Omarchy shell: shell.json and user plugin code under ~/.config/omarchy/plugins/ hot-reload on save
+# - Tinkero shell: shell.json and user plugin code under ~/.config/omarchy/plugins/ hot-reload on save
 # - Menus/launcher: ~/.config/omarchy/extensions/omarchy-menu.jsonc hot-reloads on save
 # - Terminals: apply with `omarchy restart terminal` (reloads running terminals; foot picks changes up in new windows)
 ```

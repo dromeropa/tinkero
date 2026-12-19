@@ -1,20 +1,20 @@
 # Branding inputs
 
-Everything a user sees that used to say or show Omarchy is generated at build time from
-this directory (design spec 4.13; plan 2D, `docs/superpowers/plans/2026-09-23-phase-2d-branding.md`).
+The pictures and marks that used to show Omarchy are generated at build time from this
+directory (design spec 4.13). The words are changed once, in the files under `desktop/`, and
+`ci/gate-branding` keeps them that way.
 Identifiers (`omarchy-*` commands, paths, plugin ids, the font family name) keep upstream's names.
 
 | File | Used for | Constraints |
 |---|---|---|
 | `mark.svg` | the glyph at `U+E900` of the icon font (the bar's menu button, the "Packages" row), `icon.png` | one SVG with a `viewBox`; `<path>` and the basic shapes (`rect`, `circle`, `ellipse`, `polygon`, `line`); no `transform` attributes (flatten them first); `fill="currentColor"`; monochrome, the shell colours it |
-| `wordmark.svg` | the flat wallpaper of every theme that has no picture of its own (`backgrounds/tinkero.png`, rendered in the theme's accent on its background), `logo.svg` | same rules; `currentColor` is replaced by the accent before rendering |
+| `wordmark.svg` | the flat wallpapers (`backgrounds/tinkero.png`, rendered in the theme's accent on its background), `logo.svg` | same rules; `currentColor` is replaced by the accent before rendering |
 | `icon.txt` | the About screen's logo (seeded to `~/.config/omarchy/branding/about.txt`) | at most 54 columns by 26 rows |
 | `logo.txt` | the screensaver and the floating-terminal presentation screens | at most 26 rows; width is free |
-| `images.tsv` | the wallpapers of Omarchy v4.0.4, each with a person's verdict (`desktop/` holds no wallpapers yet, and the build uses the rows only for a tree that has some): `keep`, `regenerate` (a flat wordmark, rendered anew), `delete`, or `review` (not looked at yet; the build refuses it) | regenerate the rows with `branding/inventory-images`, look at the images with `branding/contact-sheet` |
+| `images.tsv` | every picture of the pinned wallpapers (`versions.lock`), each with a person's verdict: `keep`, `regenerate` (a flat wordmark, rendered anew), `delete`, or `review` (not looked at yet; the build refuses it) | regenerate the rows with `branding/inventory-images`, look at the images with `branding/contact-sheet` |
 
-The tools (`rebuild-font`, `rewrite-manifests`, `render-wallpapers`) are run by
-`build/install-desktop` and never carry a verdict of their own. Other strings are changed in
-`desktop/` itself.
+The tools (`rebuild-font`, `render-wallpapers`) are run by
+`build/install-desktop` and never carry a verdict of their own.
 
 ## The artwork is a placeholder
 
@@ -35,13 +35,20 @@ are the same shapes in block characters. To replace them with the real mark:
 
 ## Reviewing wallpapers
 
-With `TREE` a folder that has the wallpapers under `themes/*/backgrounds/`:
+The wallpapers are one commit of `omarchy-themes-backgrounds`, pinned in `versions.lock`. They are
+not in this repository: `build/fetch-wallpapers` downloads the archive into `.cache/`, and
+`build/wallpapers` installs the pictures that have a `keep` row. After a new pin:
 
 ```bash
-branding/inventory-images TREE branding/images.tsv     # new or changed images become "review"
-branding/contact-sheet TREE .cache/wallpapers.png       # look at them
+archive=$(build/fetch-wallpapers)
+branding/inventory-images "$archive" branding/images.tsv    # new or changed pictures become "review"
+build/wallpapers unpack "$archive" .cache/look              # a folder that does not exist yet
+branding/contact-sheet .cache/look .cache/wallpapers.jpg    # look at them
 ```
 
-Then edit the `review` rows: `keep` for an image with nothing branded, `regenerate` for a flat
-wordmark on a plain background (the name must contain `omarchy`; the theme's `colors.toml`
-supplies the colours), `delete` for anything else that shows upstream's marks.
+A picture that only moved is `review` too: compare its checksum with the old row's. Then edit the
+`review` rows: `keep` for an image with nothing branded, `regenerate` for a flat wordmark on a
+plain background (the name must contain `omarchy`; the theme's `colors.toml` supplies the
+colours), `delete` for anything else that shows upstream's or a company's marks. `./dev gates`
+looks at every picture the payload has under `themes/`. A theme needs no preview of its own: the
+picker shows its first wallpaper.

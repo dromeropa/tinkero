@@ -1,10 +1,3 @@
-# Baseline written by './dev baseline'. Entries may only be removed, never added by hand.
-# Most are work owed by a later plan; a few are permanent (comment-only mentions). See the audit.
-usr/share/omarchy/default/agents/pi/package.json
-usr/share/omarchy/default/hypr/apps/omarchy-shell.lua
-usr/share/omarchy/default/hypr/apps/system.lua
-usr/share/omarchy/default/hypr/bindings/utilities.lua
-usr/share/omarchy/default/i18n/en/cli.json
-usr/share/omarchy/default/i18n/en/keybindings.json
-usr/share/omarchy/default/i18n/en/shell.json
-usr/share/omarchy/shell/services/PluginRegistry.qml
+# Files of the payload that say Omarchy to a person, for ci/gate-branding: attribution and
+# identifiers only, each with its reason. None is left: the gate knows the attribution phrases.
+# Entries may only be removed, never added.

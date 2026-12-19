@@ -21,3 +21,9 @@ hyprland=0.57.2
 quickshell=0.3.2^7.git2b4501a
 quickshell_commit=2b4501a282689792b62e94f3fb30d8f512324fe6
 quickshell_release=1
+
+# The themes' wallpapers: one commit of github.com/omacom/omarchy-themes-backgrounds and the
+# SHA-256 of GitHub's archive of it. branding/images.tsv has a person's verdict on every picture;
+# after a change here, run branding/inventory-images and look at what it marks.
+wallpapers_commit=9296ce85bd77913e15ec20176d72e6d57d698295
+wallpapers_sha256=3ff444c75b86e9305912bf62104c8f2350716240e36abc6fa6d6028262d4d473

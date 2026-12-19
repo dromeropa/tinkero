@@ -217,8 +217,51 @@ printf 'themes/t/backgrounds/2-new.png\t0\treview\n' >> "$d/images.tsv"
 out=$("$G" "$b" "$d/images.tsv" "$d/allow-b" 2>&1) && rc=0 || rc=$?
 assert_contains "$out" "not reviewed yet: themes/t/backgrounds/2-new.png" "branding: a review row fails"
 sed -i '/2-new/d' "$d/images.tsv"
+# pictures anywhere under themes/, not only in backgrounds/
+picture() {   # FILE BYTES: the gate names FILE
+  printf '%b' "$2" > "$b/$o/themes/t/$1"
+  out=$("$G" "$b" "$d/images.tsv" "$d/allow-b" 2>&1) && rc=0 || rc=$?
+  assert_eq "$rc" 1 "branding: themes/t/$1 fails"; assert_contains "$out" "no row in $d/images.tsv: themes/t/$1" "branding: and is named"
+  rm -- "${b:?}/$o/themes/t/$1"
+}
+o=usr/share/omarchy
+picture preview.png 'a preview'; picture art.svg '<svg/>'; picture unlabelled '\0\001\377'
+echo 'accent = "#ffffff"' > "$b/$o/themes/t/colors.toml"
+ln -s /etc/passwd "$b/$o/themes/t/link.toml"
+out=$("$G" "$b" "$d/images.tsv" "$d/allow-b" 2>&1) && rc=0 || rc=$?
+assert_contains "$out" "themes/t/link.toml" "branding: a link under themes/ fails"
+if [[ $out == *colors.toml* ]]; then not_ok "branding: a theme's text files are no pictures" "$out"; else ok "branding: a theme's text files are no pictures"; fi
+rm -- "${b:?}/$o/themes/t/link.toml"
+mv "$b/$o/themes/t/backgrounds/1-keep.png" "$d/aside"
+out=$("$G" "$b" "$d/images.tsv" "$d/allow-b" 2>&1) && rc=0 || rc=$?
+assert_contains "$out" "kept, but not in the payload: themes/t/backgrounds/1-keep.png" "branding: a kept picture that is missing fails"
+mv "$d/aside" "$b/$o/themes/t/backgrounds/1-keep.png"
 out=$("$G" "$d/no-payload" "$d/images.tsv" "$d/allow-b" 2>&1) && rc=0 || rc=$?
 assert_eq "$rc" 2 "branding: fails loudly without a payload"
+# what a person reads outside string literals: a command's help and messages, the skills, the files
+# copied to the home folder, launchers, units. A comment in a command is not read by anybody.
+o=usr/share/omarchy
+mkdir -p "$b/$o"/default/{i18n/en,agents/skills/x,themed,systemd/user} "$b/$o/config/hypr" "$b/$o/applications"
+says() {   # FILE TEXT EXPECTED(yes|no) WHAT: whether the gate names FILE when it holds TEXT
+  local f=${b:?}/$1 got=no
+  printf '%s\n' "$2" > "$f"
+  out=$("$G" "$b" "$d/images.tsv" "$d/allow-b" 2>&1)
+  [[ $out == *"  $1"* ]] && got=yes
+  assert_eq "$got" "$3" "branding: $4"
+  rm -- "${f:?}"
+}
+says "$o/default/i18n/en/cli.json" '{"a.b": "The Omarchy menu"}' yes "a string in default/i18n/en is a finding"
+says usr/bin/omarchy-x 'echo "Omarchy is ready"' yes "a command's message is a finding"
+says usr/bin/omarchy-x '# omarchy:summary=Restart the Omarchy shell' yes "a command's help is a finding"
+says usr/bin/omarchy-x 'run --title=Omarchy' yes "a window title is a finding"
+says usr/bin/omarchy-x '# as Omarchy does it' no "a command's comment is none"
+says usr/bin/omarchy-x 'echo "built on Omarchy"' no "attribution in a command is none"
+says "$o/default/agents/skills/x/SKILL.md" 'Open the Omarchy menu.' yes "a skill's text is a finding"
+says "$o/default/agents/skills/x/SKILL.md" 'Built from [Omarchy](https://omarchy.org/).' no "attribution in a skill is none"
+says "$o/config/hypr/x.lua" '-- Change the Omarchy look.' yes "a comment in a file for the home folder is a finding"
+says "$o/default/themed/x.tpl" 'Name=Omarchy' yes "a theme's name is a finding"
+says "$o/applications/x.desktop" 'Comment=The Omarchy editor' yes "a launcher's comment is a finding"
+says "$o/default/systemd/user/x.service" 'Description=Omarchy lock' yes "a unit's description is a finding"
 
 # session-units (plan 2F): unit-a is bound directly, unit-b only through a drop-in, unit-c is a
 # plain oneshot; all three pass, so this fixture is also the "bound through a drop-in" and

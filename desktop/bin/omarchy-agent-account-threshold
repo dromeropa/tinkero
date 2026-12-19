@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# omarchy:summary=Set how full a Claude, Codex, or Grok account gets before Omarchy offers to switch
+# omarchy:summary=Set how full a Claude, Codex, or Grok account gets before Tinkero offers to switch
 # omarchy:args=[claude|codex|grok] [percent]
 # omarchy:examples=omarchy agent account threshold | omarchy agent account threshold 90 | omarchy agent account threshold codex 90
 

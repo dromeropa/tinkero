@@ -1,6 +1,6 @@
 # Host guide: this desktop runs on Fedora
 
-This desktop is **Tinkero**. It is built on the Omarchy tree, so the commands are still
+This desktop is **Tinkero**. It is built from Omarchy, so the commands are still
 `omarchy-*`, the tree lives at `/usr/share/omarchy`, the user state at `~/.config/omarchy` and
 `~/.local/state/omarchy`, and every path in the rest of this skill is right. Say "Tinkero" when
 you talk about the desktop; use the real command names when you give instructions.

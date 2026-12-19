@@ -3,12 +3,12 @@
 Read this before changing keybindings, monitors, window rules, or any other
 Hyprland (window manager) configuration.
 
-Omarchy configures Hyprland in Lua. User files are loaded after Omarchy's
+Tinkero configures Hyprland in Lua. User files are loaded after Tinkero's
 defaults, so overrides go here:
 
 ```
 ~/.config/hypr/
-├── hyprland.lua       # Main config (loads Omarchy defaults, then user files)
+├── hyprland.lua       # Main config (loads Tinkero defaults, then user files)
 ├── bindings.lua       # Keybindings
 ├── monitors.lua       # Display configuration
 ├── input.lua          # Keyboard/mouse settings
@@ -39,7 +39,7 @@ o.bind("SUPER + SHIFT + B", "Browser", { omarchy = "browser" })     -- runs omar
 o.bind("SUPER + SHIFT + I", "Inkscape", { launch = "inkscape" })    -- launch wraps with uwsm-app
 o.bind("SUPER + SHIFT + I", "Inkscape", { launch = "inkscape", focus = "^org.inkscape.Inkscape$" })  -- focus the window if it's already open
 o.bind("SUPER + SHIFT + G", "Git", { tui = "lazygit" })             -- run a TUI in the default terminal (add focus = true to reuse its window)
-o.bind("SUPER + M", "Theme menu", { menu = "theme" })              -- toggle an Omarchy menu route
+o.bind("SUPER + M", "Theme menu", { menu = "theme" })              -- toggle a Tinkero menu route
 o.bind("SUPER + N", "Network", { panel = "omarchy.network" })      -- toggle a shell panel
 ```
 
@@ -95,7 +95,7 @@ hl.config({
 - `omarchy setup keyboard` picks the layouts interactively, and `omarchy setup input [mozc|hangul|pinyin|chewing|cangjie5]` adds a Japanese, Korean or Chinese input method (fcitx5, configured in `~/.config/fcitx5/`). Its engine must be installed first: `omarchy pkg add` with `fcitx5-mozc`, `fcitx5-hangul`, `fcitx5-chinese-addons` (pinyin), `fcitx5-chewing` or `fcitx5-table-extra` (cangjie5).
 - Right Ctrl is the compose key. Compose sequences go in `~/.XCompose`; apply with `omarchy restart xcompose`.
 - `omarchy device touchpad [on|off|toggle]` and `omarchy device touchscreen [on|off|toggle]` turn those off and on.
-- To drop Omarchy's touchpad gestures, uncomment `omarchy_default_gestures = false` in `~/.config/hypr/hyprland.lua`, above the line that loads Omarchy's defaults.
+- To drop Tinkero's touchpad gestures, uncomment `omarchy_default_gestures = false` in `~/.config/hypr/hyprland.lua`, above the line that loads Tinkero's defaults.
 
 ## Display/Monitors
 
@@ -126,4 +126,4 @@ Before writing ANY window rules, you MUST fetch the current documentation from t
 
 DO NOT rely on cached or memorized window rule syntax. The format has changed multiple times and using outdated syntax will cause errors or unexpected behavior.
 
-Window rules go in `~/.config/hypr/hyprland.lua` or a required Lua module. Prefer Omarchy's `o.window(match, rules)` helper — see examples in `$OMARCHY_PATH/default/hypr/windows.lua`.
+Window rules go in `~/.config/hypr/hyprland.lua` or a required Lua module. Prefer Tinkero's `o.window(match, rules)` helper — see examples in `$OMARCHY_PATH/default/hypr/windows.lua`.

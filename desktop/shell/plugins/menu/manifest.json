@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "id": "omarchy.menu",
-  "name": "Omarchy menu",
+  "name": "Tinkero menu",
   "version": "1.0.0",
-  "author": "Omarchy",
-  "description": "Quickshell-powered Omarchy command menu",
+  "author": "Tinkero (from Omarchy)",
+  "description": "Quickshell-powered Tinkero command menu",
   "kinds": [
     "menu",
     "bar-widget"
@@ -15,8 +15,8 @@
     "barWidget": "BarWidget.qml"
   },
   "barWidget": {
-    "displayName": "Omarchy menu",
-    "description": "Launches the Omarchy menu",
+    "displayName": "Tinkero menu",
+    "description": "Launches the Tinkero menu",
     "category": "Compositor",
     "allowMultiple": false
   }

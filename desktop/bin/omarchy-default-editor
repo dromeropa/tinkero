@@ -23,7 +23,7 @@ fi
 
 case "$1" in
 code) editor="code"; name="VSCode"; glyph= ;;
-cursor) editor="cursor"; name="Grok Build"; glyph= ;;
+cursor) editor="cursor"; name="Cursor"; glyph= ;;
 zed | zeditor) editor="zeditor"; name="Zed"; glyph= ;;
 sublime_text | subl) editor="subl"; name="Sublime Text"; glyph= ;;
 helix | hx) editor="hx"; name="Helix"; glyph= ;;

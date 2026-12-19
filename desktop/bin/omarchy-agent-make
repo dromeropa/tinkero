@@ -15,8 +15,8 @@ if [[ ${1:-} == "--agent" ]]; then
 fi
 
 case "${1:-}" in
-theme) prompt="Make me a new Omarchy theme. Ask me what look or inspiration I have in mind, then build it following the omarchy-make-theme skill and switch to it." ;;
-plugin) prompt="Make me a new Omarchy shell plugin. Ask me what I'd like it to do, then build it following the omarchy-make-plugin skill and enable it." ;;
+theme) prompt="Make me a new Tinkero theme. Ask me what look or inspiration I have in mind, then build it following the omarchy-make-theme skill and switch to it." ;;
+plugin) prompt="Make me a new Tinkero shell plugin. Ask me what I'd like it to do, then build it following the omarchy-make-plugin skill and enable it." ;;
 *)
   echo "Usage: omarchy-agent-make [--agent <id>] <theme|plugin>" >&2
   exit 1

@@ -1,14 +1,17 @@
 #!/bin/bash
 # gate-branding DEST IMAGES ALLOW: nothing a user sees in the payload says or
 # shows Omarchy (design spec 4.13, section 8 item 4a). Three checks:
-#   1. no capitalised "Omarchy" inside a string literal of a QML, JS, Lua, JSON, JSONC or
-#      .desktop file, comment lines skipped, outside ALLOW (findings are file paths, and the
-#      allowlist may only shrink, like the other gates);
-#   2. no file named *omarchy* under a theme's backgrounds/;
-#   3. every wallpaper in the payload is a `keep` row of IMAGES with the recorded sha256, or a
-#      wordmark the build rendered: named tinkero.png, or for a `regenerate` row, and with the
-#      theme's background and accent as its two main colours. No row is `review`. A row whose
-#      picture is not in the payload is not a finding: desktop/ holds no wallpapers.
+#   1. no capitalised "Omarchy" where a person reads it, outside ALLOW (findings are file paths,
+#      and the allowlist may only shrink, like the other gates):
+#      - in a string literal of a QML, JS, TS, Lua, JSON or JSONC file, comment lines skipped;
+#      - anywhere in a launcher, a guide (.md), a theme template, or a file for the home folder;
+#      - in any other text file (commands, units), comment lines skipped but for a command's own
+#        "# omarchy:" help lines;
+#   2. no picture named *omarchy* under themes/;
+#   3. every picture under themes/ (a file in backgrounds/, one named like an image, or one that is
+#      not text) is a `keep` row of IMAGES with the recorded sha256, or a wordmark the build
+#      rendered: named tinkero.png, or for a `regenerate` row, and with the theme's background and
+#      accent as its two main colours. No row is `review`, and every `keep` row has its picture.
 # Needs ImageMagick (magick) when there is a wordmark to look at.
 set -euo pipefail
 export LC_ALL=C
@@ -21,28 +24,50 @@ dest=$1; images=$2; allow=$3
 tree=$dest/usr/share/omarchy
 rc=0
 
-# 1. String literals. Comment lines (//, --, #) are dropped before matching, so a comment that
-#    mentions upstream needs no allowlist entry; a string literal does. The two attribution
-#    phrases the design keeps on purpose ("built on Omarchy", "from Omarchy") are not findings.
+# 1. The words. Comment lines (//, --, #) are dropped where nobody reads them, so a comment that
+#    mentions upstream needs no allowlist entry. The attribution the design keeps on purpose
+#    ("built on Omarchy", "built from [Omarchy](...)", an author "Tinkero (from Omarchy)") is no
+#    finding.
 found=$(mktemp); trap 'rm -f "$found"' EXIT
+word='\bOmarchy\b'
 lit='"[^"]*\bOmarchy\b[^"]*"|'"'"'[^'"'"']*\bOmarchy\b[^'"'"']*'"'"''
-( cd "$dest" && find . -type f \( -name '*.qml' -o -name '*.js' -o -name '*.lua' -o -name '*.json' -o -name '*.jsonc' -o -name '*.desktop' \) | sort \
-    | while IFS= read -r f; do
-        # not grep -q: under pipefail an early exit turns the upstream grep's SIGPIPE into a failure
-        hits=$(grep -vE '^\s*(//|--|#)' "$f" | sed -E 's/(built on|from) Omarchy//g' | grep -cE "$lit" || true)
-        (( hits > 0 )) && echo "${f#./}"
-      done ) > "$found" || true
-compare_with_allowlist "$found" "$allow" "files with Omarchy in a string literal" || rc=1
+uncredited() { sed -E 's/([Bb]uilt (on|from)|\(from) \[?Omarchy//g'; }
+( cd "$dest" && { grep -rlIE "$word" usr etc 2>/dev/null || true; } | sort | while IFS= read -r f; do
+    # not grep -q: under pipefail an early exit turns the upstream grep's SIGPIPE into a failure
+    case $f in
+      usr/share/licenses/*) continue ;;
+      usr/share/omarchy/config/*|usr/share/tinkero/config/*|*.md|*.tpl|*.desktop) hits=$(uncredited < "$f" | grep -cE "$word" || true) ;;
+      *.qml|*.js|*.ts|*.lua|*.json|*.jsonc) hits=$(uncredited < "$f" | grep -vE '^\s*(//|--|#)' | grep -cE "$lit" || true) ;;
+      *) hits=$(uncredited < "$f" | grep -E '^# omarchy:|^\s*[^#[:space:]]' | grep -cE "$word" || true) ;;
+    esac
+    (( hits > 0 )) && echo "$f"
+  done ) > "$found" || true
+compare_with_allowlist "$found" "$allow" "files that say Omarchy to a person" || rc=1
 
-# 2. Branded wallpaper names.
-named=$(find "$tree/themes" -path '*/backgrounds/*' -iname '*omarchy*' 2>/dev/null | sed "s|^$dest/||" || true)
+# The pictures, as paths relative to the tree.
+mapfile -t pictures < <(find "$tree/themes" ! -type d 2>/dev/null | sort | while IFS= read -r f; do
+  rel=${f#"$tree"/}
+  case ${rel,,} in
+    themes/*/backgrounds/*|*.png|*.jpg|*.jpeg|*.webp|*.gif|*.bmp|*.svg|*.avif|*.heic|*.jxl|*.tif|*.tiff|*.ico) echo "$rel" ;;
+    *) [[ -f $f && ! -L $f ]] && { [[ ! -s $f ]] || grep -qI . "$f"; } || echo "$rel" ;;   # not text
+  esac
+done)
+
+# 2. Names.
+named=$(printf '%s\n' "${pictures[@]}" | grep -i 'omarchy[^/]*$' || true)
 if [[ -n $named ]]; then echo "FAIL: wallpapers still named for upstream:"; printf '  %s\n' "${named//$'\n'/$'\n'  }"; rc=1; fi
 
 # 3. The image list against the payload.
-declare -A verdict=() sha=()
+declare -A verdict=() sha=() rendered=()
+bad=""; n=0; kept=0
 while IFS=$'\t' read -r p h v; do
   [[ -z $p || $p == \#* ]] && continue
   verdict[$p]=$v; sha[$p]=$h
+  case $v in
+    keep) [[ -f $tree/$p ]] || bad+="  kept, but not in the payload: $p"$'\n' ;;
+    regenerate) base=${p##*/}; base=${base%.*}; rendered[${p%/*}/${base//omarchy/tinkero}.png]=1 ;;
+    review) bad+="  not reviewed yet: $p"$'\n' ;;
+  esac
 done < "$images"
 # is_wordmark FILE THEME: its two most frequent colours are the theme's background and accent
 # (counted on every tenth pixel: the whole picture takes most of a minute, and -sample mixes none)
@@ -52,29 +77,22 @@ is_wordmark() {
   got=$(magick "$1" -sample '384x216>' -depth 8 -format %c histogram:info:- 2>/dev/null | sort -rn | sed -nE '1,2s/.*#([0-9A-Fa-f]{6}).*/\1/p' | tr '[:lower:]' '[:upper:]' | sort)
   [[ -n $want && $want == "$got" ]]
 }
-bad=""; n=0; kept=0
-while IFS= read -r f; do
-  rel=${f#"$tree"/}
+for rel in "${pictures[@]}"; do
+  f=$tree/$rel
   if [[ -n ${verdict[$rel]:-} ]]; then
     case ${verdict[$rel]} in
       keep) kept=$((kept + 1)); [[ $(sha256sum "$f" | cut -d' ' -f1) == "${sha[$rel]}" ]] || bad+="  changed since it was reviewed: $rel"$'\n' ;;
       *) bad+="  present but marked ${verdict[$rel]}: $rel"$'\n' ;;
     esac
-  else
-    dir=${rel%/*}; base=${rel##*/}
-    src=$dir/${base//tinkero/omarchy}
-    if [[ $base != tinkero.png ]] && [[ $src == "$rel" || ${verdict[$src]:-} != regenerate ]]; then
-      bad+="  no row in $images: $rel"$'\n'; continue
-    fi
+  elif [[ -n ${rendered[$rel]:-} || $rel =~ ^themes/[^/]+/backgrounds/tinkero\.png$ ]]; then
     command -v magick >/dev/null || { echo "FAIL: ImageMagick (magick) is needed to look at $rel"; exit 2; }
-    theme=${dir#themes/}; theme=${theme%%/*}
+    theme=${rel#themes/}; theme=${theme%%/*}
     if is_wordmark "$f" "$theme"; then n=$((n + 1)); else bad+="  not a wordmark in the theme's colours: $rel"$'\n'; fi
+  else
+    bad+="  no row in $images: $rel"$'\n'
   fi
-done < <(find "$tree/themes" -path '*/backgrounds/*' -type f 2>/dev/null | sort)
-for p in "${!verdict[@]}"; do
-  [[ ${verdict[$p]} == review ]] && bad+="  not reviewed yet: $p"$'\n'
 done
 if [[ -n $bad ]]; then echo "FAIL: wallpapers:"; printf '%s' "$bad"; rc=1; fi
 
-[[ $rc -eq 0 ]] && echo "PASS: branding (string literals, wallpaper names, $n wordmark(s), $kept reviewed picture(s))"
+[[ $rc -eq 0 ]] && echo "PASS: branding (words, wallpaper names, $n wordmark(s), $kept reviewed picture(s))"
 exit $rc

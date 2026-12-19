@@ -41,7 +41,9 @@ lacks "$(cat "$LOG")" "not applied" "theme-set nord: no 'not applied' warning"
 assert_eq "$(cat "$HOME/.local/state/omarchy/current/theme.name")" nord "theme-set nord: is the current theme"
 assert_file "$HOME/.local/state/omarchy/current/theme/foot.ini" "theme-set nord: the templates are rendered"
 assert_contains "$(cat "$LOG")" "hyprctl --instance 0 reload" "theme-set nord: Hyprland reloads"
-newhome; out=$(OMARCHY_THEME_HEADLESS=1 omarchy-theme-set nord 2>&1 </dev/null); rc=$?
+# desktop/ holds no wallpapers and no logo: those are the build's. Give the theme a picture, as it has in the payload.
+newhome; mkdir -p "$HOME/.config/omarchy/backgrounds/nord"; echo x > "$HOME/.config/omarchy/backgrounds/nord/1-sea.png"
+out=$(OMARCHY_THEME_HEADLESS=1 omarchy-theme-set nord 2>&1 </dev/null); rc=$?
 assert_eq "$rc:$out" "0:" "theme-set, headless: succeeds and says nothing"
 assert_eq "$(omarchy-theme-default)" tokyo-night "the default theme is tokyo-night"
 assert_file "$D/themes/tokyo-night/colors.toml" "which is held"

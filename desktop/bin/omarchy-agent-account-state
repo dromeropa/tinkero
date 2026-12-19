@@ -4,7 +4,7 @@
 # omarchy:hidden=true
 """The account registry behind `omarchy agent account`.
 
-An account is a Claude Code, Codex, or Grok login Omarchy keeps a home for.
+An account is a Claude Code, Codex, or Grok login Tinkero keeps a home for.
 The login you already have stays where the CLI put it (~/.claude, ~/.codex,
 ~/.grok) and
 is the primary account; added accounts get a home of their own under
@@ -1161,7 +1161,7 @@ def tr(lookup: str, english: str, *args: Any) -> str:
 
 # Carries the agent's own logo, as the sign-in notifications do.
 def notify(provider: str, title: str, body: str, action: list[str] | None = None) -> None:
-  command = ["omarchy-notification-send", "--app-name", "Omarchy Agents", "-g", "󰚩"]
+  command = ["omarchy-notification-send", "--app-name", "Tinkero Agents", "-g", "󰚩"]
   try:
     logo = subprocess.run(["omarchy-agent-logo", provider], capture_output=True, text=True, check=True).stdout.strip()
   except (OSError, subprocess.CalledProcessError):
