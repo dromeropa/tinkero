@@ -1,12 +1,13 @@
 #!/bin/bash
 
-# omarchy:summary=Draw a theme background from its colors and the Tinkero mark
+# omarchy:summary=Draw a theme background from its colors and the Tinkero wordmark
 # omarchy:args=<theme-dir>
 # omarchy:hidden=true
 
-# A theme with no backgrounds of its own, because omarchy-themes-backgrounds
-# isn't installed or the theme ships none, still gets one: the Omarchy mark in
-# the theme's accent, centered on its background color, as backgrounds/omarchy.png.
+# A theme with no backgrounds of its own still gets one: the Tinkero wordmark in
+# the theme's accent, centered on its background color, as backgrounds/tinkero.png.
+# The bundled themes have theirs from the build (branding/render-wallpapers),
+# which draws it the same way.
 
 theme=${1:?Usage: omarchy-theme-bg-generate <theme-dir>}
 
@@ -17,7 +18,11 @@ if [[ -z $background || -z $accent ]]; then
   exit 1
 fi
 
+svg=$(mktemp --suffix=.svg)
+trap 'rm -f -- "$svg"' EXIT
+sed "s/currentColor/$accent/g" "$OMARCHY_PATH/logo.svg" >"$svg" || exit 1
+
 mkdir -p "$theme/backgrounds"
-magick -size 3840x2160 "xc:$background" \
-  -font omarchy -pointsize 432 -fill "$accent" -gravity center -annotate +0+0 $'' \
-  "$theme/backgrounds/omarchy.png"
+magick -background "$background" -density 300 "$svg" -resize 1574x \
+  -gravity center -extent 3840x2160 -alpha remove -strip \
+  "PNG24:$theme/backgrounds/tinkero.png"

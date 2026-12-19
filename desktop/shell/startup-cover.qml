@@ -5,7 +5,7 @@ import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
 
-// The startup cover: the theme's background and a progress bar, from Hyprland's
+// The startup cover: the theme's background, the mark and a progress bar, from Hyprland's
 // first frame until the desktop is ready. omarchy-launch-shell starts this small
 // instance ahead of a session's first shell, whose plugins and services take a
 // second or more to load. The shell (BackgroundIntro.qml) says over the socket
@@ -98,7 +98,19 @@ ShellRoot {
         color: Commons.Color.splashBackground
         opacity: root.coverOpacity
 
+        // The mark of the desktop's own icon font, as in the bar's menu button.
+        Text {
+          anchors.horizontalCenter: parent.horizontalCenter
+          anchors.bottom: bar.top
+          anchors.bottomMargin: 48
+          text: "\ue900"
+          font.family: "omarchy"
+          font.pixelSize: 112
+          color: Commons.Color.splashForeground
+        }
+
         Rectangle {
+          id: bar
           anchors.centerIn: parent
           width: 300
           height: 10

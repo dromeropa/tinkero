@@ -72,6 +72,15 @@ for c in pkg-add pkg-drop pkg-present pkg-missing setup-security-fingerprint rem
   if [[ -x $D/bin/omarchy-$c ]]; then ok "omarchy-$c is in desktop/bin"; else not_ok "omarchy-$c is in desktop/bin"; fi
   assert_eq "$(grep -c "^bin/omarchy-$c"$'\t' "$D/origin.tsv")" 0 "omarchy-$c is Tinkero's own: no origin row"
 done
+# no picture comes from desktop/: each needs a row in branding/images.tsv, or is rendered
+assert_eq "$(find "$D/themes" -type f ! -name '*.toml' ! -name '*.lua' ! -name '*.json' ! -name '*.theme')" "" "desktop/themes holds no picture"
+# the theme picker then shows a theme by its first wallpaper
+h=$d/home; mkdir -p "$h/themes/a/backgrounds" "$d/stub"
+for f in 2-b.jpg 1-a.webp 3-c.png; do echo x > "$h/themes/a/backgrounds/$f"; done
+printf '#!/bin/bash\necho a\n' > "$d/stub/omarchy-theme-list"; printf '#!/bin/bash\necho "$@"\n' > "$d/stub/omarchy-menu-images"; chmod +x "$d"/stub/*
+out=$(env -i HOME="$h" OMARCHY_PATH="$h" PATH="$d/stub:/usr/bin:/bin" "$D/bin/omarchy-theme-switcher" 2>&1)
+assert_contains "$out" "theme-selector/previews" "the theme picker opens on its previews"
+assert_symlink "$h/.cache/omarchy/theme-selector/previews/a.webp" "$h/themes/a/backgrounds/1-a.webp" "a theme's preview is its first wallpaper"
 # every script under install/ that tinkero-provision names is there
 # shellcheck disable=SC2016  # $OMARCHY_PATH is the text searched for
 mapfile -t leaves < <(grep -oE '\$OMARCHY_PATH/install/[a-z0-9/-]+\.sh' "$ROOT/bin/tinkero-provision" | sort -u | sed 's|^[^/]*/||')
