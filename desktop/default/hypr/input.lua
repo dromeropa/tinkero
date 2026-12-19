@@ -20,8 +20,8 @@ end
 
 local kb_layout = vconsole.XKBLAYOUT or "us"
 local kb_variant = vconsole.XKBVARIANT or ""
--- Caps Lock is the compose key.
-local kb_options = "compose:caps"
+-- Right Ctrl is the compose key.
+local kb_options = "compose:rctrl"
 
 -- Hyprland resolves keybindings against the first entry in kb_layout, not the
 -- layout that's currently active, so Omarchy's Latin-keysym bindings (SUPER + W

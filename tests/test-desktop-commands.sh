@@ -270,7 +270,9 @@ omarchy-hyprland-workspace-layout-default scrolling >/dev/null 2>&1; rc=$?
 assert_eq "$rc:$(cd "$HOME/$saved" && echo *)" "1:2.lua" "layout default: without Hyprland's answer nothing changes"
 mv "$d/hyprctl" "$d/bin/hyprctl"; rm "$d/bin/omarchy-notification-send"
 assert_eq "$(grep -rliE 'special:minimized|window-minimize|Minimize window|shift_caps_compose' "$D" --exclude-dir=shell | paste -sd' ')" "" "nothing names the minimize command, its workspace or upstream's own XKB option"
-assert_contains "$(code "$D/default/hypr/input.lua")" 'local kb_options = "compose:caps"' "input: Caps Lock is the compose key, which stock XKB knows"
+assert_contains "$(code "$D/default/hypr/input.lua")" 'local kb_options = "compose:rctrl"' "input: Right Ctrl is the compose key, which stock XKB knows"
+assert_contains "$(cat "$D/config/hypr/input.lua")" 'kb_options = "compose:rctrl,grp:alts_toggle"' "input: and in the example that a person edits"
+assert_eq "$(grep -rliE 'compose:caps|compose:.*caps|caps ?lock.*compose|compose.*caps ?lock' "$D" --exclude-dir=shell | paste -sd' ')" "" "input: nothing makes Caps Lock the compose key or says that it is"
 
 # --- locking, time, keys, files, portal
 newhome; printf '#!/bin/bash\necho lock >> "$LOG"\n' > "$d/bin/omarchy-system-lock"; printf '#!/bin/bash\nexit 0\n' > "$d/bin/omarchy-hw-laptop-closed"; printf '#!/bin/bash\nexit 1\n' > "$d/bin/omarchy-hw-external-monitors"
