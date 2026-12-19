@@ -36,15 +36,14 @@ Edit `~/.config/hypr/bindings.lua`. The defaults it loads live in `$OMARCHY_PATH
 ```lua
 o.bind("SUPER + SHIFT + R", "SSH", "xdg-terminal-exec -e ssh your-server")  -- a plain command; xdg-terminal-exec opens the default terminal
 o.bind("SUPER + SHIFT + B", "Browser", { omarchy = "browser" })     -- runs omarchy-launch-browser (the default browser)
-o.bind("SUPER + SHIFT + O", "Obsidian", { launch = "obsidian" })    -- launch wraps with uwsm-app
-o.bind("SUPER + SHIFT + O", "Obsidian", { launch = "obsidian", focus = "^obsidian$" })  -- focus the window if it's already open
-o.bind("SUPER + SHIFT + E", "Email", { webapp = "https://app.hey.com" })  -- open a URL as a web app (add focus = true to reuse its window)
-o.bind("SUPER + SHIFT + D", "Docker", { tui = "lazydocker" })       -- run a TUI in the default terminal (add focus = true to reuse its window)
+o.bind("SUPER + SHIFT + I", "Inkscape", { launch = "inkscape" })    -- launch wraps with uwsm-app
+o.bind("SUPER + SHIFT + I", "Inkscape", { launch = "inkscape", focus = "^org.inkscape.Inkscape$" })  -- focus the window if it's already open
+o.bind("SUPER + SHIFT + G", "Git", { tui = "lazygit" })             -- run a TUI in the default terminal (add focus = true to reuse its window)
 o.bind("SUPER + M", "Theme menu", { menu = "theme" })              -- toggle an Omarchy menu route
 o.bind("SUPER + N", "Network", { panel = "omarchy.network" })      -- toggle a shell panel
 ```
 
-Launch the user's chosen defaults through `{ omarchy = "browser" }`, `{ omarchy = "editor" }` and `o.launch_terminal()` rather than naming an app, so the binding follows `omarchy default ...` (see [`apps.md`](apps.md)). `{ omarchy = "files" }` always opens Folio, whatever `inode/directory` is set to; to bind another file manager, name it with `{ launch = ... }`.
+Launch the user's chosen defaults through `{ omarchy = "browser" }`, `{ omarchy = "editor" }` and `o.launch_terminal()` rather than naming an app, so the binding follows `omarchy default ...` (see [`apps.md`](apps.md)). `{ omarchy = "files" }` always opens Files (Nautilus), whatever `inode/directory` is set to; to bind another file manager, name it with `{ launch = ... }`.
 
 Prefer `{ menu = ... }` and `{ panel = ... }` over running `omarchy-menu toggle ...` or `omarchy-shell shell toggle ...` as a command. Routes and panels listed in `$OMARCHY_PATH/default/omarchy/shortcuts` go straight to the running shell as Hyprland global shortcuts, with no process started on each press; any other route or panel still works, through the command.
 
@@ -62,7 +61,7 @@ Example - rebinding SUPER+F (which is bound to fullscreen by default):
 o.rebind("SUPER + F", "File manager", { omarchy = "files" })
 ```
 
-Tell the user which action was replaced. Use `hl.unbind(...)` to remove a binding without replacing it. The bindings for preinstalled apps (Obsidian, Signal, Spotify, the HEY and ChatGPT web apps, and so on) go away with `omarchy remove preinstalls`. To drop only those bindings, uncomment `omarchy_preinstalled_bindings = false` in `~/.config/hypr/hyprland.lua` (above the `require("default.hypr.omarchy")` line, or it's read too late); `omarchy_default_bindings = false` there drops every Omarchy binding.
+Tell the user which action was replaced. Use `hl.unbind(...)` to remove a binding without replacing it. To drop every default binding, uncomment `omarchy_default_bindings = false` in `~/.config/hypr/hyprland.lua`, above the `require("default.hypr.omarchy")` line, or it's read too late.
 
 ## Look and Feel
 
@@ -72,7 +71,7 @@ Common appearance changes have commands, which save the choice so `looknfeel.lua
 omarchy hyprland corners [theme|sharp|rounded]                 # Window corners
 omarchy hyprland window transparency [opaque|transparent|glassy]
 omarchy hyprland window gaps toggle                            # No gaps <-> default gaps
-omarchy hyprland workspace layout default [dwindle|floating|scrolling]
+omarchy hyprland workspace layout default [dwindle|scrolling]
 omarchy toggle fullscreen-desktop                              # Hide the bar and remove gaps together
 omarchy toggle animations                                      # Animations, blur and shadows off (slow GPUs)
 ```
@@ -93,9 +92,9 @@ hl.config({
 })
 ```
 
-- `omarchy setup keyboard` picks the layouts interactively, and `omarchy setup input [mozc|hangul|pinyin|chewing|cangjie5]` adds a Japanese, Korean or Chinese input method (fcitx5, configured in `~/.config/fcitx5/`).
+- `omarchy setup keyboard` picks the layouts interactively, and `omarchy setup input [mozc|hangul|pinyin|chewing|cangjie5]` adds a Japanese, Korean or Chinese input method (fcitx5, configured in `~/.config/fcitx5/`). Its engine must be installed first: `omarchy pkg add` with `fcitx5-mozc`, `fcitx5-hangul`, `fcitx5-chinese-addons` (pinyin), `fcitx5-chewing` or `fcitx5-table-extra` (cangjie5).
 - Compose sequences go in `~/.XCompose`; apply with `omarchy restart xcompose`.
-- `omarchy device keyboard toprow [mediakeys|fnkeys]` picks what the top row sends; `omarchy device touchpad|touchscreen [on|off|toggle]` turns those off.
+- `omarchy device touchpad [on|off|toggle]` and `omarchy device touchscreen [on|off|toggle]` turn those off and on.
 - To drop Omarchy's touchpad gestures, uncomment `omarchy_default_gestures = false` in `~/.config/hypr/hyprland.lua`, above the line that loads Omarchy's defaults.
 
 ## Display/Monitors

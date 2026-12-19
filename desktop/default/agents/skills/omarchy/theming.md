@@ -1,6 +1,6 @@
 # Themes, Backgrounds, and Fonts
 
-Read this before changing themes, backgrounds, fonts, theme colors, app icons, or the boot screen.
+Read this before changing themes, backgrounds, fonts, or theme colors.
 Making a new theme follows the omarchy-make-theme skill.
 
 ## Theme Commands
@@ -11,20 +11,19 @@ omarchy theme current           # Show current theme
 omarchy theme set <name>        # Apply theme ("Tokyo Night" and "tokyo-night" both work)
 omarchy theme bg next           # Cycle background
 omarchy theme bg set <path>     # Use any picture as the background
-omarchy theme bg intro <enable|disable>  # Background intros
-omarchy theme install <url>     # Install from git repo
+omarchy theme remove <name>     # Delete a theme from ~/.config/omarchy/themes
 ```
 
 Additional user backgrounds for any theme (stock or custom) go in
 `~/.config/omarchy/backgrounds/<theme-slug>/`.
 
-A theme installed from a git repo keeps everything but what runs code: its
+A theme cloned from a git repo into `~/.config/omarchy/themes/<slug>/` keeps everything but what runs code: its
 `*.lua`, terminal configs, and `vscode.json` are regenerated from its
 `colors.toml` instead, and named on stderr.
 
 To change how Omarchy themes an app for every theme, write the template rather
 than the theme: `~/.config/omarchy/themed/<config-name>.tpl` overrides the
-built-in one. See `docs/theming.md` in the Omarchy repo.
+built-in one, from `$OMARCHY_PATH/default/themed/`.
 
 ## Customizing a Stock Theme
 
@@ -57,26 +56,6 @@ omarchy theme set catppuccin-custom
 omarchy font list               # Available fonts
 omarchy font current            # Current font
 omarchy font set <name>         # Change the monospace font used everywhere
-omarchy font cjk [jp|kr|sc|tc|hk|default]  # Glyph forms for Chinese, Japanese, and Korean text
 ```
 
 `omarchy font list` shows the installed monospace fonts. To add one, unpack it into `~/.local/share/fonts/` and run `fc-cache -f`.
-
-## App Icons
-
-Icon sets are chosen apart from themes:
-
-```bash
-omarchy icons list
-omarchy icons set <name>
-omarchy icons install <git-repo-url>
-```
-
-## Branding
-
-The boot splash, its disk-unlock prompt and the login screen follow the theme's colors on their own. On Apple Silicon the disk-unlock prompt keeps Omarchy's default look, and nothing themes it.
-
-```bash
-omarchy branding about <image|text|reset> # The logo shown by About (omarchy launch about)
-omarchy branding screensaver <image|text|reset>
-```

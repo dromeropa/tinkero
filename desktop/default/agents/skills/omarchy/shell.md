@@ -4,7 +4,7 @@ Read this before changing the status bar layout, notifications, built-in
 widgets, or idle/lock behavior. Writing a new plugin or widget, or the QML of
 a cloned one, follows the omarchy-make-plugin skill.
 
-The bar, dock, notification daemon, settings panel, and assorted overlays all
+The bar, notification daemon, settings panel, and assorted overlays all
 run inside a single long-running Quickshell process (logged in the journal as
 `omarchy-shell`). The `omarchy-shell` command is its IPC client.
 
@@ -43,18 +43,6 @@ the tray's drawer. `center` is a box in the middle of the bar whose widgets
 are centered as one group; `centerBegin` and `centerEnd` hang off its two
 edges. Put a widget beside the clock in `centerBegin` or `centerEnd`, not in
 `center`, or the clock moves off center.
-
-## Dock
-
-The dock shows on every workspace. As it comes (`first-app`), it is out while the workspace is empty and hidden until the pointer reaches its edge once the workspace has a window; `always` keeps it out and `hidden` keeps it hidden. `off` turns it off. Its pinned apps are desktop ids (`dock.pinned` in `shell.json`):
-
-```bash
-omarchy dock position [top|bottom|left|right]
-omarchy dock visibility [always|first-app|hidden|off]
-omarchy dock pin folio
-omarchy dock unpin folio
-omarchy refresh dock                 # back to the default settings and pinned apps
-```
 
 ## Customizing Built-In Plugins and Widgets
 

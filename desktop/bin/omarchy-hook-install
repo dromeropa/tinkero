@@ -4,7 +4,7 @@
 # omarchy:group=hook
 # omarchy:name=install
 # omarchy:args=<type> <file>
-# omarchy:examples=omarchy hook install post-update ~/my-hook
+# omarchy:examples=omarchy hook install theme-set ~/my-hook
 
 set -e
 
@@ -16,7 +16,7 @@ fi
 HOOK_TYPE=$1
 HOOK_FILE=$2
 
-# Hook types are the same labels omarchy-hook runs (post-update, theme-set).
+# Hook types are the same labels omarchy-hook runs (battery-low, theme-set).
 # The type becomes a directory under the hooks directory. A slash would turn
 # it into directory levels. A bare `.` or `..` is a name the runner already
 # refuses, so installing under it would write a hook nothing can run. Refuse

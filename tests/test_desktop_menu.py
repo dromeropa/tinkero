@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What the menu, the keys and the launchers offer exists: every command is held or comes
+"""What the menu, the keys, the launchers and the skills offer exists: every command is held or comes
 from a package tinkero requires, every submenu has rows, and no two bindings claim the same keys.
 The bindings are loaded by lua with a stand-in for Hyprland (CI installs lua; without it they are
 skipped). No command of the desktop is run."""
@@ -15,6 +15,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 D = os.path.join(ROOT, "desktop")
+SKILLS = os.path.join(D, "default/agents/skills")
 COMMANDS = sorted(os.listdir(os.path.join(D, "bin")))
 HELD = set(COMMANDS) | set(os.listdir(os.path.join(ROOT, "bin")))
 
@@ -96,6 +97,20 @@ def metadata(name):
         m = re.match(r"#\s*omarchy:([\w-]+)=(.*)$", line)
         if m:
             found[m.group(1)] = m.group(2)
+    return found
+
+
+def routes():
+    """Every spaced form that the omarchy command answers to, as it registers them."""
+    found = set()
+    for name in COMMANDS:
+        if not name.startswith("omarchy-"):
+            continue
+        group, _, rest = name[len("omarchy-"):].partition("-")
+        facts = metadata(name)
+        found.add(" ".join(["omarchy", group] + rest.split("-")).strip())
+        found.add(" ".join(["omarchy", facts.get("group", group), facts.get("name", rest.replace("-", " "))]).strip())
+        found |= {a.strip() for a in (facts.get("aliases", "") + "|" + facts.get("alias", "")).split("|") if a.strip()}
     return found
 
 
@@ -389,6 +404,60 @@ class Launchers(Case):
                 tried = re.findall(r"^TryExec=(.*)$", text, re.M)
                 for line in re.findall(r"^Exec=(.*)$", text, re.M):
                     self.check(path, line, [p for p in OPTIONAL if p in tried])
+
+
+class Skills(Case):
+    """Every command a skill names is one the desktop has."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.routes = routes()
+        cls.groups = {" ".join(r.split()[:n]) for r in cls.routes for n in range(1, len(r.split()))}
+        cls.files = glob.glob(os.path.join(SKILLS, "**/*.md"), recursive=True) + [os.path.join(ROOT, "distro/fedora/skills/host.md")]
+
+    def spans(self, path):
+        """The code in a page: the lines of its blocks and its inline spans."""
+        text = read(path)
+        for block in re.findall(r"^ *```[a-z]*\n(.*?)^ *```", text, re.M | re.S):
+            yield from block.split("\n")
+        for span in re.findall(r"`([^`]+)`", re.sub(r"^ *```.*?^ *```", "", text, flags=re.M | re.S)):
+            yield " ".join(span.split())
+
+    def test_commands(self):
+        seen = 0
+        for path in self.files:
+            page = os.path.relpath(path, ROOT)
+            for span in self.spans(path):
+                code = re.split(r"\s#", span)[0]
+                for call in re.findall(r"(?<![\w./-])omarchy((?: [a-z][a-z0-9-]*(?![\w./=-]))+)", code):
+                    seen += 1
+                    words = ["omarchy"] + call.split()
+                    known = any(" ".join(words[:n]) in self.routes for n in range(2, len(words) + 1))
+                    with self.subTest(page=page, call=" ".join(words)):
+                        self.assertTrue(known or " ".join(words) in self.groups or words[1] == "commands")
+                for name in re.findall(r"(?<![\w./-])omarchy-[a-z0-9-]*[a-z0-9](?![\w.*<-])", code):
+                    with self.subTest(page=page, command=name):
+                        self.assertTrue(name in HELD or os.path.isdir(os.path.join(SKILLS, name)))
+        self.assertGreater(seen, 60)
+
+    def test_skill_names(self):
+        for path in self.files:
+            for name in re.findall(r"\bomarchy-(?:make|contribute|diagnose)[a-z-]*", read(path)):
+                with self.subTest(page=os.path.relpath(path, ROOT), skill=name):
+                    self.assertTrue(name in HELD or os.path.isdir(os.path.join(SKILLS, name)))
+
+    def test_left_out(self):
+        gone = re.compile(r"(?i)pacman|\byay\b|\bparu\b|archlinux|omarchy update|copr enable|add-repo|snapshot|speed ?test|"
+                          r"background intro|bg intro|web ?apps?\b|\bdock\b|tailscale|factory.reset|video background")
+        for path in self.files:
+            with self.subTest(page=os.path.relpath(path, ROOT)):
+                self.assertEqual(gone.findall(read(path)), [])
+
+    def test_links(self):
+        for path in self.files:
+            for name in re.findall(r"\]\(([a-z-]+\.md)\)", read(path)):
+                with self.subTest(page=os.path.relpath(path, ROOT), link=name):
+                    self.assertTrue(name == "host.md" or os.path.exists(os.path.join(os.path.dirname(path), name)))
 
 
 if __name__ == "__main__":

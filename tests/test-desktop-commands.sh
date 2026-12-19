@@ -140,6 +140,7 @@ assert_eq "$readers" "agy claude codex copilot cursor grok muse opencode qwen " 
 backends=$(sed -nE 's/^if \[\[ \$backend != "([a-z]+)" \]\].*/\1/p' "$R/omarchy-default-dictation")
 assert_eq "$backends" "voxtype" "dictation: voxtype is the only backend"
 assert_file "$R/omarchy-dictation-voxtype" "dictation: and it has its command"
+assert_eq "$(cat "$D/config/omarchy/defaults/dictation")" "$backends" "dictation: and it is the one a new home starts with"
 verbs=$(sed -nE 's/^# omarchy:args=<([a-z|]+)>.*/\1/p' "$R/omarchy-menu-plugin")
 assert_contains "$verbs" "enable" "plugins: the menu's verbs are read"
 for v in ${verbs//|/ }; do assert_file "$R/omarchy-plugin-$v" "plugins: $v has its command"; done
