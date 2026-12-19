@@ -41,7 +41,7 @@ report.
 omarchy capture text    # Select a region; extracted text goes to the clipboard
 ```
 
-It reads the text with `tesseract`; when that is missing, install it and its language data as [`host.md`](host.md) describes.
+It reads English with `tesseract`. For another language, install its `tesseract-langpack-*` package as [`host.md`](host.md) describes and name it in `OMARCHY_OCR_LANGS`, for example `eng+deu`.
 
 ## Sharing Files
 

@@ -67,9 +67,7 @@ If the request is to develop Omarchy itself, this skill is out of scope. Follow 
 ## Privilege Escalation
 
 For an interactive script or command run in a visible terminal, use `sudo` for
-privileged work. Omarchy may grant passwordless `sudo` access to particular
-commands, and the terminal is the appropriate place to request a password
-when one is needed.
+privileged work: the terminal is the appropriate place to request a password.
 
 Use `pkexec` only when the caller cannot interact with a terminal or cannot
 enter a password there, such as a command launched by an agent or a graphical

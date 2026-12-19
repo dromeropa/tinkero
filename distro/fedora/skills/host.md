@@ -45,9 +45,11 @@ you talk about the desktop; use the real command names when you give instruction
 - Passwords are kept by `oo7`, the password store that GNOME uses. A password saved in one desktop
   is there in the other. Do not install another keyring.
 - DNS and the time zone are set in GNOME Settings. From here,
-  `nmcli connection modify <connection> ipv4.dns <address>`, then `nmcli connection up
-  <connection>`, changes a connection's DNS, and `timedatectl set-timezone <Area/City>` the time
-  zone.
+  `nmcli connection modify <connection> ipv4.dns <address> ipv4.ignore-auto-dns yes`, then
+  `nmcli connection up <connection>`, changes a connection's DNS; without
+  `ipv4.ignore-auto-dns yes` the network's own servers stay in use too. For IPv6 set
+  `ipv6.dns` and `ipv6.ignore-auto-dns yes` the same way. `timedatectl set-timezone
+  <Area/City>` changes the time zone.
 
 ## Provisioning and recovery
 

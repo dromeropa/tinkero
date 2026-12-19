@@ -179,7 +179,7 @@
   "setup.plugin.remove": {"icon":"󰭌","label":"Remove Plugin","when":"compgen -G \"$HOME/.config/omarchy/plugins/*/manifest.json\"","action":"omarchy-menu-plugin remove"},
   "setup.security": {"icon":"","label":"Security"},
   "setup.config": {"icon":"","label":"Config"},
-  "setup.security.fingerprint": {"icon":"󰈷","label":"Fingerprint","when":"omarchy-hw-fingerprint","action":"omarchy-setup-security-fingerprint"},
+  "setup.security.fingerprint": {"icon":"󰈷","label":"Fingerprint","when":"omarchy-hw-fingerprint","action":"omarchy-launch-floating-terminal-with-presentation omarchy-setup-security-fingerprint"},
   "setup.config.hyprland": {"icon":"","label":"Hyprland","action":"omarchy-launch-editor \"$HOME/.config/hypr/hyprland.lua\""},
   "setup.config.hyprsunset": {"icon":"","label":"Hyprsunset","action":"omarchy-launch-editor ~/.config/hypr/hyprsunset.conf && omarchy-restart-hyprsunset"},
   "setup.config.xcompose": {"icon":"󰞅","label":"XCompose","action":"omarchy-launch-editor ~/.XCompose && omarchy-restart-xcompose"},
@@ -207,7 +207,7 @@
   "install.ai.cli.qwen": {"icon":"","iconFont":"omarchy","label":"Qwen Code","disabled":"omarchy-install-ai-cli --check qwen","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-ai-cli qwen'"},
 
   // Remove
-  "remove.theme": {"icon":"󰸌","label":"Theme","action":"omarchy-theme-remove"},
+  "remove.theme": {"icon":"󰸌","label":"Theme","when":"compgen -G \"$HOME/.config/omarchy/themes/*/\" >/dev/null","action":"omarchy-theme-remove"},
   "remove.tui": {"icon":"","label":"TUI","when":"grep -qE '^Exec=.*(\\$TERMINAL|xdg-terminal-exec).*-e' $HOME/.local/share/applications/*.desktop","action":"omarchy-tui-remove"},
   "remove.security": {"icon":"","label":"Security","title":"Remove"},
   "remove.security.fingerprint": {"icon":"󰈷","label":"Fingerprint","when":"[[ -f /etc/pam.d/omarchy-lock-fingerprint ]]","action":"omarchy-launch-floating-terminal-with-presentation omarchy-remove-security-fingerprint"},

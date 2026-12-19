@@ -41,6 +41,14 @@ assert_contains "$(cat "$D/quickshell.spec")" "Patch0:             quickshell-pa
 t=$(cat "$ROOT/tinkero.spec.in"); req=$(grep -E '^Requires:' <<<"$t" | tr ' ' '\n')
 if grep -qx omasnap <<<"$req"; then ok "tinkero requires omasnap"; else not_ok "tinkero requires omasnap"; fi
 if grep -qx libatomic <<<"$req"; then ok "tinkero requires libatomic"; else not_ok "tinkero requires libatomic"; fi
+# what the features of the menu, the keys and the panels run, also where Workstation has it already
+for p in gpu-screen-recorder tesseract tesseract-langpack-eng ImageMagick v4l-utils /usr/bin/ffmpeg file nautilus ripgrep \
+    vim-minimal pulseaudio-utils pipewire-utils upower iw iproute iputils dbus-tools libxkbcommon-utils dconf procps-ng gawk \
+    libsecret python3 python3-gobject-base hostname; do
+  if grep -qxF "$p" <<<"$req"; then ok "tinkero requires $p"; else not_ok "tinkero requires $p"; fi
+done
+if grep -qxE 'ffmpeg|ffmpeg-free' <<<"$req"; then not_ok "ffmpeg is required by path, so that RPM Fusion's will do"; else ok "ffmpeg is required by path, so that RPM Fusion's will do"; fi
+if grep -E '^Recommends:' <<<"$t" | tr ' ' '\n' | grep -qx ddcutil; then ok "tinkero recommends ddcutil"; else not_ok "tinkero recommends ddcutil"; fi
 # gnome-keyring takes the secrets service from oo7; tensaku and ttfx are not in the package set
 for p in gnome-keyring tensaku ttfx; do
   if grep -qx "$p" <<<"$req"; then not_ok "tinkero does not require $p"; else ok "tinkero does not require $p"; fi

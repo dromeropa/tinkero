@@ -37,12 +37,6 @@ o.window("folio-chooser", { tag = "+floating-window" })
 
 o.window("omacalc", { float = true })
 
--- Omaview sizes its window to the picture or video it opens, so it floats and
--- centers without the standard float's fixed size.
-o.window("omaview", { float = true })
-o.window("omaview", { center = true })
-o.window("omaview", { no_anim = true })
-
 -- Popped window rounding.
 o.window({ tag = "pop" }, { rounding = 8 })
 

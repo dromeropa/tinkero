@@ -11,6 +11,11 @@ cleanup_freeze() {
 }
 trap cleanup_freeze EXIT
 
+if omarchy-cmd-missing tesseract; then
+  omarchy-notification-send -u critical "$(omarchy-i18n capture.textError)" "$(omarchy-i18n capture.notInstalled tesseract)"
+  exit 1
+fi
+
 hyprpicker -r -z >/dev/null 2>&1 &
 PID=$!
 sleep .1
@@ -18,9 +23,15 @@ SELECTION=$(slurp 2>/dev/null)
 
 [[ -z $SELECTION ]] && exit 0
 
-TEXT=$(grim -g "$SELECTION" - | tesseract stdin stdout --oem 1 --psm 6 -l "${OMARCHY_OCR_LANGS:-eng}" --dpi 300 -c preserve_interword_spaces=1 2>/dev/null) || exit 1
+TEXT=$(grim -g "$SELECTION" - | tesseract stdin stdout --oem 1 --psm 6 -l "${OMARCHY_OCR_LANGS:-eng}" --dpi 300 -c preserve_interword_spaces=1 2>/dev/null) || {
+  omarchy-notification-send -u critical "$(omarchy-i18n capture.textError)"
+  exit 1
+}
 
-[[ -z $TEXT ]] && exit 1
+if [[ -z $TEXT ]]; then
+  omarchy-notification-send "$(omarchy-i18n capture.textNone)"
+  exit 1
+fi
 
 printf "%s" "$TEXT" | wl-copy
 omarchy-notification-send -g 󰴑 "$(omarchy-i18n capture.textCopied)"

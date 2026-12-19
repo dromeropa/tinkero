@@ -19,16 +19,39 @@ SKILLS = os.path.join(D, "default/agents/skills")
 COMMANDS = sorted(os.listdir(os.path.join(D, "bin")))
 HELD = set(COMMANDS) | set(os.listdir(os.path.join(ROOT, "bin")))
 
-# Programs a row, a key or a launcher runs by itself: the package that tinkero.spec.in requires for it.
-REQUIRED = {"hyprpicker": "hyprpicker", "uwsm-app": "uwsm", "foot": "foot"}
+# The programs that the desktop runs: what tinkero.spec.in requires for each.
+REQUIRED = {p: package for package, programs in {
+    "hyprpicker": "hyprpicker", "uwsm": "uwsm-app uwsm", "foot": "foot", "grim": "grim", "slurp": "slurp", "omasnap": "omasnap",
+    "wl-clipboard": "wl-copy wl-paste", "xdg-utils": "xdg-open xdg-settings", "herdr": "herdr", "tmux": "tmux", "nautilus": "nautilus",
+    "gpu-screen-recorder": "gpu-screen-recorder", "/usr/bin/ffmpeg": "ffmpeg ffplay ffprobe", "v4l-utils": "v4l2-ctl",
+    "tesseract": "tesseract", "ImageMagick": "magick", "file": "file", "ripgrep": "rg", "hyprsunset": "hyprsunset",
+    "pulseaudio-utils": "pactl", "pipewire-utils": "pw-link pw-dump", "upower": "upower", "iw": "iw", "iproute": "ip",
+    "iputils": "ping", "dbus-tools": "dbus-monitor dbus-update-activation-environment", "libxkbcommon-utils": "xkbcli",
+    "dconf": "dconf", "procps-ng": "pgrep pkill ps", "gawk": "awk", "libsecret": "secret-tool", "vim-minimal": "vi",
+    "python3": "python3", "hostname": "hostname",
+}.items() for p in programs.split()}
+# What a command of the menu or the keys needs to do its work.
+NEEDS = {c: programs.split() for c, programs in {
+    "omarchy-capture-screenrecording": "gpu-screen-recorder ffmpeg ffplay ffprobe v4l2-ctl pactl",
+    "omarchy-capture-screenrecording-with-webcam": "", "omarchy-capture-webcam-list": "v4l2-ctl",
+    "omarchy-capture-text": "tesseract grim slurp hyprpicker wl-copy", "omarchy-capture-region": "slurp", "omarchy-capture-screenshot": "omasnap",
+    "omarchy-transcode": "magick ffmpeg file wl-copy", "omarchy-theme-bg-generate": "magick", "omarchy-bar-text-color": "magick",
+    "omarchy-menu-share": "localsend wl-paste", "omarchy-plugin-clone": "rg", "omarchy-menu-keybindings": "xkbcli",
+    "omarchy-launch-files": "nautilus", "omarchy-launch-files-cwd": "nautilus", "omarchy-launch-editor": "vi",
+    "omarchy-audio-output-switch": "pactl", "omarchy-audio-output-sink": "pw-link pactl", "omarchy-battery-status": "upower",
+    "omarchy-network-status": "iw ip ping", "omarchy-system-sleep-monitor": "dbus-monitor", "omarchy-agent-account-remove": "secret-tool",
+    "omarchy-theme-set-gnome": "dconf", "omarchy-theme-set-herdr-machines": "hostname", "omarchy-menu-herdr-keybindings": "herdr awk",
+    "omarchy-toggle-nightlight": "hyprsunset pgrep ps", "omarchy-system": "uwsm",
+}.items()}
 # Programs of Fedora's own base system.
-BASE = {"systemctl", "pkill", "grep", "eject"}
+BASE = {"systemctl", "grep", "eject"}
 # Programs nothing requires: what names one is offered only where it is installed.
 OPTIONAL = {"btop", "localsend"}
 SHELL_WORDS = {"!", "if", "then", "else", "elif", "fi", "do", "done", "{", "}"}
 BUILTINS = {"test", "[", "echo", "compgen", "command"}
 # These run the command given to them as arguments.
-WRAPPERS = {"omarchy-launch-floating-terminal-with-presentation", "omarchy-launch-tui", "omarchy-launch-or-focus-tui",
+IN_TERMINAL = "omarchy-launch-floating-terminal-with-presentation"
+WRAPPERS = {IN_TERMINAL, "omarchy-launch-tui", "omarchy-launch-or-focus-tui",
             "uwsm-app"}
 
 AGENTS = "agy amp claude codex copilot crush cursor-agent grok muse omp opencode pi qwen".split()
@@ -101,17 +124,52 @@ def metadata(name):
 
 
 def routes():
-    """Every spaced form that the omarchy command answers to, as it registers them."""
-    found = set()
+    """Every spaced form that the omarchy command answers to, as it registers them, and the command behind it."""
+    found = {}
     for name in COMMANDS:
         if not name.startswith("omarchy-"):
             continue
         group, _, rest = name[len("omarchy-"):].partition("-")
         facts = metadata(name)
-        found.add(" ".join(["omarchy", group] + rest.split("-")).strip())
-        found.add(" ".join(["omarchy", facts.get("group", group), facts.get("name", rest.replace("-", " "))]).strip())
-        found |= {a.strip() for a in (facts.get("aliases", "") + "|" + facts.get("alias", "")).split("|") if a.strip()}
+        for route in [" ".join(["omarchy", group] + rest.split("-")),
+                      " ".join(["omarchy", facts.get("group", group), facts.get("name", rest.replace("-", " "))]),
+                      *(facts.get("aliases", "") + "|" + facts.get("alias", "")).split("|")]:
+            if route.strip():
+                found.setdefault(route.strip(), name)
     return found
+
+
+def wrong_call(words):
+    """What is wrong with `omarchy WORDS`: no such route, or a word that its omarchy:args does not list. A route
+    whose next argument is one of some fixed words, as <on|off>, takes no other."""
+    for n in range(len(words), 0, -1):
+        name = ROUTES.get(" ".join(["omarchy"] + words[:n]))
+        if not name:
+            continue
+        rest = [w for w in words[n:] if not w.startswith("-")]
+        choice = re.match(r"(?:\[--[^]]*\] )*[<[]([a-z][a-z0-9-]*(?:\|[a-z][a-z0-9-]*)+)[\]>]", metadata(name).get("args", ""))
+        if rest and choice and re.fullmatch(r"[a-z][a-z0-9-]*", rest[0]) and rest[0] not in choice.group(1).split("|"):
+            return f"{name} takes {choice.group(1)}, not {rest[0]}"
+        return ""
+    groups = {" ".join(r.split()[1:][:n]) for r in ROUTES for n in range(1, len(r.split()) - 1)}
+    return "" if " ".join(words) in groups or words[0] == "commands" else "no such command"
+
+
+def interactive():
+    """The commands that ask something or become root."""
+    found = set()
+    for name in COMMANDS:
+        text = re.sub(r"^\s*#.*$", "", read(os.path.join(D, "bin", name)), flags=re.M)
+        if metadata(name).get("requires-sudo") == "true" or re.search(
+                r"^\s*(?:if |! |while )*(?:sudo|pkexec|elevate) |\bgum (?:confirm|input|choose|write|filter)\b|\bread (?:-\w+ )*-\w*p\b", text, re.M):
+            found.add(name)
+    return found
+
+
+def outside_terminal(text):
+    """The interactive commands that TEXT starts where nobody sees them."""
+    text = re.sub(IN_TERMINAL + r" (?:'[^']*'|\S+)", "", text)
+    return set(commands(text)) & INTERACTIVE
 
 
 def plugins():
@@ -120,6 +178,8 @@ def plugins():
             for path in glob.glob(os.path.join(D, "shell/plugins/**/*manifest.json"), recursive=True)}
 
 
+ROUTES = routes()
+INTERACTIVE = interactive()
 PLUGINS = plugins()
 QML = {path: read(path) for path in glob.glob(os.path.join(D, "shell/**/*.qml"), recursive=True)}
 
@@ -163,6 +223,18 @@ class Reader(unittest.TestCase):
         }.items():
             self.assertEqual(" ".join(commands(text)), want, text)
 
+    def test_calls(self):
+        for call, right in {"system logout": True, "system nap": False, "menu plugin clone": True, "menu plugin eat": False,
+                            "theme set nord": True, "no such thing": False, "brightness keyboard up": True,
+                            "brightness keyboard sideways": False, "theme": True, "commands": True}.items():
+            self.assertEqual(wrong_call(call.split()) == "", right, call)
+
+    def test_outside_terminal(self):
+        add = "omarchy-plugin-add"
+        self.assertEqual(outside_terminal(f"{IN_TERMINAL} '{add} x'"), set())
+        self.assertEqual(outside_terminal(f"{IN_TERMINAL} {add}"), set())
+        self.assertEqual(outside_terminal(f"a && {add} x"), {add})
+
 
 class Menu(Case):
     def setUp(self):
@@ -176,6 +248,43 @@ class Menu(Case):
         required = set(" ".join(re.findall(r"^Requires:(.*)$", spec, re.M)).split())
         self.assertEqual(set(REQUIRED.values()) - required, set())
         self.assertEqual(OPTIONAL & required, set(), "no longer optional")
+        self.assertIn("tesseract-langpack-eng", required, "the language that omarchy-capture-text reads")
+
+    def test_needs(self):
+        """What a command runs is required, or every row that offers the command asks for it."""
+        for command, programs in NEEDS.items():
+            script = re.sub(r"^\s*#.*$", "", read(os.path.join(D, "bin", command)), flags=re.M)
+            rows = {name: row for name, row in self.rows.items() if command in commands(row.get("action", ""))}
+            for program in programs:
+                with self.subTest(command=command, program=program):
+                    self.assertRegex(script, r"(?<![\w-])%s(?![\w-])" % re.escape(program))
+                    if program not in REQUIRED:
+                        self.assertIn(program, OPTIONAL)
+                        self.assertTrue(rows)
+                        for name, row in rows.items():
+                            self.assertIn("omarchy-cmd-present " + program, row.get("when", ""), name)
+
+    def test_notification_buttons(self):
+        """The program behind a button of a notification is there."""
+        seen = 0
+        for name in COMMANDS:
+            for program in re.findall(r'--action "(?:[^"\\(]|\\.|\$\([^)]*\))*" ([\w-]+)', read(os.path.join(D, "bin", name))):
+                seen += 1
+                with self.subTest(command=name, program=program):
+                    self.assertTrue(program in HELD or program in REQUIRED)
+        self.assertGreater(seen, 0)
+
+    def test_terminal(self):
+        """A command that asks something, or that needs a password, is opened in a terminal."""
+        self.assertTrue({"omarchy-setup-security-fingerprint", "omarchy-remove-security-fingerprint", "omarchy-plugin-add"} <= INTERACTIVE)
+        for name, row in self.rows.items():
+            with self.subTest(row=name):
+                self.assertEqual(outside_terminal(row.get("action", "")), set())
+        self.assertEqual(self.rows["setup.security.fingerprint"]["action"], IN_TERMINAL + " omarchy-setup-security-fingerprint")
+
+    def test_nothing_to_remove(self):
+        """omarchy-theme-remove says in a terminal only that there is no theme to remove."""
+        self.assertIn(".config/omarchy/themes/", self.rows["remove.theme"].get("when", ""))
 
     def test_commands(self):
         for name, row in self.rows.items():
@@ -183,6 +292,8 @@ class Menu(Case):
             for field in ("action", "when", "checked", "disabled"):
                 with self.subTest(row=name, field=field):
                     self.check(f"{name} {field}", row.get(field, ""), here)
+                    for call in re.findall(r"(?<![\w./-])omarchy ([a-z][^;|&'\"]*)", row.get(field, "")):
+                        self.assertEqual(wrong_call(call.split()), "", name)
 
     def test_providers(self):
         known = set(re.findall(r'^    "([a-z-]+)": \{$', read(os.path.join(D, "shell/plugins/menu/Menu.qml")), re.M)) | {"apps"}
@@ -345,6 +456,7 @@ class Keys(Case):
                 with self.subTest(keys=keys, installed=installed):
                     if kind == "exec":
                         self.check(keys, value, installed)
+                        self.assertEqual(outside_terminal(value), set())
                         for name in re.findall(r"omarchy-menu toggle '?([a-z.-]+)", value):
                             self.route(keys, name)
                     elif kind == "global":
@@ -411,8 +523,6 @@ class Skills(Case):
 
     @classmethod
     def setUpClass(cls):
-        cls.routes = routes()
-        cls.groups = {" ".join(r.split()[:n]) for r in cls.routes for n in range(1, len(r.split()))}
         cls.files = glob.glob(os.path.join(SKILLS, "**/*.md"), recursive=True) + [os.path.join(ROOT, "distro/fedora/skills/host.md")]
 
     def spans(self, path):
@@ -431,10 +541,8 @@ class Skills(Case):
                 code = re.split(r"\s#", span)[0]
                 for call in re.findall(r"(?<![\w./-])omarchy((?: [a-z][a-z0-9-]*(?![\w./=-]))+)", code):
                     seen += 1
-                    words = ["omarchy"] + call.split()
-                    known = any(" ".join(words[:n]) in self.routes for n in range(2, len(words) + 1))
-                    with self.subTest(page=page, call=" ".join(words)):
-                        self.assertTrue(known or " ".join(words) in self.groups or words[1] == "commands")
+                    with self.subTest(page=page, call=call):
+                        self.assertEqual(wrong_call(call.split()), "")
                 for name in re.findall(r"(?<![\w./-])omarchy-[a-z0-9-]*[a-z0-9](?![\w.*<-])", code):
                     with self.subTest(page=page, command=name):
                         self.assertTrue(name in HELD or os.path.isdir(os.path.join(SKILLS, name)))
@@ -452,6 +560,13 @@ class Skills(Case):
         for path in self.files:
             with self.subTest(page=os.path.relpath(path, ROOT)):
                 self.assertEqual(gone.findall(read(path)), [])
+
+    def test_host(self):
+        sudo = read(os.path.join(SKILLS, "omarchy/SKILL.md"))
+        self.assertNotRegex(sudo, "(?i)passwordless")
+        host = read(os.path.join(ROOT, "distro/fedora/skills/host.md"))
+        for setting in ("ipv4.dns", "ipv4.ignore-auto-dns yes", "ipv6.dns", "ipv6.ignore-auto-dns yes"):
+            self.assertIn(setting, host)
 
     def test_links(self):
         for path in self.files:
