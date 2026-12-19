@@ -24,7 +24,8 @@ before="" ours=""
 
 if [[ $action == "restore" ]]; then
   [[ -n $before ]] || exit 0
-  if [[ $(powerprofilesctl get 2>/dev/null) == "$ours" ]]; then
+  current=$(powerprofilesctl get) || exit
+  if [[ $current == "$ours" ]]; then
     powerprofilesctl set "$before" || exit
   fi
   rm -f "$before_file"

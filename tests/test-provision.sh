@@ -38,6 +38,7 @@ cat > "$d/bin/omarchy-default-agent" <<'S'
 printf '%s' "${AGENT:-}"
 S
 chmod +x "$d/bin"/*
+# shellcheck disable=SC2016  # the stub reads its variables when it runs
 printf '#!/bin/bash\ncase $1 in get) cat "$POWER" ;; set) echo "$2" > "$POWER" ;; list) printf "* %%s:\\n" power-saver balanced performance ;; esac\n' > "$d/bin/powerprofilesctl"; chmod +x "$d/bin/powerprofilesctl"
 export PATH=$d/bin:$PATH:$ROOT/desktop/bin DCONF_IN=$d/dconf.in POWER=$d/power XDG_RUNTIME_DIR=$d/run; mkdir -p "$d/run"; echo balanced > "$POWER"
 export OMARCHY_PATH=$pay/usr/share/omarchy TINKERO_SHARE=$pay/usr/share/tinkero

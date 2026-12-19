@@ -1,7 +1,26 @@
 #!/bin/bash
 
-# omarchy:summary=Set the correct power profile on boot based on current AC/battery state.
+# omarchy:summary=Apply the remembered power profile for the length of the session
+
+# A restart stops the power profile service and the session side by side, so the
+# profile from before could not go back any more. Hence the delay, held until
+# logind says that the computer is about to go down.
+if [[ ${1:-} == "--inhibited" ]]; then
+  exec {events}< <(exec dbus-monitor --system \
+    "type='signal',sender='org.freedesktop.login1',interface='org.freedesktop.login1.Manager',member='PrepareForShutdown'")
+  monitor=$!
+  while IFS= read -r line <&"$events"; do
+    [[ $line != *"boolean true"* ]] || { omarchy-powerprofiles-set restore; break; }
+  done
+  kill "$monitor" 2>/dev/null
+  exit 0
+fi
+
+omarchy-cmd-present powerprofilesctl || exit 0
 
 # Left from a session that never ended, as after a power cut.
 omarchy-powerprofiles-set restore
-exec omarchy-powerprofiles-set autodetect
+omarchy-powerprofiles-set autodetect
+
+exec systemd-inhibit --what=shutdown --mode=delay --who=Tinkero \
+  --why="Bring back the power profile" "$0" --inhibited

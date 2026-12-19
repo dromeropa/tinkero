@@ -480,7 +480,7 @@ assert_eq "$(about)" "fastfetch --logo none" "about: the user's own config wins"
 css=$d/home/.config/gtk-4.0/gtk.css
 glassy() { mkdir -p "$HOME/.local/state/omarchy/toggles/hypr" "${css%/*}"; : > "$HOME/.local/state/omarchy/toggles/hypr/window-glassy.lua"; }
 for mine in 'window { margin: 0 }\n' '@import "a.css";\nlabel { color: red }'; do
-  newhome; glassy; printf "$mine" > "$css"; cp "$css" "$d/mine.css"; omarchy-theme-set-glass; omarchy-theme-set-glass
+  newhome; glassy; printf '%b' "$mine" > "$css"; cp "$css" "$d/mine.css"; omarchy-theme-set-glass; omarchy-theme-set-glass
   assert_eq "$(grep -c 'omarchy-glass begin' "$css")" 1 "glassy: one block"
   assert_contains "$(cat "$css")" "@import url(\"file://$d/run/tinkero/glass.css\");" "glassy: it imports a file that only a session has"
   omarchy-theme-set-glass --clear-gtk; if cmp -s "$css" "$d/mine.css"; then ok "clear-gtk: the user's lines stay, byte for byte"; else not_ok "clear-gtk: the user's lines stay, byte for byte" "$(cat "$css")"; fi
@@ -503,13 +503,19 @@ assert_contains "$(cat "$D/shell/Commons/Style.qml")" "/.config/omarchy/fontconf
 newhome; omarchy-input-method font jp; assert_file "$HOME/.config/omarchy/fontconfig/50-input-method.conf" "font: the forms of an input method too"; assert_no_path "$HOME/.config/fontconfig" "font: and not where GNOME looks"
 
 export POWER=$d/power; stub powerprofilesctl 'case $1 in get) cat "$POWER" ;; set) echo "$2" > "$POWER" ;; list) printf "* %s:\n" power-saver balanced performance ;; esac'
-power() { omarchy-powerprofiles-"$@" >/dev/null 2>&1; cat "$POWER"; }
+power() { "omarchy-powerprofiles-$1" "${@:2}" >/dev/null 2>&1; cat "$POWER"; }
 newhome; echo power-saver > "$POWER"; assert_eq "$(power init)" power-saver "power: a login without a choice made in Tinkero changes nothing"
 assert_eq "$(power set restore)" power-saver "power: and neither does its end"
 assert_eq "$(power set ac performance)" performance "power: a choice is applied"; assert_eq "$(power set ac balanced)" balanced "power: and another"
 assert_eq "$(power set restore)" power-saver "power: the end of the session brings back the profile from before"
 assert_eq "$(power init)" balanced "power: the next login applies the choice"
 assert_eq "$(power init)" balanced "power: so does one after a power cut"; assert_eq "$(power set restore)" power-saver "power: which did not forget the profile from before"
+rm -f "$HOME/.local/state/omarchy/powerprofiles/before"; echo power-saver > "$POWER"; power set ac balanced >/dev/null; mv "$POWER" "$POWER.away"; omarchy-powerprofiles-set restore >/dev/null 2>&1; mv "$POWER.away" "$POWER"
+assert_eq "$(power set restore)" power-saver "power: when the service could not be asked, as while the computer goes down, the next try does it"
+stub systemd-inhibit 'while [[ $1 == --* ]]; do shift; done; exec "$@"'; stub dbus-monitor 'printf "signal\n   boolean false\nsignal\n   boolean true\n"; exec tail -f /dev/null'
+power set ac balanced >/dev/null; : > "$LOG"; timeout 20 omarchy-powerprofiles-init >/dev/null 2>&1; assert_eq "$?:$(cat "$POWER")" 0:power-saver "power: a restart from within the session waits until the profile is back"
+assert_contains "$(cat "$LOG")" "--what=shutdown --mode=delay" "power: with a delay, which is no veto"
+stub dbus-monitor ''
 power init >/dev/null; echo performance > "$POWER"; assert_eq "$(power set restore)" performance "power: a profile set since then, in GNOME after a power cut, stays"
 
 newhome; printf '[Desktop Entry]\nName=T\nExec=omarchy-launch-tui x\n' > "$HOME/.local/share/applications/T.desktop"; OMARCHY_REMOVE_NOTIFY=false omarchy-tui-remove T >/dev/null 2>&1

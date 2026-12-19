@@ -12,3 +12,5 @@ tinkero-inhibit-power-key.service
 omarchy-speaker-tuning.service
 # starts Fedora's oo7-daemon, which GNOME starts through its own target; does nothing without oo7
 tinkero-keyring.service
+# applies the power profile chosen in Tinkero, and brings the one from before back at the end
+tinkero-power-profile.service

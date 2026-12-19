@@ -108,8 +108,15 @@ mapfile -t leaves < <(grep -oE '\$OMARCHY_PATH/install/[a-z0-9/-]+\.sh' "$ROOT/b
 for f in "${leaves[@]}"; do assert_file "$D/$f" "tinkero-provision finds $f"; done
 # the keyring (stage 0 findings, item 1)
 k=$(cat "$ROOT/systemd/tinkero-keyring.service" 2>/dev/null)
-assert_contains "$k" $'\nType=oneshot' "keyring: a oneshot"
-assert_contains "$k" $'\nPartOf=graphical-session.target' "keyring: bound to the session"
-assert_contains "$k" $'\nExecStart=/usr/bin/systemctl --user start oo7-daemon.service' "keyring: starts oo7"
+assert_eq "$(grep -cxF "Type=oneshot" <<<"$k")" 1 "keyring: a oneshot"
+assert_eq "$(grep -cxF "PartOf=graphical-session.target" <<<"$k")" 1 "keyring: bound to the session"
+assert_eq "$(grep -cxF "ExecStart=/usr/bin/systemctl --user start oo7-daemon.service" <<<"$k")" 1 "keyring: starts oo7"
 assert_eq "$(grep -cx tinkero-keyring.service "$ROOT/provision/session-units.list")" 1 "keyring: the session starts it"
+# the power profile: polkit lets only the active session set it, so it goes back before the session is over
+k=$(cat "$ROOT/systemd/tinkero-power-profile.service" 2>/dev/null)
+assert_eq "$(grep -cxF "PartOf=graphical-session.target" <<<"$k")" 1 "power profile: bound to the session"
+assert_eq "$(grep -cxF "ExecStart=/usr/bin/omarchy-powerprofiles-init" <<<"$k")" 1 "power profile: the choice made in Tinkero is applied at the start"
+assert_eq "$(grep -cxF "ExecStop=/usr/bin/omarchy-powerprofiles-set restore" <<<"$k")" 1 "power profile: and the one from before comes back at the end"
+assert_eq "$(grep -cx tinkero-power-profile.service "$ROOT/provision/session-units.list")" 1 "power profile: the session starts it"
+assert_eq "$(grep -c powerprofiles "$D/default/hypr/autostart.lua")" 0 "power profile: and nothing else does"
 rm -rf "$d"; finish

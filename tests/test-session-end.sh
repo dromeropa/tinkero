@@ -22,6 +22,7 @@ case $1 in
   stop|restart) u=${*: -1}; [[ -f $W/fail.$u ]] && exit 1; exit 0 ;;
 esac
 S
+# shellcheck disable=SC2016  # the stubs read their variables when they run
 for c in omarchy-theme-set-glass omarchy-powerprofiles-set; do printf '#!/bin/bash\necho "%s $*" >> "$LOG"\n[[ ! -f $W/fail.%s ]]\n' $c $c > "$d/bin/$c"; done
 chmod +x "$d/bin"/*; export PATH=$d/bin:$PATH XDG_RUNTIME_DIR=$d/run
 
