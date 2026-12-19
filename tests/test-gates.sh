@@ -307,4 +307,25 @@ else
   ok "session-units.list: speaker-tuning comment corrected"
 fi
 
+# origin: every row names a file that is still there; no path has two rows; files without a row are fine
+o=$d/origin; mkdir -p "$o/bin" "$o/a dir"
+printf 'x\n' > "$o/bin/one"; printf 'y\n' > "$o/a dir/two word"; printf 'new\n' > "$o/bin/added-later"
+printf '# header\nbin/one\tbin/one\tv1\t00\na dir/two word\ta dir/two word\tv1\t00\n' > "$o/origin.tsv"
+out=$("$ROOT/ci/gate-origin" "$o" 2>&1) && rc=0 || rc=$?
+assert_eq "$rc" 0 "origin: passes on a good folder (and a file with no row)"
+assert_contains "$out" "PASS" "origin: and says so"
+printf 'bin/gone\tbin/gone\tv1\t00\n' >> "$o/origin.tsv"
+out=$("$ROOT/ci/gate-origin" "$o" 2>&1) && rc=0 || rc=$?
+assert_eq "$rc" 1 "origin: fails on a row whose file is gone"
+assert_contains "$out" "bin/gone" "origin: names the row"
+sed -i '/bin\/gone/d' "$o/origin.tsv"
+printf 'bin/one\tbin/one\tv1\t00\n' >> "$o/origin.tsv"
+out=$("$ROOT/ci/gate-origin" "$o" 2>&1) && rc=0 || rc=$?
+assert_eq "$rc" 1 "origin: fails on a duplicate row"
+assert_contains "$out" "duplicate" "origin: says duplicate"
+assert_contains "$out" "bin/one" "origin: names the duplicate"
+out=$("$ROOT/ci/gate-origin" "$d/no-such-folder" 2>&1) && rc=0 || rc=$?
+assert_eq "$rc" 2 "origin: a folder with no origin.tsv exits 2"
+"$ROOT/ci/gate-origin" >/dev/null 2>&1; assert_eq "$?" 2 "origin: no argument exits 2"
+
 rm -rf "$d"; finish
