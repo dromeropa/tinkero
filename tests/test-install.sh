@@ -45,7 +45,7 @@ assert_eq "$(sed -n 's/^TINKERO_FEDORA=\([0-9]*\)$/\1/p' "$I")" "$(sed -n 's/^fe
 # the happy path
 run --yes
 assert_eq "$rc" 0 "install: exit 0"
-assert_eq "$(paste -sd'|' "$LOG")" "dnf repoquery --installed --queryformat %{name} %{from_repo}\n hyprland quickshell omedora omedora-settings|sudo dnf copr enable -y dromero/tinkero|dnf copr enable -y dromero/tinkero|sudo dnf install -y tinkero|dnf install -y tinkero|sudo tinkero-pam-sync|tinkero-pam-sync |sudo tinkero-pam-sync --tally tinkerotest|tinkero-pam-sync --tally tinkerotest|tinkero-provision --plan|tinkero-provision --yes" "install: preflight query, copr enable, install, pam-sync, tally, plan, provision, in that order"
+assert_eq "$(paste -sd'|' "$LOG")" "dnf repoquery --installed --queryformat %{name} %{from_repo}\n hyprland hyprland-no-session quickshell omedora omedora-settings|sudo dnf copr enable -y dromero/tinkero|dnf copr enable -y dromero/tinkero|sudo dnf install -y tinkero|dnf install -y tinkero|sudo tinkero-pam-sync|tinkero-pam-sync |sudo tinkero-pam-sync --tally tinkerotest|tinkero-pam-sync --tally tinkerotest|tinkero-provision --plan|tinkero-provision --yes" "install: preflight query, copr enable, install, pam-sync, tally, plan, provision, in that order"
 assert_contains "$out" "SELinux is Enforcing" "install: reports SELinux"
 assert_contains "$out" "Log out and choose Tinkero" "install: says what comes next"
 assert_contains "$out" $'seed\t.config/hypr/hyprland.lua' "install: shows the provisioning plan"
@@ -78,6 +78,9 @@ printf 'hyprland copr:copr.fedorainfracloud.org:agaspar:omedora-4\n' > "$d/forei
 REPOQUERY=$d/foreign run --yes
 assert_eq "$rc" 1 "preflight: hyprland from another repository stops"; assert_contains "$out" "agaspar:omedora-4" "preflight: names the repository"
 assert_eq "$(grep -c '^sudo' "$LOG")" 0 "preflight: a repository failure changes nothing"
+printf 'hyprland-no-session copr:copr.fedorainfracloud.org:agaspar:omedora-4\n' > "$d/foreign"
+REPOQUERY=$d/foreign run --yes
+assert_eq "$rc" 1 "preflight: so does hyprland-no-session, the package Tinkero requires"; assert_contains "$out" "hyprland-no-session is installed from" "preflight: names the package"
 printf 'hyprland\n' > "$d/local"
 REPOQUERY=$d/local run --yes
 assert_eq "$rc" 1 "preflight: a locally built package with no repo stops"; assert_contains "$out" "an unknown source" "preflight: names it an unknown source"
@@ -85,7 +88,7 @@ printf 'omedora copr:copr.fedorainfracloud.org:agaspar:omedora-4\n' > "$d/omedor
 REPOQUERY=$d/omedora run --yes
 assert_eq "$rc" 1 "preflight: omedora installed stops"
 assert_contains "$out" "remove Omedora first" "preflight: says to remove Omedora"
-printf 'hyprland copr:copr.fedorainfracloud.org:dromero:tinkero\n' > "$d/own"
+printf 'hyprland%s copr:copr.fedorainfracloud.org:dromero:tinkero\n' "" -no-session > "$d/own"
 REPOQUERY=$d/own run --yes
 assert_eq "$rc" 0 "preflight: our own COPR's hyprland is fine"
 TINKERO_EUID=0 run --yes

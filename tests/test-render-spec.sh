@@ -20,7 +20,9 @@ refused() { out=$(r 2>&1) && rc=0 || rc=$?; assert_eq "$rc" 1 "$2 is refused"; a
 reset_lock; r >/dev/null; s=$(cat "$d/out.spec")
 assert_contains "$s" "Version:        45.0" "version is Tinkero's own"
 assert_contains "$s" "Release:        3%{?dist}" "release is the lock's"
-assert_contains "$s" "Requires:       (hyprland >= 0.57.2 with hyprland < 0.58)" "hyprland range is derived from the lock"
+assert_contains "$s" "Requires:       (hyprland-no-session >= 0.57.2 with hyprland-no-session < 0.58)" "hyprland range is derived from the lock"
+# the package "hyprland" is only the login screen's entry for a bare Hyprland
+if grep -E '^(Requires|Recommends):' "$d/out.spec" | grep -qE '[ (]hyprland( |\)|$)'; then not_ok "and Hyprland's own login entry is not asked for"; else ok "and Hyprland's own login entry is not asked for"; fi
 assert_contains "$s" "Requires:       (quickshell = 0.3.2^7.git2b4501a with quickshell >= 0.3.2^7.git2b4501a-1)" "quickshell pin is verbatim and needs Tinkero's patched release"
 # an older build gave its helper a file capability (tests/test-specs.sh), and an upgrade must not keep it
 gsr=$ROOT/distro/fedora/specs/gpu-screen-recorder.spec
@@ -44,6 +46,14 @@ assert_contains "$s" "TINKERO_WALLPAPERS=%{SOURCE0}" "the install step gets the 
 assert_contains "$s" "%license %{_datadir}/licenses/tinkero/LICENSE.omarchy-themes-backgrounds" "the wallpapers' licence is a licence file"
 assert_contains "$s" "%posttrans" "posttrans scriptlet present (plan 2F, PAM sync)"
 assert_contains "$s" "/usr/bin/tinkero-pam-sync" "posttrans runs tinkero-pam-sync"
+# what "tinkero-pam-sync --tally" wrote goes with the package: run the scriptlet as rpm does, with the
+# number of versions left, on a folder of our own
+t=$d/etc/tmpfiles.d; mkdir -p "$t"
+postun() { touch "$t"/{tinkero-lockout-ann.conf,tinkero-lockout-bob.b.conf,tinkero.conf,other.conf}
+  sed -n '/^%postun$/,/^$/p' "$d/out.spec" | sed "1d; s|%{_sysconfdir}|$d/etc|g" | sh -es "$1"; echo "$? $(cd "$t" && LC_ALL=C && echo *)"; }
+assert_eq "$(postun 1)" "0 other.conf tinkero-lockout-ann.conf tinkero-lockout-bob.b.conf tinkero.conf" "postun: an update keeps every user's lockout file"
+assert_eq "$(postun 0)" "0 other.conf tinkero.conf" "postun: removing the package deletes them, and nothing else"
+assert_eq "$(rm -f "$t"/tinkero-*; sed -n '/^%postun$/,/^$/p' "$d/out.spec" | sed "1d; s|%{_sysconfdir}|$d/etc|g" | sh -es 0; echo $?)" 0 "postun: with none there it is no error"
 assert_contains "$s" "%ghost %attr(0644,root,root) %{_sysconfdir}/pam.d/omarchy-lock-password" "ghost: the password PAM file, no %config (D9)"
 assert_contains "$s" "%ghost %attr(0644,root,root) %{_sysconfdir}/pam.d/omarchy-lock-fingerprint" "ghost: the fingerprint PAM file, no %config (D9)"
 assert_contains "$s" "diffutils" "requires diffutils, for tinkero-pam-sync's cmp"
@@ -70,7 +80,7 @@ refused "wallpapers_sha256 must be a SHA-256" "a truncated wallpapers_sha256"
 
 sed -i 's/^hyprland=.*/hyprland=0.09.1/' "$d/lock"
 r >/dev/null; s2=$(cat "$d/out.spec")
-assert_contains "$s2" "hyprland < 0.10" "a zero-padded minor is not read as octal"
+assert_contains "$s2" "hyprland-no-session < 0.10" "a zero-padded minor is not read as octal"
 
 TINKERO_LOCK=$d/lock TINKERO_BUILD_DATE='Thu|Sep' "$ROOT/build/render-spec" "$d/o2.spec" >/dev/null 2>&1; assert_eq "$?" 1 "a build date with unsupported characters is rejected"
 out=$(TINKERO_BUILD_DATE='Thu Sep 17 2026' "$ROOT/build/render-spec" "$d/o3.spec" 2>&1) && rc=0 || rc=$?
