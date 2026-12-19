@@ -11,10 +11,9 @@ hl.layer_rule({ match = { namespace = "omarchy-bar" }, no_anim = true, animation
 -- for normal open/close, and skip it for panel handoff.
 hl.layer_rule({ match = { namespace = "^(omarchy-menu|omarchy-image-selector|omarchy-emojis|omarchy-clipboard|omarchy-keyboard-panel|omarchy-osd|omarchy-reminders)$" }, no_anim = true, animation = "none" })
 
--- A boot intro hands the desktop between OWE's video layer and the shell's
--- background layer. The media fades itself, so a compositor fade on either
--- layer only dips the screen toward the empty desktop during the handoff.
-hl.layer_rule({ match = { namespace = "^(omarchy-background|owe-background)$" }, no_anim = true, animation = "none" })
+-- The cover of a shell restart hands the desktop to the background layer. A
+-- compositor fade on either only dips the screen toward the empty desktop.
+hl.layer_rule({ match = { namespace = "omarchy-background" }, no_anim = true, animation = "none" })
 
 -- The shutdown cover fades itself into the Plymouth logo before poweroff/reboot.
 hl.layer_rule({ match = { namespace = "omarchy-shutdown" }, no_anim = true, animation = "none" })

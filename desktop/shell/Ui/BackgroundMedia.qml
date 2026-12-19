@@ -1,8 +1,7 @@
 import QtQuick
 import qs.Commons
 
-// The shell draws stills only. OWE owns video backgrounds on the desktop, and
-// it feeds the lock screen through its own socket.
+// A wallpaper, filling its area.
 Item {
   id: root
 
@@ -23,15 +22,14 @@ Item {
   readonly property bool ready: current ? current.ready : false
   // The file behind path could not be loaded, as when it was deleted.
   readonly property bool failed: current ? current.failed : false
-  readonly property bool video: Util.isVideoPath(path)
   // Cache-bust images selected in a running lock session, so a theme switch
   // that replaces the file behind an unchanged path shows the new pixels.
-  readonly property url imageUrl: path && !video ? Util.fileUrl(path) + (version || versionPrefix !== "v" ? "?" + versionPrefix + "=" + version : "") : ""
+  readonly property url imageUrl: path ? Util.fileUrl(path) + (version || versionPrefix !== "v" ? "?" + versionPrefix + "=" + version : "") : ""
 
   Loader {
     id: imageLoader
     anchors.fill: parent
-    active: root.path !== "" && !root.video
+    active: root.path !== ""
     sourceComponent: imageComponent
   }
 

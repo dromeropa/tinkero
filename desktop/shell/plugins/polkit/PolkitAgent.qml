@@ -59,14 +59,7 @@ Item {
   // to the password even when a sensor is enrolled. Refreshed per request.
   property bool laptopClosed: false
   property int shakeOffset: 0
-  // The encrypted drive being asked for (omarchy-drive-unlock), not polkit:
-  // the card unlocks it with the password itself, so a wrong one is asked again.
-  property string driveDevice: ""
-  property string driveLabel: ""
-  // Drives waiting their turn, as { device, label }: one card at a time.
-  property var driveQueue: []
-
-  readonly property bool dialogVisible: (polkitAgent.isActive && !dismissed) || driveDevice !== ""
+  readonly property bool dialogVisible: polkitAgent.isActive && !dismissed
 
   onSubmittedChanged: if (submitted) hideCancel()
 
@@ -107,10 +100,6 @@ Item {
       root.expected = { program: program, label: label, until: Date.now() + 60000 }
       return "ok"
     }
-    function unlockDrive(device: string, label: string): string {
-      root.queueDrive(device, label)
-      return "ok"
-    }
   }
 
   function loadPamConfig(raw) {
@@ -126,7 +115,7 @@ Item {
     requesterPending = false
     requesterTimeout.stop()
     // A lookup still running is for a prompt that's gone, not for what comes
-    // next, a drive's card included.
+    // next.
     requestSerial++
   }
 
@@ -159,48 +148,7 @@ Item {
     if (responseRequired) submitted = false
   }
 
-  function queueDrive(device, label) {
-    if (device === driveDevice || driveQueue.some(function(d) { return d.device === device })) return
-    driveQueue = driveQueue.concat([{ device: device, label: label }])
-    nextDrive()
-  }
-
-  function nextDrive() {
-    if (driveDevice !== "" || (polkitAgent.isActive && !dismissed) || driveQueue.length === 0) return
-    var next = driveQueue[0]
-    driveQueue = driveQueue.slice(1)
-    beginDrive(next.device, next.label)
-  }
-
-  function beginDrive(device, label) {
-    resetSnapshot()
-    driveDevice = device
-    driveLabel = label
-    currentLabel = I18n.t("polkit.unlockDrive").replace("%1", label)
-    responseRequired = true
-    Qt.callLater(refocus)
-  }
-
-  function driveChecked(device, exitCode, error) {
-    if (exitCode === 0) driveQueue = driveQueue.filter(function(d) { return d.device !== device })
-    // An answer for a drive no longer asked for (cancelled, or set aside for polkit).
-    if (device !== driveDevice) return
-    if (exitCode !== 0 && /Incorrect passphrase|No passphrase/.test(error)) {
-      triggerFailureFeedback()
-      return
-    }
-    if (exitCode !== 0) console.warn("omarchy drive unlock failed: " + error.trim())
-    driveDevice = ""
-    resetSnapshot()
-    nextDrive()
-  }
-
   function beginFlow() {
-    // Polkit's own request takes the card; a drive being asked for waits first in line.
-    if (driveDevice !== "") {
-      driveQueue = [{ device: driveDevice, label: driveLabel }].concat(driveQueue)
-      driveDevice = ""
-    }
     // A new request starts fresh even if the previous flow is still tearing down.
     dismissed = false
     submitted = false
@@ -239,11 +187,7 @@ Item {
 
   function dismissPolkit() {
     dismissed = true
-    // A queued drive may already have taken the card if cancelRequest() ran first.
-    if (driveDevice === "") {
-      resetSnapshot()
-      nextDrive()
-    }
+    resetSnapshot()
   }
 
   function refocus() {
@@ -255,19 +199,6 @@ Item {
   }
 
   function submitResponse() {
-    if (driveDevice !== "") {
-      if (submitted) return
-      submitted = true
-      errorFlash = false
-      driveUnlock.secret = passwordInput.text
-      driveUnlock.device = driveDevice
-      driveUnlock.command = ["udisksctl", "unlock", "--no-user-interaction", "--block-device", driveDevice, "--key-file", "/dev/stdin"]
-      driveUnlock.stdinEnabled = true
-      driveUnlock.running = true
-      passwordInput.text = ""
-      keyCatcher.forceActiveFocus()
-      return
-    }
     var flow = polkitAgent.flow
     if (!flow || !flow.isResponseRequired) return
     submitted = true
@@ -279,12 +210,9 @@ Item {
 
   function cancelRequest() {
     var flow = polkitAgent.flow
-    var hadDrive = driveDevice !== ""
-    driveDevice = ""
-    if (!hadDrive && polkitAgent.isActive) dismissed = true
+    if (polkitAgent.isActive) dismissed = true
     resetSnapshot()
-    if (!hadDrive && flow) flow.cancelAuthenticationRequest()
-    nextDrive()
+    if (flow) flow.cancelAuthenticationRequest()
   }
 
   function triggerFailureFeedback() {
@@ -350,20 +278,6 @@ Item {
     onExited: root.laptopClosed = String(laptopClosedOut.text || "").trim() === "closed"
   }
 
-  // The password goes over stdin, never argv, and closing stdin ends it.
-  Process {
-    id: driveUnlock
-    property string secret: ""
-    property string device: ""
-    stderr: StdioCollector { id: driveUnlockError; waitForEnd: true }
-    onStarted: {
-      write(secret)
-      secret = ""
-      stdinEnabled = false
-    }
-    onExited: function(exitCode) { root.driveChecked(device, exitCode, String(driveUnlockError.text || "")) }
-  }
-
   PolkitAgent {
     id: polkitAgent
     path: "/org/omarchy/PolkitAgent"
@@ -373,10 +287,7 @@ Item {
       if (isActive) root.syncFromFlow()
       else {
         root.dismissed = false
-        if (root.driveDevice === "") {
-          root.resetSnapshot()
-          root.nextDrive()
-        }
+        root.resetSnapshot()
       }
     }
     onIsRegisteredChanged: {

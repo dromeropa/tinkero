@@ -6,8 +6,7 @@ import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
-import "../panels/elsewhen/Model.js" as Reorder
-import "../panels/tailscale" as Tailscale
+import "Reorder.js" as Reorder
 
 Panel {
   id: root
@@ -36,16 +35,16 @@ Panel {
   property var deleteTarget: null
   function deleteSelected() {
     var i = providerIndexOfKey()
-    if (i >= 0 && removable(providers[i])) deleteTarget = providers[i]
+    if (i >= 0) deleteTarget = providers[i]
   }
 
   // What omarchy agent account remove takes to sign a line out: the
   // provider, and for an agent with accounts, the line's own or, where it has
   // only the one, the login this machine started with. Empty for a line with
   // no sign-in of its own.
-  readonly property var signOutProviders: ["agy", "claude", "codex", "copilot", "cursor", "deepseek", "fireworks", "grok", "minimax", "muse", "opencode", "openrouter", "synthetic", "zai"]
+  readonly property var signOutProviders: ["agy", "claude", "codex", "copilot", "cursor", "grok", "muse", "opencode"]
   function signOutArgs(line) {
-    if (!line || line.localModel || signOutProviders.indexOf(line.providerId) < 0) return []
+    if (!line || signOutProviders.indexOf(line.providerId) < 0) return []
     if (line.account) return [line.providerId, String(line.account.id)]
     return ["claude", "codex", "grok"].indexOf(line.providerId) >= 0 ? [line.providerId, "primary"] : [line.providerId]
   }
@@ -54,62 +53,13 @@ Panel {
     return signOutArgs(line).length > 0
   }
 
-  // A local model's line goes back to the add screen; the default's hands
-  // the default on, since the default always has its line, and stays when
-  // no other line could take it. A setup can't be stopped while it installs
-  // what it runs in.
-  function removable(line) {
-    if (!line) return false
-    if (line.localModel) {
-      var model = localModelState(line.localModel)
-      if (model && model.panelSetup && ["failed", "waiting"].indexOf(model.install.phase) < 0) return false
-      return !opensByDefault(line) || !!defaultSuccessor(line)
-    }
-    return true
-  }
-
-  function opensByDefault(line) {
-    return !!line && !!line.localModel && usage.defaultAgent === "local" && line.localModel.target === localDefaultTarget
-  }
-
-  // The highest line but this one that can be the default.
-  function defaultSuccessor(line) {
-    return usage.panelProviders.find(function(other) {
-      return usage.lineId(other) !== usage.lineId(line) && defaultIdFor(other) !== ""
-    }) || null
-  }
-
   // Signs the line out through omarchy agent account remove, which hides
   // the agent once its last sign-in is gone; a line with no sign-in of its
-  // own is only hidden. A model on this machine is removed from it,
-  // download and all, and a paired machine's is unlinked, still running
-  // there; the add screen offers either again.
+  // own is only hidden.
   function confirmDelete() {
     var target = deleteTarget
     deleteTarget = null
     if (!target) return
-    if (target.localModel) {
-      // The default's line hands the default to the highest line left that
-      // can take it, as if its star were pressed.
-      if (opensByDefault(target)) {
-        var next = defaultSuccessor(target)
-        if (!next) return
-        makeDefault(next, next.account || null)
-      }
-      var model = localModelState(target.localModel)
-      // One on this machine keeps its line, removing, until it's gone, and
-      // the listing written again then says it's no longer installed, which
-      // takes it off the panel. A setup the service still owns has nothing
-      // on disk: a failure is forgotten, and one waiting its turn dropped.
-      if (model && !model.panelSetup) {
-        Util.execArgv(["bash", "-c", 'omarchy-models remove "$1"; omarchy-models refresh --quiet', "remove", model.recipe])
-        return
-      }
-      if (model && model.install.phase === "failed") localModelsService.dismissSetupFailure()
-      else if (model) localModelsService.unqueueSetup(model.recipe)
-      usage.removeLocalModels([target.localModel.target])
-      return
-    }
     var args = signOutArgs(target)
     // Copilot signs out only inside a session of its own, in a terminal.
     if (target.providerId === "copilot") {
@@ -163,37 +113,28 @@ Panel {
       for (var b = 0; b < blocks.length; b++)
         for (var c = 0; c < blocks[b].length; c += addColumns)
           rows.push(blocks[b].slice(c, c + addColumns).map(function(choice) { return { kind: "choice", index: choice.providerId } }))
-      for (var o = 0; o < ownModelOffers.length; o++) rows.push([{ kind: "ownModel", index: o }])
-    } else if (addStage === "more") {
-      var more = moreChoices
-      for (var r = 0; r < more.length; r++) rows.push([{ kind: "choice", index: more[r].providerId }])
     } else if (addStage === "running") {
       if (pasteLinkShown) rows.push([{ kind: "pasteCode", index: 0 }])
       if (addUrl !== "" && !addCheckingCode) rows.push([{ kind: "reopenSignIn", index: 0 }])
     } else if (addStage === "") {
       for (var p = 0; p < providers.length; p++) {
         // Every line is a stop, so Ctrl+Up/Down can move it: its terminal
-        // button when it has a harness of its own, else its mark. A removable
-        // line offers its delete button first (when makes aren't open), one
-        // that doesn't hold the star offers it, and a lapsed sign-in follows.
+        // button when it has a harness of its own, else its mark. A line
+        // offers its delete button first (when makes aren't open), one that
+        // doesn't hold the star offers it, and a lapsed sign-in follows.
         var line = []
-        if (removable(providers[p]) && makesOpenIndex !== p)
+        if (makesOpenIndex !== p)
           line.push({ kind: "providerRemove", index: p })
-        if (defaultIdFor(providers[p]) !== "" && !starred(providers[p], providers[p].account || null))
+        if (launches(providers[p]) && !starred(providers[p], providers[p].account || null))
           line.push({ kind: "providerStar", index: p })
-        var stop = lineStop(p)
-        var actions = localLineActions(providers[p])
-        for (var a = 0; a < actions.length; a++)
-          if (localActionKinds[actions[a]] !== stop) line.push({ kind: localActionKinds[actions[a]], index: p })
         if (makesOpenIndex === p)
           for (var m = 0; m < starterPrompts.length; m++) line.push({ kind: "make:" + starterPrompts[m].kind, index: p })
         else if (launches(providers[p]))
           line.push({ kind: "makeToggle", index: p })
         if (desktopFor(providers[p])) line.push({ kind: "providerDesktop", index: p })
-        line.push({ kind: stop, index: p })
+        line.push({ kind: lineStop(p), index: p })
         rows.push(line)
         if (needsSignIn(providers[p])) rows.push([{ kind: "providerSignin", index: p }])
-        if (localLogsShown(providers[p])) rows.push([{ kind: "localLogs", index: p }])
       }
       if (starterShown) {
         for (var j = 0; j < starterPrompts.length; j += starterColumns) {
@@ -232,13 +173,10 @@ Panel {
     }
   }
 
-  // A line's rightmost button, where the cursor lands on it: its terminal,
-  // or the mark for a line with no button.
-  // A line's last stop, where Up and Down land: its terminal button, or for
-  // a local model that isn't running yet, its play button, else its mark.
+  // A line's last stop, where Up and Down land: its terminal button, or its
+  // mark where it has none.
   function lineStop(p) {
-    if (launches(providers[p])) return "providerLaunch"
-    return localLineActions(providers[p]).indexOf("toggle") >= 0 ? "localToggle" : "provider"
+    return launches(providers[p]) ? "providerLaunch" : "provider"
   }
 
   // The first arrow only shows where the cursor is, as in the other panels.
@@ -258,7 +196,7 @@ Panel {
       // rightmost stop.
       var row = keyRows[keyRow]
       var last = row[row.length - 1].kind
-      keyColumn = ["providerLaunch", "localToggle", "provider"].indexOf(last) >= 0 ? row.length - 1 : Math.min(keyColumn, row.length - 1)
+      keyColumn = ["providerLaunch", "provider"].indexOf(last) >= 0 ? row.length - 1 : Math.min(keyColumn, row.length - 1)
     } else if (dx !== 0) {
       // A row can go while the cursor is on it, like the starters when the
       // last agent stops.
@@ -275,8 +213,7 @@ Panel {
   // The agent a cursor stop belongs to, or -1.
   function lineOf(target) {
     if (!target) return -1
-    if (["provider", "providerSignin", "providerLaunch", "providerStar", "providerRemove", "makeToggle", "providerDesktop",
-         "localUpdate", "localShare", "localToggle", "localLogs"].indexOf(target.kind) >= 0 || target.kind.indexOf("make:") === 0) return target.index
+    if (["provider", "providerSignin", "providerLaunch", "providerStar", "providerRemove", "makeToggle", "providerDesktop"].indexOf(target.kind) >= 0 || target.kind.indexOf("make:") === 0) return target.index
     return -1
   }
 
@@ -292,7 +229,7 @@ Panel {
     Qt.callLater(function() { pointAtProvider(to) })
   }
 
-  // As in Elsewhen, keep the layout fixed until the lifted section settles.
+  // The layout stays fixed until the lifted section settles.
   property var dragProviders: null
   property string dragProviderId: ""
   property int dragIndex: -1
@@ -419,14 +356,15 @@ Panel {
   // close the panel; the login carries on, and its result arrives as a
   // notification too.
 
-  // Every agent the panel can sign in to, and so offer to sign in to again.
-  // The add picker shows those with a group, in its blocks: the four
-  // subscriptions, then the model providers whose key or plan runs in
-  // OpenCode. Copilot, Cursor, and Muse are added with `omarchy agent account
-  // add`. Muse and OpenCode print their sign-in page rather than opening it,
-  // so the panel opens it for them. Copilot's limits are asked with gh's
-  // sign-in, which its own login doesn't renew, so trouble there keeps its
-  // help text instead of a Sign-in required link.
+  // The agents the add picker offers, in its blocks: those that run on a
+  // subscription, then those paid per use or with a key of your own. The
+  // panel signs in to the ones omarchy-agent-account-add knows, and so offers
+  // to sign in to them again. Muse and OpenCode print their sign-in page
+  // rather than opening it, so the panel opens it for them. Copilot's limits
+  // are asked with gh's sign-in, which its own login doesn't renew, so
+  // trouble there keeps its help text instead of a Sign-in required link.
+  // The rest sign in inside their own CLI, so choosing one installs and opens
+  // it in a terminal.
   readonly property var signInProviders: [
     { providerId: "claude", providerName: "Claude", group: "subscription" },
     { providerId: "codex", providerName: "Codex", group: "subscription" },
@@ -435,551 +373,34 @@ Panel {
     { providerId: "muse", providerName: "Muse", group: "subscription", printsPage: true },
     { providerId: "cursor", providerName: "Cursor", group: "subscription" },
     { providerId: "copilot", providerName: "Copilot", group: "subscription", limitsElsewhere: true },
-    { providerId: "more-subscriptions", providerName: Commons.I18n.t("agents.more"), group: "subscription", more: "moreSubscriptions" },
-    { providerId: "fireworks", providerName: "Fireworks", group: "provider" },
     { providerId: "opencode", providerName: "OpenCode", group: "provider", printsPage: true },
-    { providerId: "openrouter", providerName: "OpenRouter", group: "provider" },
-    { providerId: "more-providers", providerName: Commons.I18n.t("agents.more"), group: "provider", more: "moreProviders" },
-    // Behind More: providers whose usage Omarchy reads, so their keys can be
-    // checked before they're saved in OpenCode.
-    // Monthly coding plans: OpenCode Go, on the same OpenCode sign-in as the
-    // pay-as-you-go tile, and those that sign in with a key; then DeepSeek,
-    // which charges per use.
-    { providerId: "opencode-go", providerName: "OpenCode Go", group: "moreSubscriptions", iconId: "opencode", signsInAs: "opencode" },
-    { providerId: "minimax", providerName: "MiniMax", group: "moreSubscriptions" },
-    { providerId: "synthetic", providerName: "Synthetic", group: "moreSubscriptions" },
-    { providerId: "zai", providerName: "Z.ai", group: "moreSubscriptions" },
-    { providerId: "deepseek", providerName: "DeepSeek", group: "moreProviders" },
-    { providerId: "kimi", providerName: "Kimi", group: "", terminalLogin: true, limitsElsewhere: true }
+    { providerId: "amp", providerName: "Amp", group: "provider", terminalLogin: true },
+    { providerId: "crush", providerName: "Crush", group: "provider", terminalLogin: true },
+    { providerId: "omp", providerName: "Oh My Pi", group: "provider", terminalLogin: true },
+    { providerId: "pi", providerName: "Pi", group: "provider", terminalLogin: true },
+    { providerId: "qwen", providerName: "Qwen", group: "provider", terminalLogin: true }
   ]
   readonly property int addColumns: 4
-  // The More list's last row, which hands any other provider to OpenCode.
-  readonly property string otherInOpenCode: "opencode-other"
-
-  // China installs only offer providers reachable in mainland China in the
-  // add picker; signInProviders keeps the full set so existing sign-ins and
-  // re-authentication continue to work.
-  property string region: "global"
-  readonly property bool isChinaRegion: region === "cn"
-
-  FileView {
-    id: regionFile
-    path: Quickshell.env("OMARCHY_REGION_FILE") || "/etc/omarchy/region"
-    watchChanges: true
-    printErrors: false
-    onLoaded: root.region = String(text() || "").trim() || "global"
-    onLoadFailed: root.region = "global"
-    onFileChanged: reload()
-  }
-
-  readonly property var cnGroupIds: ({
-    subscription: ["minimax", "zai", "kimi"],
-    provider: ["deepseek"],
-    moreSubscriptions: [],
-    moreProviders: []
-  })
-
-  // The More list a More tile opened: its group's providers, and for pay as
-  // you go, OpenCode's own sign-in for the rest.
-  property string addMore: ""
-  readonly property var moreChoices: addGroup(addMore).concat(addMore === "moreProviders"
-    ? [{ providerId: otherInOpenCode, providerName: Commons.I18n.t("agents.moreInOpenCode"), opencode: true }] : [])
 
   function addGroup(group) {
-    if (isChinaRegion) {
-      var ids = cnGroupIds[group] || []
-      var out = []
-      for (var i = 0; i < ids.length; i++) {
-        var match = signInProviders.find(function(p) { return p.providerId === ids[i] })
-        if (match) out.push(match)
-      }
-      return out
-    }
     return signInProviders.filter(function(p) { return p.group === group })
   }
 
-  // ---------------------------------------------------------- local models
-  //
-  // The coding models that run on hardware you own: this machine's, which
-  // their lines start, stop, share, update and remove, and those a paired
-  // machine runs. The local models service follows omarchy-models and runs
-  // the setups started from the add screen.
-  readonly property var localModelsService: bar && bar.shell ? bar.shell.firstPartyServiceFor("omarchy.local-models") : null
-  readonly property var localModels: localModelsService && localModelsService.localModel ? localModelsService.localModel.models || {} : {}
-
-  // A line for each coding model set up on this machine, in whatever state,
-  // and for each one a paired machine that's online is running. Its target
-  // is what opens it: the recipe, or host/recipe for a paired machine's. The
-  // lines carry only what names a model, so the status omarchy-models
-  // rewrites twice a second while one downloads or loads doesn't rebuild
-  // them: a line reads its model's state through localModelState.
-  readonly property string localModelLinesKey: JSON.stringify(buildLocalModelLines(localModels,
-    localModelsService ? localModelsService.setupRows() : [],
-    localModelsService ? localModelsService.networkModels || {} : {},
-    localModelsService ? localModelsService.localRecipes || [] : []))
-  readonly property var localModelLines: JSON.parse(localModelLinesKey)
-
-  function buildLocalModelLines(models, setups, network, list) {
-    var recipes = {}
-    for (var r = 0; r < list.length; r++) recipes[list[r].id] = list[r]
-    var out = []
-    var add = function(model, host) {
-      var target = host ? host + "/" + model.recipe : model.recipe
-      var recipe = host ? {} : (recipes[model.recipe] || {})
-      out.push({
-        providerId: "local",
-        providerName: model.name || model.recipe,
-        lineId: "local/" + target,
-        iconId: model.vendor || "local",
-        localModel: {
-          target: target,
-          host: host || "",
-          decode_tok_s: model.decode_tok_s != null ? model.decode_tok_s : recipe.decode_tok_s,
-          context: model.ctx != null ? model.ctx : recipe.context,
-          memory_gib: recipe.memory_gib,
-          ram_gib: recipe.ram_gib,
-          best: recipe.best === true
-        }
-      })
-    }
-    for (var id in models)
-      if (models[id].kind === "text") add(models[id], "")
-    // A setup started from here, before status.json lists it.
-    for (var s = 0; s < setups.length; s++)
-      if (!models[setups[s].recipe] && setups[s].kind === "text") add(setups[s], "")
-    for (var nid in network) {
-      var shared = network[nid]
-      if (shared.kind === "text" && shared.unit === "active" && shared.paired === true && String(shared.offline || "") === "") add(shared, shared.host)
-    }
-    return out
-  }
-
-  // A line's model on this machine as it is now: as status.json has it, or,
-  // before that lists it, the setup starting, waiting its turn, or failed.
-  // Null for a paired machine's, which has a line only while it runs.
-  function localModelState(local) {
-    if (!local || local.host !== "" || !localModelsService) return null
-    return localModels[local.target] || localModelsService.setupRows().find(function(row) { return row.recipe === local.target }) || null
-  }
-
-  function localRunning(local) {
-    if (!local) return false
-    if (local.host !== "") return true
-    var model = localModelState(local)
-    return !!model && model.unit === "active" && model.sub_state === "running"
-  }
-
-  // What the network and local blocks of the add screen offer: each coding
-  // model without a line, a paired machine's first, then one shared on the
-  // tailnet by a machine not paired yet, which choosing pairs with. This
-  // machine's are those set up here and every recipe that fits and isn't,
-  // recommended first, then another DGX Spark cabled to this one. Those
-  // being set up or paired with, and the one being started from here, stay,
-  // showing how that goes.
-  readonly property var ownModelOffers: {
-    var offers = []
-    var lines = localModelLines.filter(function(line) {
-      return !usage.localModelAdded(line) || line.localModel.target === settingUpLocal || localSettingUp(localModelState(line.localModel))
-    })
-    var offerLine = function(targetList, line) {
-      var model = localModelState(line.localModel)
-      if (model && model.unit === "removing") return
-      targetList.push({ target: line.localModel.target, name: line.providerName, vendor: line.iconId,
-                        host: line.localModel.host, facts: line.localModel,
-                        best: line.localModel.host === "" && line.localModel.best === true,
-                        shortfall: memoryShort(line.localModel.target, line.localModel.ram_gib != null ? line.localModel.ram_gib : line.localModel.memory_gib, model) })
-    }
-    lines.filter(function(line) { return line.localModel.host !== "" }).forEach(function(line) { offerLine(offers, line) })
-    var network = localModelsService ? localModelsService.networkModels || {} : {}
-    for (var nid in network) {
-      var shared = network[nid]
-      if (shared.paired === true || String(shared.offline || "") !== "" || shared.kind !== "text" || shared.unit !== "active") continue
-      offers.push({ target: nid, name: shared.name || shared.recipe, vendor: shared.vendor || "local", host: shared.host,
-                    facts: { decode_tok_s: shared.decode_tok_s, context: shared.ctx }, pair: shared })
-    }
-    var localOffers = []
-    lines.filter(function(line) { return line.localModel.host === "" }).forEach(function(line) { offerLine(localOffers, line) })
-    var recipes = (localModelsService ? localModelsService.localRecipes || [] : []).filter(function(recipe) {
-      return recipe.kind === "text" && recipe.available === true
-        && !localModelLines.some(function(line) { return line.localModel.target === String(recipe.id) })
-    })
-    for (var r = 0; r < recipes.length; r++)
-      localOffers.push({ target: String(recipes[r].id), name: recipes[r].name || String(recipes[r].id), vendor: recipes[r].vendor || "local",
-                         host: "", facts: recipes[r], recipe: recipes[r], best: recipes[r].best === true,
-                         shortfall: memoryShort(String(recipes[r].id), recipes[r].ram_gib != null ? recipes[r].ram_gib : recipes[r].memory_gib, null) })
-    offers = offers.concat(sortLocalOffers(localOffers))
-    var link = localModelsService && localModelsService.localModel ? localModelsService.localModel.link : null
-    if (link && link.state === "available")
-      offers.push({ target: "", name: link.host ? Commons.I18n.t("localModels.linkOffer").arg(link.host) : Commons.I18n.t("localModels.linkOfferUnnamed"),
-                    vendor: "nvidia", host: "", facts: {}, link: link })
-    return offers
-  }
-
-  function sortLocalOffers(offers) {
-    return offers.slice().sort(function(a, b) { return (b.best ? 1 : 0) - (a.best ? 1 : 0) })
-  }
-
-  // A model on this machine that the memory free now can't start: one set up
-  // that the engine judged too big, or a recipe needing more than is free,
-  // which isn't set up then, as it couldn't run. What it needs and what's
-  // free, either -1 where unknown; null when it fits, or when it's already
-  // being set up or started from here.
-  function memoryShort(target, needsGib, model) {
-    if (target === settingUpLocal || localSettingUp(model)) return null
-    var free = localModelsService ? localModelsService.memoryFreeGib : -1
-    var needs = needsGib != null ? Number(needsGib) : -1
-    var stopped = !!model && (model.unit === "inactive" || model.unit === "failed")
-    if (stopped ? model.fits !== false : (!!model || needs < 0 || free < 0 || needs <= free)) return null
-    return { needs: needs, free: free }
-  }
-
-  function memoryShortText(shortfall) {
-    if (shortfall.needs < 0 || shortfall.free < 0 || shortfall.needs <= shortfall.free) return Commons.I18n.t("localModels.notEnoughMemory")
-    return Commons.I18n.t("agents.memoryShort").arg(Commons.I18n.formatNumber(shortfall.needs, 0))
-      .arg(Commons.I18n.formatNumber(shortfall.free, shortfall.free < 10 ? 1 : 0))
-  }
-
-  // The network block's share of the offers, which come first.
-  readonly property int networkOfferCount: ownModelOffers.filter(function(offer) { return offer.host !== "" }).length
-  // Local models offered for this machine, excluding a cabled-Spark link offer.
-  readonly property int localModelOfferCount: ownModelOffers.filter(function(offer) { return offer.host === "" && !offer.link }).length
-
-  function offerRecommended(offer, localCount) {
-    return !!offer && offer.host === "" && !offer.link && offer.best === true && localCount > 1
-  }
-
-  // A model removed from this machine is no longer added, so set up again
-  // it's offered on the add screen first. One still being set up, handing off
-  // to the background unit, or downloading isn't installed yet either, and stays.
-  function findRemovedLocalModels(added, models, setups, recipes, settingUp, handingOff) {
-    var pending = handingOff || []
-    return (added || []).filter(function(target) {
-      return target.indexOf("/") < 0
-        && target !== settingUp
-        && pending.indexOf(target) < 0
-        && !(models && models[target])
-        && !(setups || []).some(function(row) { return row.recipe === target })
-        && (recipes || []).some(function(recipe) { return String(recipe.id) === target && recipe.installed === false })
-    })
-  }
-
-  readonly property var removedLocalModels: {
-    if (!localModelsService) return []
-    return findRemovedLocalModels(usage.addedLocalModels, localModels, localModelsService.setupRows(),
-      localModelsService.localRecipes || [], settingUpLocal, localModelsService.handingOff || [])
-  }
-  onRemovedLocalModelsChanged: if (removedLocalModels.length > 0) Qt.callLater(function() {
-    var dropped = removedLocalModels
-    if (dropped.length > 0) usage.removeLocalModels(dropped)
-  })
-
-  // A model set up or started from the add screen keeps its row there,
-  // showing how that goes, until it runs. Then it becomes the default if
-  // nothing else was finished first, and the add screen steps back to the
-  // panel, where it has its line.
-  property string settingUpLocal: ""
-  readonly property var localSetup: settingUpLocal === "" ? null : localModelState({ target: settingUpLocal, host: "" })
-
-  // A tailnet model being paired with keeps its row too, its metadata line
-  // saying how the pairing goes; once paired, it has its line in the panel and
-  // becomes the default if nothing else was finished first.
-  property string pairingLocal: ""
-  onLocalModelLinesChanged: {
-    if (pairingLocal === "" || !localModelLines.some(function(line) { return line.localModel.target === pairingLocal })) return
-    if (usage.defaultAgent === "") selectLocalDefault(pairingLocal)
-    pairingLocal = ""
-    if (settingUpLocal === "" && addStage === "pick") cancelAdd()
-  }
-
-  // How the pairing is going: under way, or why it failed.
-  readonly property var pairingStatus: {
-    if (pairingLocal === "" || !localModelsService) return null
-    var host = pairingLocal.split("/")[0]
-    if (localModelsService.pairingId === pairingLocal)
-      return { text: Commons.I18n.t("localModels.networkPairing").arg(host), failed: false }
-    var failure = localModelsService.pairFailures[pairingLocal]
-    if (failure)
-      return { text: failure.message || Commons.I18n.t("localModels.networkPairFailed").arg(host), failed: true }
-    return null
-  }
-
-  function localSettingUp(model) {
-    return !!model && (model.panelSetup === true || model.unit === "installing")
-  }
-
-  // An offer's setup, or its start from here, as its row shows it.
-  function offerMeter(offer) {
-    if (!offer || offer.host !== "" || offer.target === "") return null
-    var model = localModelState(offer)
-    var starting = offer.target === settingUpLocal
-    return starting || localSettingUp(model) ? localMeter(model, starting) : null
-  }
-  onLocalSetupChanged: {
-    if (!localSetup || localSetup.unit !== "active" || localSetup.sub_state !== "running") return
-    var target = settingUpLocal
-    Qt.callLater(function() {
-      if (settingUpLocal !== target) return
-      settingUpLocal = ""
-      if (usage.defaultAgent === "") selectLocalDefault(target)
-      if (pairingLocal === "" && addStage === "pick") cancelAdd()
-    })
-  }
-
-  // What a model on this machine is doing, as a meter: its title, how far
-  // along (by the download's bytes, or by time against what that took last
-  // time), and the download's speed. Failed, the title says why, and the
-  // logs say more when there are any. Null for a model running or at rest,
-  // but one just asked to start, `starting`, is already loading.
-  function localMeter(model, starting) {
-    if (!model) return null
-    var install = model.install || {}
-    var elapsed = Math.max(0, (nowMs - Number(model.since_ms || nowMs)) / 1000)
-    var timed = function(title, expected) { return { title: title, value: phaseProgress(elapsed, expected), rate: "" } }
-    if (model.unit === "removing") return timed(Commons.I18n.t("localModels.removingMeter"), Number(model.expected_remove_seconds) || 10)
-    if ((model.unit === "installing" && install.phase === "failed") || (["active", "activating", "deactivating"].indexOf(model.unit) < 0 && String(model.error || "") !== ""))
-      return { title: String(model.error || "") || Commons.I18n.t("localModels.setupFailed"), value: -1, rate: "", failed: true, logs: true }
-    // Stopped, and too big for the memory free now.
-    if ((model.unit === "inactive" || model.unit === "failed") && model.fits === false)
-      return { title: Commons.I18n.t("localModels.notEnoughMemory"), value: -1, rate: "", failed: true }
-    if (model.unit === "installing" && install.phase === "dependencies") return timed(Commons.I18n.t("localModels.installingMeter"), 30)
-    if (model.unit === "installing") {
-      var total = Number(install.total_bytes) || 0
-      return { title: "", value: total > 0 ? (Number(install.done_bytes) || 0) / total : 0,
-               rate: downloadRate(Number(install.rate_bytes_s) || 0), downloading: true }
-    }
-    if (model.unit === "activating") return timed(Commons.I18n.t("localModels.loadingMeter"), expectedLoadSeconds(model))
-    if (model.unit === "deactivating") return timed(Commons.I18n.t("localModels.stoppingMeter"), expectedStopSeconds(model))
-    // Between the press and the engine saying it's loading.
-    if (starting && model.unit !== "active") return { title: Commons.I18n.t("localModels.loadingMeter"), value: 0, rate: "" }
-    return null
-  }
-
-  // A start or stop runs steadily to 90% at the time the last one took, then
-  // keeps creeping toward 98%, so one that runs long reads as slow, not stuck.
-  function phaseProgress(elapsed, expected) {
-    if (!(expected > 0)) return 0
+  // An install reports no progress of its own, so its bar runs steadily to 90%
+  // in the time one usually takes, then keeps creeping toward 98%: one that
+  // runs long reads as slow, not stuck.
+  function installProgress(elapsed) {
+    var expected = 30
     if (elapsed <= expected) return 0.9 * elapsed / expected
     return 0.9 + 0.08 * (1 - Math.exp(-(elapsed - expected) / expected))
   }
 
-  // How far an update is, as one bar from the press until the model is
-  // updated: waiting its turn, its download (the engine's bytes, or time where
-  // an engine reports none), then, when it ran, the old one stopping and the
-  // new one loading. A model that was stopped is stopped again at the end.
-  function updateProgress(model, startedMs, nowMs) {
-    var seconds = function(fromMs) { return Math.max(0, (nowMs - (fromMs || nowMs)) / 1000) }
-    var share = function(elapsed, expected) { return phaseProgress(elapsed, expected) / 0.98 }
-    if (model.updating === true && model.unit === "deactivating")
-      return 0.7 + 0.05 * share(seconds(Number(model.since_ms)), expectedStopSeconds(model))
-    if (model.updating === true && model.unit === "activating")
-      return 0.75 + 0.23 * share(seconds(Number(model.since_ms)), expectedLoadSeconds(model))
-    var progress = model.update_progress
-    if (!progress) return 0.7 * share(seconds(startedMs), 120)
-    if (progress.phase === "downloading" && Number(progress.total_bytes) > 0)
-      return 0.05 + 0.65 * Math.min(1, Number(progress.done_bytes) / Number(progress.total_bytes))
-    return 0.05 * share(seconds(startedMs), 10)
-  }
-
-  // How far a CLI package install is, as one monotonic bar from connecting
-  // through downloading, verifying, and extracting/hooks. Creeps gently while
-  // waiting for the first event, so the bar never sits empty.
-  function cliInstallProgress(stage, done, total, startedMs, nowMs) {
-    var fraction = total > 0 ? clamp(done / total, 0, 1) : 0
-    if (stage === "downloading") return 0.05 + 0.70 * fraction
-    if (stage === "verifying") return 0.75 + 0.07 * fraction
-    if (stage === "installing") return 0.82 + 0.16 * fraction
-    if (total > 0) return clamp(fraction, 0, 0.98)
-    var elapsed = Math.max(0, (nowMs - (startedMs || nowMs)) / 1000)
-    return 0.03 + 0.09 * phaseProgress(elapsed, 10) / 0.98
-  }
-
-  function cliInstallTitle(stage) {
-    if (stage === "downloading") return Commons.I18n.t("agents.downloadingMeter")
-    if (stage === "verifying") return Commons.I18n.t("agents.verifyingMeter")
-    return Commons.I18n.t("agents.installingMeter")
-  }
-
-  // How long a start or stop took last time, or a guess where none has run.
-  function expectedLoadSeconds(model) {
-    return Number(model && model.expected_load_seconds) || 60
-  }
-
-  function expectedStopSeconds(model) {
-    return Number(model && model.expected_stop_seconds) || 10
-  }
-
-  // A line's meters move by the second, so the clock ticks while one shows.
-  readonly property bool localBusy: settingUpLocal !== "" || localModelLines.some(function(line) {
-    var model = localModelState(line.localModel)
-    return !!model && (["installing", "activating", "deactivating", "removing"].indexOf(model.unit) >= 0 || model.updating === true)
-  })
   readonly property bool cliInstalling: addStage === "running" && addPhase === "get" && !addFetched
   Timer {
     interval: 250
-    running: root.opened && (root.localBusy || (root.cliInstalling && root.addInstallStage === ""))
+    running: root.opened && root.cliInstalling
     repeat: true
-    onTriggered: {
-      root.nowMs = Date.now()
-      if (root.cliInstalling && root.addInstallStage === "")
-        root.addInstallFill = Math.max(root.addInstallFill, root.cliInstallProgress("", 0, 0, root.addInstallStartedMs, root.nowMs))
-    }
-  }
-
-  // What a model on this machine offers on its line. One the catalog has
-  // moved on from offers its update, running or stopped, but not while it
-  // loads, stops or is updated already. Sharing shows only while it runs:
-  // where Tailscale can serve it, or where it's shared already, so it can
-  // always be stopped. A stopped model stays shared and is served again when
-  // it starts.
-  function localActions(model, canShare) {
-    if (!model || model.unit === "removing" || model.unit === "installing") return []
-    var actions = []
-    if (model.update && model.updating !== true && ["active", "inactive", "failed"].indexOf(model.unit) >= 0) actions.push("update")
-    if (model.unit === "active" && (canShare || model.shared === true)) actions.push("share")
-    if (model.unit !== "deactivating") actions.push("toggle")
-    return actions
-  }
-
-  readonly property var localActionKinds: ({ update: "localUpdate", share: "localShare", toggle: "localToggle" })
-
-  // A line's own buttons, in the order they show: none but on a model on
-  // this machine.
-  function localLineActions(line) {
-    if (!line || !line.localModel) return []
-    return localActions(localModelState(line.localModel), !!localModelsService && localModelsService.canShare)
-  }
-
-  // A failure with logs to read, which the line links to.
-  function localLogsShown(line) {
-    var meter = line && line.localModel ? localMeter(localModelState(line.localModel), false) : null
-    return !!meter && meter.logs === true
-  }
-
-  function localStartBlocked(model) {
-    return !!model && model.unit !== "active" && model.unit !== "activating" && model.fits === false
-  }
-
-  // Starting, stopping, sharing and updating run in the background, and the
-  // line follows what omarchy-models writes. The panel has no terminal: a
-  // start that fails records its reason, which the line shows.
-  function runLocalAction(local, action) {
-    var model = localModelState(local)
-    if (!model) return
-    if (action === "toggle") {
-      var running = model.unit === "active" || model.unit === "activating"
-      // Greyed out means not startable by any route: click, Return or Enter.
-      if (!running && localStartBlocked(model)) return
-      Util.execArgv(["omarchy-models", running ? "stop" : "start", model.recipe])
-    } else if (action === "share") {
-      Util.execArgv(["omarchy-models", "share", model.recipe].concat(model.shared ? ["--off"] : []))
-    } else if (action === "update") {
-      // Its bar starts at the press, before the engine has said a word, and
-      // runs until the model is updated.
-      for (var i = 0; providerSections && i < providerSections.count; i++) {
-        var section = providerSections.itemAt(i)
-        if (section && section.local && section.local.target === local.target) section.askUpdate()
-      }
-      Util.execArgv(["omarchy-models", "update", "--detach", model.recipe])
-    }
-  }
-
-  // What pressing update means: how much it downloads, once the engine has
-  // sized it, and that the model restarts.
-  function updateTip(model) {
-    var bytes = Number(model && model.update && model.update.download_bytes) || 0
-    if (bytes >= 1e8) return Commons.I18n.t("localModels.updateDownloadGb").arg(Commons.I18n.formatNumber(bytes / 1e9, 1))
-    if (bytes > 0) return Commons.I18n.t("localModels.updateDownloadMb").arg(Commons.I18n.formatNumber(Math.max(1, Math.round(bytes / 1e6)), 0))
-    return Commons.I18n.t("localModels.update")
-  }
-
-  // The logs of a model that failed. A setup that failed before its
-  // download began has only what it printed, so the terminal shows that and
-  // closes as failed. The engine forgets a model's failure once its logs
-  // have printed it, keeping their status for the terminal's last line.
-  function showLocalLogs(model) {
-    var recipe = Util.shellQuote(String(model.recipe))
-    var command = model.panelSetup ? "printf %s " + Util.shellQuote(String(model.output)) + "; false"
-      : "omarchy-models logs " + recipe + "; logs=$?; omarchy-models dismiss " + recipe + " >/dev/null 2>&1; (exit $logs)"
-    Util.execArgv(["omarchy-launch-floating-terminal-with-presentation", command])
-    root.close()
-  }
-
-  function selectLocalDefault(target) {
-    usage.defaultAgent = "local"
-    usage.localPin = target
-    selectDefault.command = ["omarchy-default-agent", "--select", "local", target]
-    selectDefault.running = true
-  }
-
-  function ownModelFacts(recipe) {
-    var facts = []
-    if (recipe.memory_gib != null) facts.push(Commons.I18n.t("localModels.memoryFact").arg(Commons.I18n.formatNumber(recipe.memory_gib, 0)))
-    if (recipe.decode_tok_s != null) facts.push(Commons.I18n.t("localModels.speedFact").arg(Commons.I18n.formatNumber(Math.round(recipe.decode_tok_s), 0)))
-    if (recipe.context != null) facts.push(Commons.I18n.t("localModels.contextFact").arg(Commons.I18n.formatNumber(Math.round(Number(recipe.context) / 1024), 0)))
-    return facts.join(" · ")
-  }
-
-  // The local model the default opens: the pinned one, else the one started
-  // last.
-  readonly property string localDefaultTarget: {
-    var local = localModelsService && localModelsService.localModel ? localModelsService.localModel : {}
-    var pin = usage.localPin
-    if (pin !== "" && (pin.indexOf("/") >= 0 || localModels[pin])) return pin
-    return String(local.last || "")
-  }
-
-  // Choosing a model adds it. One already running steps straight back to the
-  // panel, where it has its line; one set up here and stopped starts, and one
-  // not set up is set up, its row following that until it runs. A cabled Spark
-  // is set up in a terminal, which asks for the other machine's password once.
-  function chooseOwnModel(index) {
-    var offer = ownModelOffers[index]
-    // One the memory free can't start is neither started nor set up.
-    if (!offer || offer.shortfall) return
-    if (offer.link) {
-      root.close()
-      Util.execArgv(["omarchy-launch-floating-terminal-with-presentation", "omarchy-models link setup"])
-      return
-    }
-    // A tailnet model not paired yet is paired with in the background, its
-    // row saying how that goes; once paired, it has its line in the panel.
-    if (offer.pair) {
-      if (localModelsService.pairingId !== "") return
-      usage.addLocalModel(offer.target)
-      pairingLocal = offer.target
-      localModelsService.pair(offer.pair)
-      return
-    }
-    // A setup or start underway from here goes on; one that failed, or
-    // whose password prompt was dismissed, is tried again. One downloading
-    // from a terminal is added and followed.
-    var meter = offerMeter(offer)
-    if (meter && !meter.failed && usage.addedLocalModels.indexOf(offer.target) >= 0) return
-    var local = { target: offer.target, host: offer.host }
-    var model = localModelState(local)
-    usage.addLocalModel(offer.target)
-    if (localRunning(local)) {
-      // Ready now, so it's the first one finished when nothing else is.
-      if (usage.defaultAgent === "") selectLocalDefault(offer.target)
-      if (settingUpLocal === "" && pairingLocal === "") {
-        if (addStage === "pick") cancelAdd()
-        else root.focusKeys()
-      }
-      return
-    }
-    settingUpLocal = offer.target
-    if (!model || model.panelSetup || (model.unit === "installing" && (model.install || {}).phase === "failed")) {
-      var recipe = offer.recipe || (localModelsService.localRecipes || []).find(function(r) { return String(r.id) === offer.target })
-      if (recipe) localModelsService.setUp(recipe)
-    } else if ((model.unit === "inactive" || model.unit === "failed") && !localStartBlocked(model)) {
-      Util.execArgv(["omarchy-models", "start", model.recipe])
-    }
-  }
-
-  // The CLI's download while a first sign-in installs it: its speed beside
-  // its bar, in the decimal units downloads are counted in.
-  function downloadRate(rate) {
-    return rate > 0 ? Commons.I18n.t("agents.downloadRate").arg(Commons.I18n.formatNumber(Math.round(rate / 1e6), 0)) : ""
+    onTriggered: root.nowMs = Date.now()
   }
 
   property string addStage: ""
@@ -989,22 +410,16 @@ Panel {
   property string addCode: ""
   property string addUrl: ""
   property bool addNeedsPaste: false
-  // What to paste, when the sign-in says: Gemini's code, an API key.
+  // What to paste, when the sign-in says: Gemini's code.
   property string addPasteHint: ""
-  // An API key is the whole sign-in, with no browser login to speak of.
-  property bool addKeyEntry: false
   property bool addCheckingCode: false
   property string addResult: ""
-  // The CLI's own download, when it isn't installed yet: the first sign-in
-  // installs it before the browser opens.
-  property bool addDownloading: false
-  property real addRateBytes: 0
-  property string addInstallStage: ""
+  // When the CLI's install began, when it isn't installed yet: the first
+  // sign-in installs it before the browser opens.
   property double addInstallStartedMs: 0
-  property real addInstallFill: 0
   // Where a sign-in is, as a setup flow: getting the CLI, then signing in.
   property string addPhase: ""
-  // When the download ends its bar fills to the end before the sign-in takes
+  // When the install ends its bar fills to the end before the sign-in takes
   // its place, so one that took a second still reads as done, not skipped.
   property bool addFetched: false
   property string addHeldStatus: ""
@@ -1018,10 +433,6 @@ Panel {
     addFetchTimer.stop()
     addFetched = false
     addStatus = status
-    addDownloading = false
-    addRateBytes = 0
-    addInstallStage = ""
-    addInstallFill = 0
     addPhase = "signin"
   }
   property bool addReauth: false
@@ -1035,7 +446,7 @@ Panel {
   }
   // Claude only needs a code pasted back when its page shows one, so the
   // field waits behind a link until then.
-  readonly property bool pasteLinkShown: addProvider === "claude" && !addNeedsPaste && !addDownloading && !addCheckingCode
+  readonly property bool pasteLinkShown: addProvider === "claude" && !addNeedsPaste && addPhase !== "get" && !addCheckingCode
   // Whether the sign-in in progress opened a private window, so reopening its
   // page does too.
   property bool addPrivate: false
@@ -1047,26 +458,14 @@ Panel {
     addStage = "pick"
     addChecks = ({})
     if (!checkProcess.running) checkProcess.running = true
-    // A package upgrade may have brought new models to set up.
-    if (localModelsService) localModelsService.refreshLocal()
   }
 
   function chooseAddProvider(id) {
     var tile = signInProviders.find(function(p) { return p.providerId === id })
-    if (tile && tile.more) {
-      addMore = tile.more
-      addStage = "more"
-      return
-    }
-    if (id === otherInOpenCode) {
-      openOpenCodeLogin()
-      return
-    }
     if (tile && tile.terminalLogin) {
       openTerminalLogin(tile.providerId)
       return
     }
-    if (tile && tile.signsInAs) id = tile.signsInAs
     var state = addChecks[id] || ""
     if (state === "") return
     addProvider = id
@@ -1085,13 +484,7 @@ Panel {
     // newline to read it by, so the field stays a link away the whole time.
     addNeedsPaste = false
     addPasteHint = ""
-    addKeyEntry = false
     addCheckingCode = false
-    addDownloading = false
-    addRateBytes = 0
-    addInstallStage = ""
-    addInstallStartedMs = 0
-    addInstallFill = 0
     addPhase = ""
     addFetched = false
     addFetchTimer.stop()
@@ -1109,11 +502,6 @@ Panel {
   }
 
   function cancelAdd() {
-    // The More list steps back to the add screen it came from.
-    if (addStage === "more") {
-      addStage = "pick"
-      return
-    }
     if (addProcess.running) addProcess.signal(15)
     addFetchTimer.stop()
     addCheckingCode = false
@@ -1123,26 +511,20 @@ Panel {
     root.focusKeys()
   }
 
-  // Every other provider OpenCode signs in to, in its own picker.
-  function openOpenCodeLogin() {
-    root.close()
-    Util.execArgv(["omarchy-launch-floating-terminal-with-presentation",
-                   'omarchy-install-ai-cli opencode && opencode auth login && { [[ -n $(omarchy-default-agent) ]] || omarchy-default-agent --select opencode; }'])
-  }
-
+  // Installs the agent where it's missing and opens it, for its own sign-in.
+  // The first agent chosen becomes the default.
   function openTerminalLogin(id) {
     root.close()
-    if (id === "kimi") {
-      Util.execArgv(["omarchy-launch-floating-terminal-with-presentation",
-                     'omarchy-install-ai-cli kimi && kimi login && { omarchy-shell omarchy.agents showAgent kimi true >/dev/null 2>&1 || true; } && { omarchy-agent-launcher kimi || true; } && { omarchy-agent-usage-update --force kimi || true; } && { [[ -n $(omarchy-default-agent) ]] || omarchy-default-agent --select kimi; }'])
-    }
+    setProviderShown(id, true)
+    Util.execArgv(["omarchy-launch-floating-terminal-with-presentation",
+                   'omarchy-install-ai-cli ID && { [[ -n $(omarchy-default-agent) ]] || omarchy-default-agent --select ID; } && omarchy-agent --agent ID'.replace(/ID/g, id)])
   }
 
   function submitPaste(code) {
     if (!addProcess.running || code.trim() === "") return
     addProcess.write(code.trim() + "\n")
     addNeedsPaste = false
-    if (!addKeyEntry) addCheckingCode = true
+    addCheckingCode = true
     root.focusKeys()
   }
 
@@ -1151,32 +533,19 @@ Panel {
   // browser (Grok, Muse, OpenCode), and an invitation to paste one back (Claude).
   function handleAddLine(line) {
     var text = String(line).replace(/\u001b\[[0-9;]*m/g, "")
-    var tagged = text.match(/^@@omarchy (status|progress|paste|key|done|error) (.*)$/)
+    var tagged = text.match(/^@@omarchy (status|progress|paste|done|error) (.*)$/)
     if (tagged) {
-      if (tagged[1] === "paste" || tagged[1] === "key") {
+      if (tagged[1] === "paste") {
         addPasteHint = tagged[2]
         addNeedsPaste = true
-        addKeyEntry = tagged[1] === "key"
         addCheckingCode = false
       } else if (tagged[1] === "progress") {
-        var parts = tagged[2].split(" ")
-        var done = Number(parts[0]) || 0
-        var total = Number(parts[1]) || 0
-        var stage = parts[3] || ""
-        var now = Date.now()
-        if (addPhase !== "get") {
-          addInstallStartedMs = now
-          addInstallFill = 0
-          nowMs = now
-        }
-        addInstallStage = stage
-        addRateBytes = Number(parts[2]) || 0
-        addDownloading = true
+        nowMs = Date.now()
+        addInstallStartedMs = nowMs
         addPhase = "get"
-        addInstallFill = Math.max(addInstallFill, cliInstallProgress(stage, done, total, addInstallStartedMs, now))
       } else if (tagged[1] === "status") {
-        // A download's progress follows its status at once; any other
-        // status is the sign-in's, held while a finished download's bar fills.
+        // The status after an install is the sign-in's, held while the
+        // finished install's bar fills.
         if (addPhase === "get" && !addFetched) {
           addFetched = true
           addHeldStatus = tagged[2]
@@ -1189,7 +558,6 @@ Panel {
       } else {
         addFetchTimer.stop()
         addFetched = false
-        addDownloading = false
         addCheckingCode = false
         addResult = tagged[2]
         // A sign-in that finishes goes straight back to the page, where the
@@ -1240,26 +608,14 @@ Panel {
   // prompts live in omarchy-agent-make.
   readonly property var starterPrompts: [
     { glyph: "󰏘", label: Commons.I18n.t("agents.theme"), kind: "theme" },
-    { glyph: "󰐱", label: Commons.I18n.t("agents.plugin"), kind: "plugin" },
-    { glyph: "󰣆", label: Commons.I18n.t("agents.app"), kind: "app" },
-    { glyph: "󰊴", label: Commons.I18n.t("agents.game"), kind: "game" }
+    { glyph: "󰐱", label: Commons.I18n.t("agents.plugin"), kind: "plugin" }
   ]
   // Two across, so a label in a long language still fits its tile.
   readonly property int starterColumns: 2
 
-  // A local model that's running, and a coding model that's set up but
-  // stopped, which takes a task too: opening the agent on it starts it first.
-  readonly property bool localModelRunning: Object.keys(localModels).some(function(id) {
-    return localModels[id] && localModels[id].kind === "text" && localModels[id].unit === "active" && localModels[id].sub_state === "running"
-  })
-  readonly property bool localModelStopped: Object.keys(localModels).some(function(id) {
-    return localModels[id] && localModels[id].kind === "text" && localModels[id].unit === "inactive"
-  })
-
-  // The starters only show once something can take the task: a local model
-  // that's running or stopped, or a signed-in subscription with a coding agent
-  // of its own. A model still downloading or loading doesn't count yet.
-  readonly property bool starterAgentReady: localModelRunning || localModelStopped || providers.some(function(p) {
+  // The starters only show once something can take the task: the default
+  // agent, or a signed-in one with a coding agent of its own.
+  readonly property bool starterAgentReady: usage.defaultAgent !== "" || providers.some(function(p) {
     return harnessFor(p) !== "" && !signedOut(p)
   })
   readonly property bool starterShown: indexShown && starterAgentReady
@@ -1277,11 +633,10 @@ Panel {
   // A line's name: the agent's, and its account's when it's one of several.
   function lineName(line) {
     if (!line) return ""
-    if (line.localModel) return line.localModel.host ? line.providerName + " " + line.localModel.host : line.providerName
     return line.account ? line.providerName + " " + String(line.account.label || line.account.id || "") : line.providerName
   }
 
-  // The line whose sparkles were opened into its four make icons; folded
+  // The line whose sparkles were opened into its make icons; folded
   // again when the line is left or the panel closes.
   property int makesOpenIndex: -1
 
@@ -1298,9 +653,6 @@ Panel {
     claude: "com.anthropic.Claude",
     codex: "chatgpt",
     cursor: "cursor",
-    grok: "grok-bot",
-    grokbot: "grok-bot",
-    hermes: "hermes-desktop",
     opencode: "ai.opencode.desktop"
   })
 
@@ -1333,12 +685,9 @@ Panel {
   // switching to the line's account when it isn't the one in use.
   function runLine(line, kind) {
     if (!launches(line)) return
-    var command = [kind ? "omarchy-agent-make" : "omarchy-agent"]
-    if (line.localModel) command.push("--local-model", line.localModel.target)
-    else if (opensInAgent(line)) command.push("--provider", line.providerId)
-    else command.push("--agent", harnessFor(line))
+    var command = [kind ? "omarchy-agent-make" : "omarchy-agent", "--agent", harnessFor(line)]
     if (kind) command.push(kind)
-    if (command[1] === "--agent" && line.account && !line.account.active)
+    if (line.account && !line.account.active)
       command = ["bash", "-c", 'omarchy-agent-account-use "$1" "$2" >/dev/null && exec "${@:3}"',
                  "run-line", line.providerId, String(line.account.id)].concat(command)
     Util.execArgv(command)
@@ -1356,7 +705,6 @@ Panel {
     else if (target.kind === "add") addStage !== "" ? cancelAdd() : addAccount()
     else if (target.kind === "instructions") editInstructions()
     else if (target.kind === "choice") chooseAddProvider(target.index)
-    else if (target.kind === "ownModel") chooseOwnModel(target.index)
     else if (target.kind === "pasteCode") openPasteField()
     else if (target.kind === "reopenSignIn") reopenSignIn()
     else if (target.kind === "providerLaunch") runLine(providers[target.index])
@@ -1367,10 +715,6 @@ Panel {
     else if (target.kind.indexOf("make:") === 0) runLine(providers[target.index], target.kind.slice(5))
     else if (target.kind === "starter") startPrompt(starterPrompts[target.index].kind)
     else if (target.kind === "providerSignin") signInAgain(providers[target.index], providers[target.index].account || null)
-    else if (target.kind === "localUpdate") runLocalAction(providers[target.index].localModel, "update")
-    else if (target.kind === "localShare") runLocalAction(providers[target.index].localModel, "share")
-    else if (target.kind === "localToggle") runLocalAction(providers[target.index].localModel, "toggle")
-    else if (target.kind === "localLogs") showLocalLogs(localModelState(providers[target.index].localModel))
   }
 
   // The cursor's place on a line: its terminal button, or its mark.
@@ -1416,7 +760,7 @@ Panel {
   // other agent's sign-in trouble stays text, with its own help to follow.
   function supportsSignIn(p) {
     for (var i = 0; i < signInProviders.length; i++)
-      if (p && signInProviders[i].providerId === p.providerId) return !signInProviders[i].limitsElsewhere
+      if (p && signInProviders[i].providerId === p.providerId) return !signInProviders[i].limitsElsewhere && !signInProviders[i].terminalLogin
     return false
   }
 
@@ -1480,19 +824,15 @@ Panel {
   }
 
   // The coding agent made for each subscription, by usage provider id. A
-  // provider with none of its own (Z.ai, DeepSeek…) gets no terminal button:
-  // which harness to point at it is the user's choice.
+  // provider with none of its own gets no terminal button: which harness to
+  // point at it is the user's choice.
   readonly property var harnesses: ({
     agy: "agy",
     claude: "claude",
     codex: "codex",
     copilot: "copilot",
     cursor: "cursor-agent",
-    deepseek: "dsh",
-    devin: "devin",
     grok: "grok",
-    hermes: "hermes",
-    kimi: "kimi",
     muse: "muse",
     opencode: "opencode",
     qwen: "qwen"
@@ -1502,48 +842,19 @@ Panel {
     return provider && harnesses[provider.providerId] ? harnesses[provider.providerId] : ""
   }
 
-  // The providers whose key or plan the panel saves in OpenCode open there,
-  // on the model they've used most.
-  readonly property var keyProviders: ["fireworks", "openrouter", "deepseek", "minimax", "synthetic", "zai"]
-
-  function opensInAgent(provider) {
-    return !!provider && keyProviders.indexOf(provider.providerId) >= 0
-  }
-
-  // A local model opens once it's set up, starting first when it's stopped.
   function launches(provider) {
-    // A local model opens an agent only while it runs; until then its line
-    // has the play button alone.
-    if (provider && provider.localModel) return localRunning(provider.localModel)
-    return harnessFor(provider) !== "" || opensInAgent(provider)
-  }
-
-  // What choosing this agent as the default writes: its harness, OpenCode for
-  // a provider that runs there, or "local" for models on hardware you own.
-  // Empty for one that can't be the default.
-  function defaultIdFor(provider) {
-    if (!provider) return ""
-    if (provider.providerId === "local") return "local"
-    if (opensInAgent(provider)) return "opencode"
-    return harnessFor(provider)
+    return harnessFor(provider) !== ""
   }
 
   function isDefault(provider) {
-    var id = defaultIdFor(provider)
-    return id !== "" && usage.defaultAgent === id
+    return launches(provider) && usage.defaultAgent === harnessFor(provider)
   }
 
   // The star: the agent becomes the default without opening, and with several
   // accounts the one starred becomes the one sessions use.
   function makeDefault(provider, account) {
-    var id = defaultIdFor(provider)
+    var id = harnessFor(provider)
     if (id === "") return
-    // A local model's star pins it as the one the default opens.
-    if (provider.localModel) {
-      if (starred(provider, null)) return
-      selectLocalDefault(provider.localModel.target)
-      return
-    }
     if (account && !account.active) useAccount(provider, account)
     if (usage.defaultAgent === id) return
     usage.defaultAgent = id
@@ -1553,7 +864,6 @@ Panel {
 
   // Filled on the default agent, and with several accounts on the one in use.
   function starred(provider, account) {
-    if (provider && provider.localModel) return isDefault(provider) && provider.localModel.target === localDefaultTarget
     return isDefault(provider) && (!account || account.active === true)
   }
 
@@ -1735,12 +1045,8 @@ Panel {
       return Commons.I18n.t("agents.helpStartToSeeLimits").arg("Grok")
     case "Grok's saved sign-in expired. Start Grok to refresh it.":
       return Commons.I18n.t("agents.helpSignInExpired").arg("Grok")
-    case "Set FIREWORKS_API_KEY, run `firectl set-api-key`, or sign in to Fireworks in pi or opencode.":
-      return Commons.I18n.t("agents.helpFireworksSignIn").arg("FIREWORKS_API_KEY").arg("`firectl set-api-key`")
     case "codex not found in PATH":
       return Commons.I18n.t("agents.helpNotInPath").arg("codex")
-    case "Fireworks usage scan failed":
-      return Commons.I18n.t("agents.helpScanFailed").arg("Fireworks")
     }
     return value
   }
@@ -1938,16 +1244,9 @@ Panel {
     return false
   }
   // Local history counts as set up, so a machine with no subscription still
-  // gets its summary rather than the picker.
-  // So does any local or paired coding model on the index (running, stopped,
-  // loading, stopping, failed, or removing), while a model still being set up
-  // or started from the picker stays on the blank-slate picker.
-  readonly property bool hasIndexLocalModel: localModelLines.some(function(line) {
-    return usage.localModelAdded(line)
-      && line.localModel.target !== settingUpLocal
-      && !localSettingUp(localModelState(line.localModel))
-  })
-  readonly property bool blankSlate: usage.enabledProviders.length === 0 && !anySignedIn && !hasIndexLocalModel
+  // gets its summary rather than the picker. So does a default agent: one that
+  // signs in from a terminal leaves neither a record nor a sign-in here.
+  readonly property bool blankSlate: usage.enabledProviders.length === 0 && !anySignedIn && usage.defaultAgent === ""
   readonly property bool indexShown: addStage === "" && !blankSlate
   // Choosing a provider: asked for with the +, or simply what the panel is
   // while nothing is set up. It's derived rather than switched into, so
@@ -1975,12 +1274,8 @@ Panel {
   }
 
   // A first setup ends when the records land, which swaps the rows under the
-  // cursor without any stage change. Free memory is read again each time the
-  // add screen offers models.
-  onPickingChanged: {
-    resetKeys()
-    if (picking && localModelsService) localModelsService.readFreeMemory()
-  }
+  // cursor without any stage change.
+  onPickingChanged: resetKeys()
 
   // Picking an agent to add starts on the first one, ready for Enter. The
   // rows follow the same stage change, so the cursor waits a tick for them.
@@ -1991,8 +1286,7 @@ Panel {
     keyColumn = 0
     Qt.callLater(function() {
       if (!picking) return
-      var first = addGroup("subscription")[0] || addGroup("provider")[0]
-      if (first) pointAt("choice", first.providerId)
+      pointAt("choice", addGroup("subscription")[0].providerId)
     })
   }
   implicitWidth: button.implicitWidth
@@ -2019,14 +1313,10 @@ Panel {
     if (usage.enabledProviders.length === 0 && !checkProcess.running) checkProcess.running = true
     nowMs = Date.now()
     if (panelFlick) panelFlick.contentY = 0
-    usage.reloadDefaults()
+    usage.reloadDefaultAgent()
     // Defer the external usage/network refresh past the open animation so
     // spawning omarchy-agent-usage-update doesn't compete with rendering it.
     openRefresh.restart()
-    // Whether a stopped model fits is as the engine last judged it; memory
-    // freed since lets it start, so it's judged again.
-    if (Object.keys(localModels).some(function(id) { return localModels[id].fits === false }))
-      Util.execArgv(["omarchy-models", "status", "--write"])
     Qt.callLater(function() { if (root.openFocusItem) root.openFocusItem.forceActiveFocus() })
   }
 
@@ -2034,20 +1324,8 @@ Panel {
     id: openRefresh
     interval: Math.max(16, Style.duration(220))
     onTriggered: {
-      if (!root.opened) return
-      usage.refreshLimits()
-      if (localModelsService) localModelsService.refreshNetwork()
+      if (root.opened) usage.refreshLimits()
     }
-  }
-
-  // The tailnet has no change signal, so while the panel is open the paired
-  // machines' models are surveyed again every 2 seconds, as the local models
-  // panel does; never while it's closed. A survey never overlaps the last.
-  Timer {
-    interval: 2000
-    running: root.opened && !!root.localModelsService
-    repeat: true
-    onTriggered: root.localModelsService.refreshNetwork()
   }
 
   // Choosing a default from a star. The star fills at once, and once the
@@ -2056,15 +1334,13 @@ Panel {
   Process {
     id: selectDefault
     onExited: {
-      usage.reloadDefaults()
+      usage.reloadDefaultAgent()
     }
   }
 
   Main {
     id: usage
     settings: root.settings
-    localModelLines: root.localModelLines
-    localDefaultTarget: root.localDefaultTarget
   }
 
   Process {
@@ -2190,15 +1466,8 @@ Panel {
           handleKey(event)
           event.accepted = true
         }
-        // A paired machine's model is unlinked, and this machine's removed.
-        readonly property bool unlinks: !!root.deleteTarget && !!root.deleteTarget.localModel && root.deleteTarget.localModel.host !== ""
-        confirmText: unlinks ? Commons.I18n.t("agents.unlink")
-          : !!root.deleteTarget && !!root.deleteTarget.localModel ? Commons.I18n.t("common.delete")
-          : Commons.I18n.t("common.confirm")
+        confirmText: Commons.I18n.t("common.confirm")
         message: !root.deleteTarget ? ""
-          : unlinks ? Commons.I18n.t("agents.unlinkModelConfirm").arg(root.deleteTarget.providerName)
-          : root.opensByDefault(root.deleteTarget) ? Commons.I18n.t("agents.removeDefaultLocalModelConfirm").arg(root.deleteTarget.providerName)
-          : root.deleteTarget.localModel ? Commons.I18n.t("agents.removeLocalModelConfirm").arg(root.deleteTarget.providerName)
           : root.forgets(root.deleteTarget) ? Commons.I18n.t("agents.forgetAccountConfirm").arg(root.lineName(root.deleteTarget))
           : Commons.I18n.t("agents.hideProviderConfirm").arg(root.deleteTarget.providerName)
         foreground: root.foreground
@@ -2215,7 +1484,7 @@ Panel {
       onMoveRequested: function(dx, dy) {
         // Naming has its own field; there the arrows scroll. Signing in walks
         // its links, and a code field takes its own keys once it's open.
-        if (root.addStage === "" || root.addStage === "running" || root.addStage === "more" || root.picking) root.moveKey(dx, dy)
+        if (root.addStage === "" || root.addStage === "running" || root.picking) root.moveKey(dx, dy)
         else if (dy !== 0)
           panelFlick.contentY = root.clamp(panelFlick.contentY + dy * Style.space(56), 0,
                                            Math.max(0, panelFlick.contentHeight - panelFlick.height))
@@ -2274,7 +1543,7 @@ Panel {
             id: hero
             width: parent.width
             title: root.setupShown ? root.addProviderEntry.providerName
-              : root.picking || root.addStage === "more" ? (root.blankSlate ? Commons.I18n.t("agents.setUpTitle") : Commons.I18n.t("agents.addTitle"))
+              : root.picking ? (root.blankSlate ? Commons.I18n.t("agents.setUpTitle") : Commons.I18n.t("agents.addTitle"))
               : Commons.I18n.t("agents.title")
             meta: root.heroPhrase
             foreground: root.foreground
@@ -2424,8 +1693,8 @@ Panel {
   component AddChoice: Item {
     id: choice
     property var entry: ({})
-    readonly property string state: root.addChecks[entry.signsInAs || entry.providerId] || ""
-    readonly property bool available: !!entry.more || !!entry.terminalLogin || state === "first" || state === "additional"
+    readonly property string state: root.addChecks[entry.providerId] || ""
+    readonly property bool available: !!entry.terminalLogin || state === "first" || state === "additional"
     readonly property bool hasCursor: root.hasKey("choice", entry.providerId)
     implicitHeight: choiceBody.implicitHeight + Style.space(16)
     onHasCursorChanged: if (hasCursor) root.revealItem(choice)
@@ -2435,27 +1704,7 @@ Panel {
       anchors.centerIn: parent
       spacing: Style.space(10)
 
-      // The same square a mark fills, so More's name lines up with theirs.
-      Item {
-        visible: !!choice.entry.more
-        anchors.horizontalCenter: parent.horizontalCenter
-        width: Style.font.display * 1.6
-        height: width
-        scale: choice.hasCursor ? 1.08 : 1.0
-        Behavior on scale { NumberAnimation { duration: Style.duration(120); easing.type: Easing.OutQuad } }
-
-        Text {
-          anchors.centerIn: parent
-          text: "󰇘"
-          textFormat: Text.PlainText
-          color: choice.hasCursor ? Commons.Color.accent : root.foreground
-          font.family: root.fontFamily
-          font.pixelSize: Style.font.display * 1.6
-        }
-      }
-
       ProviderIcon {
-        visible: !choice.entry.more
         anchors.horizontalCenter: parent.horizontalCenter
         provider: choice.entry
         size: Style.font.display * 1.6
@@ -2491,8 +1740,8 @@ Panel {
 
     PanelSeparator { foreground: root.foreground }
 
-    // Pick, in three blocks: a subscription, a model provider, or a model of
-    // your own. Each agent is a large mark over its name, four across.
+    // Pick, in two blocks: a subscription, or paid per use. Each agent is a
+    // large mark over its name, four across.
     Column {
       visible: root.picking
       width: parent.width
@@ -2502,7 +1751,7 @@ Panel {
         model: root.picking ? [
           { group: "subscription", label: Commons.I18n.t("agents.blockSubscriptions") },
           { group: "provider", label: Commons.I18n.t("agents.blockProviders") }
-        ].filter(function(b) { return root.addGroup(b.group).length > 0 }) : []
+        ] : []
 
         Column {
           id: block
@@ -2542,246 +1791,6 @@ Panel {
         }
       }
 
-      // A model from a paired machine, or shared by one to pair with, in a
-      // block of its own above this machine's.
-      Column {
-        visible: root.networkOfferCount > 0
-        width: parent.width
-        spacing: Style.space(10)
-
-        PanelSeparator { foreground: root.foreground }
-
-        PanelSectionHeader {
-          text: Commons.I18n.t("agents.blockNetworkModel")
-          foreground: root.foreground
-          fontFamily: root.fontFamily
-        }
-
-        Repeater {
-          model: root.ownModelOffers.slice(0, root.networkOfferCount)
-          delegate: ownModelRow
-        }
-      }
-
-      Column {
-        visible: root.ownModelOffers.length > root.networkOfferCount
-        width: parent.width
-        spacing: Style.space(10)
-
-        PanelSeparator { foreground: root.foreground }
-
-        PanelSectionHeader {
-          text: Commons.I18n.t("agents.blockOwnModel")
-          foreground: root.foreground
-          fontFamily: root.fontFamily
-        }
-
-        Repeater {
-          model: root.ownModelOffers.slice(root.networkOfferCount)
-          delegate: ownModelRow
-        }
-      }
-
-      // One offered model; its place among all the offers, network ones
-      // first, is what the keys and choosing go by.
-      Component {
-        id: ownModelRow
-
-        Item {
-          id: ownModel
-          required property var modelData
-          required property int index
-          readonly property int offerIndex: index + (modelData.host !== "" ? 0 : root.networkOfferCount)
-          readonly property bool hasCursor: root.hasKey("ownModel", offerIndex)
-          // Too big for the memory free now: dimmed, saying so, and not chosen.
-          readonly property var shortfall: modelData.shortfall || null
-          readonly property bool recommended: root.offerRecommended(modelData, root.localModelOfferCount)
-          readonly property var pairingState: modelData.pair && modelData.target === root.pairingLocal ? root.pairingStatus : null
-          readonly property var offerMeterState: modelData.pair ? null : root.offerMeter(modelData)
-          readonly property bool downloading: !!offerMeterState && offerMeterState.downloading === true
-          width: parent.width
-          implicitHeight: ownModelText.implicitHeight + Style.space(16)
-          onHasCursorChanged: if (hasCursor) root.revealItem(ownModel)
-
-          CursorSurface {
-            anchors.fill: parent
-            hasCursor: ownModel.hasCursor || ownModelMouse.containsMouse
-            foreground: root.foreground
-          }
-
-          // The maker's mark.
-          ProviderIcon {
-            opacity: ownModel.shortfall ? 0.5 : 1
-            id: ownModelMark
-            anchors.left: parent.left
-            anchors.leftMargin: Style.space(8)
-            anchors.verticalCenter: parent.verticalCenter
-            provider: ({ providerId: String(ownModel.modelData.vendor || "local") })
-            size: Style.font.display
-          }
-
-          Column {
-            id: ownModelText
-            anchors.left: ownModelMark.right
-            anchors.leftMargin: Style.space(12)
-            anchors.right: parent.right
-            anchors.rightMargin: Style.space(8)
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Style.space(4)
-
-            Item {
-              id: ownModelHeader
-              width: parent.width
-              implicitHeight: Math.max(ownModelName.implicitHeight, ownModelRecommended.visible ? ownModelRecommended.implicitHeight : 0)
-
-              Text {
-                id: ownModelName
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                width: ownModelRecommended.visible
-                  ? Math.max(0, Math.min(implicitWidth, parent.width - ownModelRecommended.implicitWidth - Style.space(8)))
-                  : parent.width
-                text: ownModel.modelData.name
-                textFormat: Text.PlainText
-                color: ownModel.shortfall ? root.dim : ownModel.hasCursor ? Commons.Color.accent : root.foreground
-                font.family: root.fontFamily
-                font.pixelSize: Style.font.body
-                font.bold: true
-                elide: Text.ElideRight
-              }
-
-              Rectangle {
-                id: ownModelRecommended
-                visible: ownModel.recommended
-                opacity: ownModel.shortfall ? 0.5 : 1
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                implicitWidth: ownModelRecommendedLabel.implicitWidth + Style.space(12)
-                implicitHeight: ownModelRecommendedLabel.implicitHeight + Style.space(4)
-                radius: Style.cornerRadius
-                color: root.alpha(Commons.Color.accent, 0.14)
-                border.width: Style.spacing.hairline
-                border.color: root.alpha(Commons.Color.accent, 0.35)
-
-                Text {
-                  id: ownModelRecommendedLabel
-                  anchors.centerIn: parent
-                  text: Commons.I18n.t("localModels.recommended")
-                  textFormat: Text.PlainText
-                  color: Commons.Color.accent
-                  font.family: root.fontFamily
-                  font.pixelSize: Style.font.caption
-                  font.bold: true
-                }
-              }
-            }
-
-            // A paired machine's model says whose it is before its facts; a
-            // cabled Spark, what setting it up does; one too big for the
-            // memory free now, in red, why it can't start; one being paired
-            // with, that it's pairing or why pairing failed. While downloading,
-            // the progress bar takes this line's place.
-            Text {
-              visible: !ownModel.downloading
-              width: parent.width
-              text: ownModel.pairingState ? ownModel.pairingState.text
-                : ownModel.shortfall ? root.memoryShortText(ownModel.shortfall)
-                : ownModel.modelData.link ? Commons.I18n.t("localModels.linkSetUp")
-                : [ownModel.modelData.host, root.ownModelFacts(ownModel.modelData.facts)].filter(function(part) { return part !== "" }).join(" · ")
-              textFormat: Text.PlainText
-              color: ownModel.pairingState ? (ownModel.pairingState.failed ? root.urgent : root.foreground)
-                : ownModel.shortfall ? root.urgent : root.dim
-              font.family: root.fontFamily
-              font.pixelSize: Style.font.caption
-              wrapMode: ownModel.pairingState && ownModel.pairingState.failed ? Text.Wrap : Text.NoWrap
-              elide: ownModel.pairingState && ownModel.pairingState.failed ? Text.ElideNone : Text.ElideRight
-            }
-
-            // The setup or start begun here: installing, downloading, then
-            // loading, as its line will show it.
-            LocalMeterRow {
-              meter: ownModel.offerMeterState
-              visible: !!meter
-              width: parent.width
-              topPadding: ownModel.downloading ? Style.space(2) : Style.space(6)
-            }
-          }
-
-          MouseArea {
-            id: ownModelMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: ownModel.shortfall ? Qt.ArrowCursor : Qt.PointingHandCursor
-            onEntered: root.pointAt("ownModel", ownModel.offerIndex)
-            onClicked: root.chooseOwnModel(ownModel.offerIndex)
-          }
-        }
-      }
-    }
-
-    // More: the providers behind the More tile, each to the key step, then
-    // OpenCode's own sign-in for the rest.
-    Column {
-      visible: root.addStage === "more"
-      width: parent.width
-      spacing: Style.space(4)
-
-      PanelSectionHeader {
-        text: root.addMore === "moreSubscriptions" ? Commons.I18n.t("agents.blockSubscriptions") : Commons.I18n.t("agents.blockProviders")
-        foreground: root.foreground
-        fontFamily: root.fontFamily
-      }
-
-      Repeater {
-        model: root.addStage === "more" ? root.moreChoices : []
-
-        Item {
-          id: moreRow
-          required property var modelData
-          readonly property bool hasCursor: root.hasKey("choice", modelData.providerId)
-          width: parent.width
-          implicitHeight: Style.space(36)
-          onHasCursorChanged: if (hasCursor) root.revealItem(moreRow)
-
-          CursorSurface {
-            anchors.fill: parent
-            hasCursor: moreRow.hasCursor || moreMouse.containsMouse
-            foreground: root.foreground
-          }
-
-          ProviderIcon {
-            id: moreMark
-            visible: !moreRow.modelData.opencode
-            anchors.left: parent.left
-            anchors.leftMargin: Style.space(8)
-            anchors.verticalCenter: parent.verticalCenter
-            provider: moreRow.modelData
-          }
-
-          Text {
-            anchors.left: parent.left
-            anchors.leftMargin: Style.space(8) + moreMark.width + Style.space(10)
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            text: moreRow.modelData.providerName
-            textFormat: Text.PlainText
-            color: moreRow.hasCursor ? Commons.Color.accent : root.foreground
-            font.family: root.fontFamily
-            font.pixelSize: Style.font.body
-            font.bold: !moreRow.modelData.opencode
-            elide: Text.ElideRight
-          }
-
-          MouseArea {
-            id: moreMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onEntered: root.pointAt("choice", moreRow.modelData.providerId)
-            onClicked: root.chooseAddProvider(moreRow.modelData.providerId)
-          }
-        }
-      }
     }
 
     // Name: a second account needs telling apart from the first.
@@ -2824,8 +1833,8 @@ Panel {
       }
     }
 
-    // Setting up a subscription: the CLI installing, in the same row a model
-    // downloads in, then logging in through the browser.
+    // Setting up a subscription: the CLI installing, then logging in through
+    // the browser.
     Column {
       visible: root.addStage === "running"
       width: parent.width
@@ -2845,14 +1854,14 @@ Panel {
       Item {
         visible: root.addStage === "running" && root.addPhase === "get"
         width: parent.width
-        implicitHeight: Math.max(installTitle.implicitHeight, installRate.implicitHeight)
+        implicitHeight: installTitle.implicitHeight
 
         Text {
           id: installTitle
           width: parent.width * root.labelColumnRatio
           anchors.verticalCenter: parent.verticalCenter
           textFormat: Text.PlainText
-          text: root.cliInstallTitle(root.addInstallStage)
+          text: Commons.I18n.t("agents.installingMeter")
           color: root.foreground
           font.family: root.fontFamily
           font.pixelSize: Style.font.bodySmall
@@ -2861,22 +1870,9 @@ Panel {
 
         Meter {
           anchors.left: installTitle.right
-          anchors.right: installRate.text !== "" ? installRate.left : parent.right
-          anchors.rightMargin: installRate.text !== "" ? Style.space(20) : 0
-          anchors.verticalCenter: parent.verticalCenter
-          value: root.addFetched ? 1 : root.addInstallFill
-        }
-
-        Text {
-          id: installRate
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
-          textFormat: Text.PlainText
-          horizontalAlignment: Text.AlignRight
-          text: root.addFetched ? "" : root.downloadRate(root.addRateBytes)
-          color: root.dim
-          font.family: root.fontFamily
-          font.pixelSize: Style.font.bodySmall
+          value: root.addFetched ? 1 : root.installProgress(Math.max(0, root.nowMs - root.addInstallStartedMs) / 1000)
         }
       }
 
@@ -2888,9 +1884,7 @@ Panel {
         Text {
           width: parent.width
           textFormat: Text.PlainText
-          text: root.addKeyEntry
-            ? (root.addNeedsPaste ? Commons.I18n.t("agents.enterApiKey") : Commons.I18n.t("agents.checkingKey"))
-            : (root.addCheckingCode ? Commons.I18n.t("agents.checkingCode") : Commons.I18n.t("agents.loginBrowser"))
+          text: root.addCheckingCode ? Commons.I18n.t("agents.checkingCode") : Commons.I18n.t("agents.loginBrowser")
           color: root.foreground
           font.family: root.fontFamily
           font.pixelSize: Style.font.body
@@ -2954,7 +1948,7 @@ Panel {
             id: pasteField
             width: parent.width
             rightPadding: pasteSubmit.width + pasteSubmit.inset * 2
-            placeholderText: root.addKeyEntry ? Commons.I18n.t("agents.placeholderApiKey") : Commons.I18n.t("agents.placeholderCode")
+            placeholderText: Commons.I18n.t("agents.placeholderCode")
             password: true
             foreground: root.foreground
             font.family: root.fontFamily
@@ -3016,56 +2010,15 @@ Panel {
     }
   }
 
-  // One line: a subscription account, a pay-as-you-go provider, or a running
-  // local model. Its mark, name, and plan, its buttons, then its limits; a
-  // prepaid provider shows its balance instead.
+  // One line: a subscription account or a pay-as-you-go provider. Its mark,
+  // name, and plan, its buttons, then its limits; a prepaid provider shows its
+  // balance instead.
   component ProviderSection: Column {
     id: section
     property var provider: null
     property int providerIndex: -1
     // An account's line: its account, renamed in place by clicking its name.
     readonly property var account: provider ? (provider.account || null) : null
-    // A local model's line: where it runs and what it is, and, on this
-    // machine, how it is now and what it's doing.
-    readonly property var local: provider ? (provider.localModel || null) : null
-    readonly property var localState: local ? root.localModelState(local) : null
-    readonly property var localActions: root.localLineActions(provider)
-    // Stopped, it steps back, so the one running stands out.
-    readonly property bool resting: !!localState && ["active", "activating", "installing"].indexOf(localState.unit) < 0
-    // An update has one bar of its own from the press to the end, through
-    // the reload of a model that ran, and never runs back. The press counts
-    // until the engine says it's updating, which takes a moment; one that
-    // never does (the command failed) lets the bar go after 20 seconds.
-    property bool updateAsked: false
-    readonly property bool updating: !!localState && ["installing", "removing"].indexOf(localState.unit) < 0 && (localState.updating === true || updateAsked)
-    property double updateStartedMs: 0
-    property real updateFill: 0
-    readonly property real updateTarget: updating ? root.updateProgress(localState, updateStartedMs, root.nowMs) : 0
-    onUpdateTargetChanged: updateFill = Math.max(updateFill, updateTarget)
-    function askUpdate() {
-      updateAsked = true
-      askTimer.restart()
-    }
-    Timer {
-      id: askTimer
-      interval: 20000
-      onTriggered: section.updateAsked = false
-    }
-    onLocalStateChanged: if (updateAsked && !!localState && localState.updating === true) {
-      updateAsked = false
-      askTimer.stop()
-    }
-    onUpdatingChanged: if (updating) {
-      updateStartedMs = Date.now()
-      updateFill = 0
-    }
-    Component.onCompleted: if (updating) updateStartedMs = Date.now()
-    readonly property var localMeter: {
-      if (!updating) return root.localMeter(localState, false)
-      var progress = localState.update_progress
-      return { title: Commons.I18n.t("localModels.updating"), value: updateFill,
-               rate: progress && progress.phase === "downloading" ? root.downloadRate(Number(progress.rate_bytes_s) || 0) : "" }
-    }
     property bool editingName: false
     property string renamedTo: ""
     readonly property string accountLabel: renamedTo !== "" ? renamedTo : account ? String(account.label || account.id || "") : ""
@@ -3150,7 +2103,6 @@ Panel {
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
         provider: section.provider
-        opacity: section.resting ? 0.45 : 1
 
         // The mark is the handle for dragging the agent up or down the page.
         MouseArea {
@@ -3180,7 +2132,6 @@ Panel {
         width: Math.max(0, Math.min(implicitWidth, sectionHead.textEnd - x))
         elide: Text.ElideRight
         color: root.foreground
-        opacity: section.resting ? 0.45 : 1
         font.family: root.fontFamily
         font.pixelSize: Style.font.body
         font.bold: true
@@ -3328,7 +2279,7 @@ Panel {
 
           // Making something with this line's agent, as the starter tiles do
           // with the default: one sparkles icon on the line in use, which opens
-          // into the four.
+          // into them.
         PanelActionButton {
           outlined: true
           id: sectionSparkles
@@ -3367,82 +2318,13 @@ Panel {
           }
         }
 
-        // A model on this machine starts and stops here: play, or pause.
-        // Greyed out, not disabled, where it won't fit, so the reason still
-        // shows on hover.
-        PanelActionButton {
-          outlined: true
-          id: localToggle
-          anchors.verticalCenter: parent.verticalCenter
-          visible: section.localActions.indexOf("toggle") >= 0
-          readonly property bool stops: !!section.localState && ["active", "activating"].indexOf(section.localState.unit) >= 0
-          readonly property bool blocked: root.localStartBlocked(section.localState)
-          iconText: stops ? "󰏤" : "󰐊"
-          tooltipText: blocked ? Commons.I18n.t("localModels.notEnoughMemory")
-            : stops ? Commons.I18n.t("localModels.stop") : Commons.I18n.t("localModels.start")
-          foreground: blocked ? root.dim : root.foreground
-          opacity: blocked ? 0.5 : 1
-          fontFamily: root.fontFamily
-          hasCursor: root.hasKey("localToggle", section.providerIndex)
-          onHovered: function(isHovered) { if (isHovered) root.hoverAt("localToggle", section.providerIndex) }
-          onClicked: root.runLocalAction(section.local, "toggle")
-        }
-
-        // Shares the running model with the tailnet, or stops sharing it: the
-        // Tailscale mark, dim while private, and in the icons' color while
-        // shared, when its tooltip counts the machines using it.
-        PanelActionButton {
-          outlined: true
-          id: localShare
-          anchors.verticalCenter: parent.verticalCenter
-          visible: section.localActions.indexOf("share") >= 0
-          readonly property bool shared: !!section.localState && section.localState.shared === true
-          readonly property int users: shared && root.localModelsService ? (root.localModelsService.shareClients[section.localState.recipe] || 0) : 0
-          tooltipText: users > 0 ? Commons.I18n.tn("localModels.networkSharedUsers", users).arg(Commons.I18n.formatNumber(users))
-            : shared ? Commons.I18n.t("localModels.networkStopSharing") : Commons.I18n.t("localModels.networkShare")
-          foreground: root.foreground
-          fontFamily: root.fontFamily
-          hasCursor: root.hasKey("localShare", section.providerIndex)
-          onHovered: function(isHovered) { if (isHovered) root.hoverAt("localShare", section.providerIndex) }
-          onClicked: root.runLocalAction(section.local, "share")
-
-          Tailscale.TailscaleIcon {
-            anchors.centerIn: parent
-            // The mark fills its box where a font glyph leaves padding around
-            // its ink, so it's drawn smaller to sit no larger than the pause.
-            iconSize: Math.round(Style.font.icon * 0.7)
-            color: localShare.shared || localShare._hot ? root.foreground : root.dim
-          }
-        }
-
-        // The catalog has a newer runtime, weights or settings for this model
-        // than it was set up with. Updating restarts it, so it's offered,
-        // never done on its own; while it runs the button stays, dimmed.
-        PanelActionButton {
-          outlined: true
-          id: localUpdate
-          anchors.verticalCenter: parent.verticalCenter
-          visible: section.updating || section.localActions.indexOf("update") >= 0
-          // The arrows the bar's system update shows, drawn to the play's
-          // size: this glyph fills more of its box than the play and pause do.
-          iconText: ""
-          fontSize: Math.round(Style.font.icon * 0.8)
-          tooltipText: section.updating ? Commons.I18n.t("localModels.updating") : root.updateTip(section.localState)
-          foreground: section.updating ? root.dim : root.foreground
-          opacity: section.updating ? 0.5 : 1
-          fontFamily: root.fontFamily
-          hasCursor: root.hasKey("localUpdate", section.providerIndex)
-          onHovered: function(isHovered) { if (isHovered) root.hoverAt("localUpdate", section.providerIndex) }
-          onClicked: if (!section.updating) root.runLocalAction(section.local, "update")
-        }
-
         // The default's star is filled: the default agent, and with several
         // accounts the one in use. Another line's makes it the default.
         PanelActionButton {
           outlined: true
           id: sectionStar
           anchors.verticalCenter: parent.verticalCenter
-          visible: root.defaultIdFor(section.provider) !== "" && !(on && section.engaged)
+          visible: root.launches(section.provider) && !(on && section.engaged)
           readonly property bool on: root.starred(section.provider, section.account)
           // The default's star shows only at rest; another shows when it's
           // engaged, and keeps its place either way so the terminal button
@@ -3466,11 +2348,9 @@ Panel {
           id: sectionRemove
           outlined: true
           anchors.verticalCenter: parent.verticalCenter
-          visible: section.engaged && !section.makesOpen && root.removable(section.provider)
+          visible: section.engaged && !section.makesOpen
           iconText: "󰅚"
-          tooltipText: section.local && section.local.host !== ""
-            ? Commons.I18n.t("agents.unlink")
-            : Commons.I18n.t("common.delete")
+          tooltipText: Commons.I18n.t("common.delete")
           foreground: root.foreground
           fontFamily: root.fontFamily
           hasCursor: root.hasKey("providerRemove", section.providerIndex)
@@ -3478,70 +2358,6 @@ Panel {
           onClicked: root.deleteTarget = section.provider
         }
       }
-    }
-
-    // The machine a local model runs on when that isn't this one, then its
-    // memory, speed, and context. While downloading, the progress bar takes
-    // this line's place.
-    Text {
-      visible: !!section.local && text !== "" && !(section.localMeter && section.localMeter.downloading === true)
-      width: parent.width
-      textFormat: Text.PlainText
-      text: section.local ? [section.local.host, root.ownModelFacts(section.local)].filter(function(part) { return part !== "" }).join(" · ") : ""
-      color: root.dim
-      opacity: section.resting ? 0.6 : 1
-      font.family: root.fontFamily
-      font.pixelSize: Style.font.caption
-      elide: Text.ElideRight
-    }
-
-    // A model on this machine at work: its download, load, stop, update or
-    // removal, against how long that took last time.
-    LocalMeterRow {
-      visible: !!section.localMeter && !section.localMeter.failed
-      width: parent.width
-      meter: section.localMeter
-    }
-
-    // Why a model on this machine stopped or its setup failed, which opens
-    // its logs.
-    TextLink {
-      visible: !!section.localMeter && section.localMeter.logs === true
-      width: Math.min(implicitWidth, parent.width)
-      text: visible ? section.localMeter.title : ""
-      idleColor: root.urgent
-      hotColor: root.urgent
-      wrapMode: Text.Wrap
-      picked: root.hasKey("localLogs", section.providerIndex)
-      onHovered: root.hoverAt("localLogs", section.providerIndex)
-      tooltip: Commons.I18n.t("localModels.showLogsTip")
-      onClicked: root.showLocalLogs(section.localState)
-    }
-
-    // A stopped model too big for the memory free now.
-    Text {
-      visible: !!section.localMeter && section.localMeter.failed === true && section.localMeter.logs !== true
-      width: parent.width
-      textFormat: Text.PlainText
-      text: visible ? section.localMeter.title : ""
-      color: Commons.Color.warning
-      font.family: root.fontFamily
-      font.pixelSize: Style.font.caption
-      wrapMode: Text.Wrap
-    }
-
-    // Sharing that Tailscale refused, with the way to fix it.
-    Text {
-      readonly property string error: section.localState && section.localState.shared === true && root.localModelsService
-        ? String(root.localModelsService.localModel.share_error || "") : ""
-      visible: error !== ""
-      width: parent.width
-      textFormat: Text.PlainText
-      text: error
-      color: root.urgent
-      font.family: root.fontFamily
-      font.pixelSize: Style.font.caption
-      wrapMode: Text.Wrap
     }
 
     // A sign-in to redo, for the line's account when it's one of several.
@@ -3816,56 +2632,6 @@ Panel {
 
   // A plain-text control: dim until hovered or picked, accent when it's the
   // current choice. Stands in for bordered buttons, which pile up here.
-  // How a model's setup, start, stop, update or removal goes: what it's
-  // doing, a meter, and a download's speed; or, failed, why.
-  component LocalMeterRow: Item {
-    id: meterRow
-    property var meter: null
-    property real topPadding: 0
-    readonly property bool failed: !!meter && meter.failed === true
-    // A failed step has no measure of its own, only its reason.
-    readonly property bool barless: !meter || failed || meter.value < 0
-    readonly property bool titled: !!meter && String(meter.title || "") !== ""
-    readonly property bool hasRate: meterRate.text !== ""
-    implicitHeight: Math.max(titled ? meterTitle.implicitHeight : 0, meterRate.implicitHeight, meterBar.implicitHeight) + topPadding
-
-    Text {
-      id: meterTitle
-      visible: meterRow.titled
-      width: meterRow.barless ? parent.width : parent.width * root.labelColumnRatio
-      anchors.bottom: parent.bottom
-      textFormat: Text.PlainText
-      text: meterRow.meter ? meterRow.meter.title : ""
-      color: meterRow.failed ? root.urgent : root.foreground
-      font.family: root.fontFamily
-      font.pixelSize: Style.font.bodySmall
-      wrapMode: meterRow.failed ? Text.Wrap : Text.NoWrap
-      elide: meterRow.failed ? Text.ElideNone : Text.ElideRight
-    }
-
-    Meter {
-      id: meterBar
-      visible: !meterRow.barless
-      anchors.left: meterRow.titled ? meterTitle.right : parent.left
-      anchors.right: meterRow.hasRate ? meterRate.left : parent.right
-      anchors.rightMargin: meterRow.hasRate ? (meterRow.titled ? Style.space(20) : Style.space(10)) : 0
-      anchors.verticalCenter: meterRow.titled ? meterTitle.verticalCenter : meterRate.verticalCenter
-      value: meterRow.meter ? meterRow.meter.value : 0
-    }
-
-    Text {
-      id: meterRate
-      anchors.right: parent.right
-      anchors.bottom: parent.bottom
-      textFormat: Text.PlainText
-      horizontalAlignment: Text.AlignRight
-      text: meterRow.meter && !meterRow.failed ? meterRow.meter.rate : ""
-      color: root.dim
-      font.family: root.fontFamily
-      font.pixelSize: meterRow.titled ? Style.font.bodySmall : Style.font.caption
-    }
-  }
-
   component TextLink: Text {
     id: link
     signal clicked()

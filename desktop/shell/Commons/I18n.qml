@@ -5,13 +5,12 @@ import "Plural.js" as Plural
 import "Numbers.js" as Numbers
 
 // Display-language strings for the shell. The selected code lives in
-// ~/.config/omarchy/language (omarchy-language owns it); a missing file
-// means English. Strings come from default/i18n/<code>/shell.json layered
-// over the English catalog, so a missing translation falls back to English
+// ~/.config/omarchy/language; a missing file means English. Strings come from
+// default/i18n/<code>/shell.json layered over the English catalog, so a missing translation falls back to English
 // per string. Use as I18n.t("common.search"), with .arg(...) for %1 holes,
 // and I18n.tn(key, count).arg(I18n.formatNumber(count)) for an
 // entry with plural forms.
-// The language file is watched, so switching language under Setup
+// The language file is watched, so switching language
 // re-renders the shell without a restart.
 QtObject {
   id: root

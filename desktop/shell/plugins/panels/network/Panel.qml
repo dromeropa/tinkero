@@ -77,8 +77,6 @@ Panel {
   property var wifiNetworks: []
   property bool scanning: false
   property bool wifiStationAvailable: false
-  property string dnsProvider: ""
-  property string pendingDnsProvider: ""
   // Wi-Fi band state from `omarchy-network-band`. `bandCurrent` is the band
   // the radio is actually on; `bandSelected` is the pinned choice ("auto" when
   // nothing is pinned), and the two differ whenever Auto is in effect.
@@ -124,10 +122,6 @@ Panel {
   // place, reading "--" until the new link reports. A failed connect ends
   // the action, so the panel still settles on the truth.
   property bool switchingNetwork: false
-  // The hero buttons that were showing when the switch began keep their
-  // place, disabled, so the name beside them doesn't reflow twice.
-  property bool switchHeldQr: false
-  property bool switchHeldSpeed: false
   onActionKindChanged: if (actionKind !== "connect") switchingNetwork = false
 
   // Index into `wifiNetworks` for keyboard navigation. -1 = no selection.
@@ -139,31 +133,20 @@ Panel {
   property bool wifiActionFocused: false
   property bool cursorActive: false
 
-  // Keyboard focus zone for the panel. j/k crosses row boundaries:
-  // header actions ⇄ portal ⇄ band ⇄ DNS row ⇄ Wi-Fi networks. h/l move
-  // within header actions, band pills, or DNS providers.
-  property string focusSection: "dns"  // "header" | "portal" | "band" | "dns" | "wifi"
-  property int headerIndex: 0
+  // The cursor's rows, top to bottom, are the model's: the Wi-Fi switch, the
+  // sign-in button, the band switch, its pills, the networks. j/k walks the
+  // ones on screen; h/l moves within the pills and a network's row.
+  // Empty on a wired machine without a portal, which has nothing to walk.
+  readonly property var cursorRows: Model.cursorRows(canToggleWifi, hasCaptivePortal, canSelectBand, bandPillsVisible, wifiNetworks.length)
+  readonly property string cursorRow: focusSection === "band" ? (bandAutoFocused ? "bandAuto" : "bandPills") : focusSection
+  property string focusSection: ""  // "header" | "portal" | "band" | "wifi"
   readonly property bool canDisconnect: !!connectedWifiNetwork
-  readonly property bool headerHasDisconnect: false
-  readonly property bool canShareWifi: info.type === "wifi" && canShareNetwork(connectedWifiNetwork)
   // The hero switch is the Wi-Fi radio, so it only exists when there is a
   // radio to switch. On a wired box it would otherwise sit there reading
   // "off" beside a perfectly live Ethernet connection.
   readonly property bool canToggleWifi: networkManagerAvailable && wifiStationAvailable
-  readonly property int qrHeaderIndex: canShareWifi ? 0 : -1
-  readonly property int speedHeaderIndex: canRunSpeedTest ? (canShareWifi ? 1 : 0) : -1
-  readonly property int toggleHeaderIndex: canToggleWifi ? (canShareWifi ? 1 : 0) + (canRunSpeedTest ? 1 : 0) : -1
-  readonly property int headerActionCount: (canShareWifi ? 1 : 0) + (canRunSpeedTest ? 1 : 0) + (canToggleWifi ? 1 : 0)
-  readonly property bool qrHeaderHasCursor: cursorActive && focusSection === "header" && headerIndex === qrHeaderIndex
-  readonly property bool speedHeaderHasCursor: cursorActive && focusSection === "header" && headerIndex === speedHeaderIndex
-  readonly property bool toggleHeaderHasCursor: cursorActive && focusSection === "header" && headerIndex === toggleHeaderIndex
+  readonly property bool headerHasCursor: cursorActive && focusSection === "header"
   readonly property string toggleHint: Networking.wifiEnabled ? Commons.I18n.t("network.turnWifiOff") : Commons.I18n.t("network.turnWifiOn")
-  // China offers Alibaba's resolver in place of Cloudflare's and Google's
-  // (docs/regions.md); the region comes with the DNS reading.
-  property string region: "global"
-  readonly property var dnsProviders: region === "cn" ? ["DHCP", "AliDNS", "Custom"] : ["DHCP", "Cloudflare", "Google", "Custom"]
-  property int dnsIndex: 0
   // ["2.4", "5", ...], or empty when there is nothing to choose between.
   // Wi-Fi only: on Ethernet the band of a secondary radio is not what the
   // panel is describing.
@@ -185,46 +168,34 @@ Panel {
   readonly property bool bandPillsVisible: canSelectBand && bandPinned
   readonly property string bandSectionTitle: Model.bandSectionTitle(bandEffective, bandCurrent, Commons.I18n.t, Commons.I18n.formatNumber)
   readonly property bool bandBusy: pendingBand !== ""
-  // The DNS pills show a choice the moment it's made, and fall back if it fails.
-  readonly property string dnsEffective: pendingDnsProvider !== "" ? pendingDnsProvider : dnsProvider
-  // The speed test needs an interface to test, so its hero action only
-  // appears once there is one.
-  readonly property bool canRunSpeedTest: !!info.iface
   property int bandIndex: 0
   // The band section has up to two cursor rows: the Automatic switch on the
   // header line, then the pills. Same shape as wifiActionFocused.
   property bool bandAutoFocused: true
 
-  onHeaderActionCountChanged: clampHeaderIndex()
+  // A row can go while the cursor is on it: a portal signed in to, the radio
+  // switched off, the pills folding away under Automatic. And rows can come
+  // after the panel opened, as the first networks do.
+  onCursorRowsChanged: setCursorRow(Model.rowAfterChange(cursorRows, cursorRow, cursorActive))
 
   // Availability shifts as scans land, so the option list can shrink out from
-  // under the cursor. Clamp the index and evacuate the section before it
-  // disappears, or the panel is left highlighting nothing.
+  // under the cursor.
   onBandAvailableChanged: {
     if (bandIndex > bandAvailable.length - 1) bandIndex = Math.max(0, bandAvailable.length - 1)
   }
 
-  onCanSelectBandChanged: {
-    if (!canSelectBand && focusSection === "band") {
-      focusSection = "dns"
-      bandAutoFocused = true
-    }
+  function setCursorRow(row) {
+    focusSection = row.indexOf("band") === 0 ? "band" : row
+    bandAutoFocused = row !== "bandPills"
+    if (row !== "wifi") wifiActionFocused = false
+    else if (selectedIndex < 0) selectedIndex = 0
   }
 
-  // Collapsing the pills out from under the cursor would leave it pointing at
-  // nothing, so send it up to the switch that is still on screen.
-  onBandPillsVisibleChanged: {
-    if (!bandPillsVisible) bandAutoFocused = true
-  }
-
-  function clampHeaderIndex() {
-    var max = Math.max(0, headerActionCount - 1)
-    if (headerIndex > max) headerIndex = max
-    if (headerIndex < 0) headerIndex = 0
-  }
-
-  function selectHeaderByDelta(delta) {
-    headerIndex = Math.max(0, Math.min(headerActionCount - 1, headerIndex + delta))
+  function moveCursor(delta) {
+    var next = Model.stepCursor(cursorRows, cursorRow, selectedIndex, wifiNetworks.length, delta)
+    selectedIndex = next.index
+    wifiActionFocused = false
+    setCursorRow(next.row)
   }
 
   function toggleNetwork() {
@@ -241,33 +212,8 @@ Panel {
     function hide() { root.close() }
     function toggle() { root.toggle() }
     function toggleNetwork() { root.toggleNetwork() }
-    // Compat routes for configs that summon the centered cards through the
-    // network target; both cards are their own plugins now.
-    function showQr() { root.summonWifiQr(true) }
-    function speedTest() { root.summonSpeedTest() }
     function openCaptivePortal() { root.openCaptivePortal() }
     function checkConnectivity() { root.checkConnectivity() }
-  }
-
-  function activateHeader() {
-    if (headerIndex === qrHeaderIndex) summonWifiQr()
-    else if (headerIndex === speedHeaderIndex) summonSpeedTest()
-    else if (headerIndex === toggleHeaderIndex) toggleNetwork()
-  }
-
-  function setHeaderCursor(index) {
-    cursorActive = true
-    focusSection = "header"
-    headerIndex = index
-  }
-
-  function selectDnsByDelta(delta) {
-    dnsIndex = Math.max(0, Math.min(dnsProviders.length - 1, dnsIndex + delta))
-  }
-
-  function activateDns() {
-    if (dnsIndex < 0 || dnsIndex >= dnsProviders.length) return
-    setDns(dnsProviders[dnsIndex])
   }
 
   function selectBandByDelta(delta) {
@@ -295,12 +241,10 @@ Panel {
   }
 
   // Park the cursor on the pinned band, so opening the panel highlights the
-  // pill the user would expect. Under Automatic there are no pills, so the
-  // cursor belongs on the switch.
+  // pill the user would expect.
   function syncBandIndex() {
     var idx = bandAvailable.indexOf(bandSelected)
     bandIndex = idx >= 0 ? idx : 0
-    bandAutoFocused = !bandPillsVisible
   }
 
   function bandLabel(band) {
@@ -312,10 +256,10 @@ Panel {
   }
 
   // Single cursor model: exactly one highlighted spot across the whole
-  // panel, located via `focusSection` + (`headerIndex` | `dnsIndex` |
-  // `selectedIndex`). Mouse hover and keyboard nav both mutate this state
-  // at the root; items never read containsMouse for visuals. See
-  // CursorSurface for the shared chrome shared by rows and pills.
+  // panel, located via `focusSection` + (`bandIndex` | `selectedIndex`).
+  // Mouse hover and keyboard nav both mutate this state at the root; items
+  // never read containsMouse for visuals. See CursorSurface for the shared
+  // chrome shared by rows and pills.
   readonly property color hoverFill: bar ? Style.hoverFillFor(bar.foreground, Commons.Color.accent) : "transparent"
   readonly property color selectedFill: bar ? Style.selectedFillFor(bar.foreground, Commons.Color.accent) : "transparent"
 
@@ -363,10 +307,8 @@ Panel {
       refresh(!(wifiDevice && wifiDevice.scannerEnabled))
       selectedIndex = wifiNetworks.length > 0 ? 0 : -1
       wifiActionFocused = false
-      focusSection = hasCaptivePortal ? "portal" : (wifiNetworks.length > 0 ? "wifi" : "dns")
-      var idx = dnsProviders.indexOf(dnsProvider)
-      dnsIndex = idx >= 0 ? idx : 0
       syncBandIndex()
+      setCursorRow(Model.restingRow(cursorRows))
       cursorActive = hasCaptivePortal
     } else {
       // Drop a restart armed by this open: without it a close/reopen inside
@@ -404,13 +346,9 @@ Panel {
   }
 
   // Keep selectedIndex valid as scans refresh the network list.
-  // If the list empties (station gone, e.g. wifi off), bounce the cursor
-  // back to the DNS row so the panel doesn't end up with no cursor at all.
   onWifiNetworksChanged: {
     if (wifiNetworks.length === 0) {
       selectedIndex = -1
-      wifiActionFocused = false
-      if (focusSection === "wifi") focusSection = "dns"
     } else if (passwordSsid !== "") {
       var passwordIndex = wifiIndexForSsid(passwordSsid)
       if (passwordIndex >= 0) {
@@ -439,20 +377,8 @@ Panel {
   onWifiNetworkObjectsChanged: syncWifiNetworks()
   onWifiStateKeyChanged: Qt.callLater(rebuildWifiRows)
 
-  function selectByDelta(delta) {
-    if (wifiNetworks.length === 0) { selectedIndex = -1; return }
-    if (selectedIndex < 0) selectedIndex = delta > 0 ? 0 : wifiNetworks.length - 1
-    else selectedIndex = Math.max(0, Math.min(wifiNetworks.length - 1, selectedIndex + delta))
-    wifiActionFocused = false
-  }
-
   function canForgetNetwork(net) {
     return Model.canForgetNetwork(net)
-  }
-
-  function canShareNetwork(net) {
-    if (!net || !net.connected) return false
-    return net.security !== WifiSecurityType.Wpa2Eap && net.security !== WifiSecurityType.WpaEap
   }
 
   function selectWifiActionByDelta(delta) {
@@ -577,9 +503,6 @@ Panel {
     if (hasCaptivePortal && opened && passwordSsid === "") {
       focusSection = "portal"
       cursorActive = true
-    } else if (!hasCaptivePortal && focusSection === "portal") {
-      focusSection = headerActionCount > 0 ? "header" : "dns"
-      headerIndex = 0
     }
   }
   onRestrictedChanged: {
@@ -611,30 +534,10 @@ Panel {
     onTriggered: root.checkConnectivity()
   }
 
-  // The share card is its own panel plugin (omarchy.wifiqr) so a replacement
-  // design can take it over; summon() routes to whichever implementation is
-  // enabled. The panel's own button pins the interface it is showing. The
-  // IPC route forces self-detection instead: details polling stops while the
-  // panel is closed, so its cached interface can be stale.
-  function summonWifiQr(forceDetect) {
-    controller.hide()
-    cancelPasswordPrompt()
-    var payload = {}
-    if (!forceDetect && info.type === "wifi" && info.iface) {
-      payload.iface = info.iface
-      if (info.ssid) payload.ssid = info.ssid
-    }
-    bar.shell.summon("omarchy.wifiqr", JSON.stringify(payload))
-  }
-
   function refresh(scanWifi) {
     checkConnectivity()
     if (scanWifi === undefined) scanWifi = false
     if (!detailsProc.running) detailsProc.running = true
-    if (!dnsProc.running) {
-      dnsProc.command = ["bash", "-c", root.dnsCommand("") + "; omarchy-region"]
-      dnsProc.running = true
-    }
     if (!bandProc.running) {
       bandProc.command = ["omarchy-network-band"]
       bandProc.running = true
@@ -786,13 +689,6 @@ Panel {
     return Model.wifiIconFor(strength)
   }
 
-  // The provider on the first line, the region on the second.
-  function updateDns(raw) {
-    var lines = String(raw || "").trim().split("\n")
-    dnsProvider = lines[0].trim() || "DHCP"
-    region = (lines[1] || "").trim() || "global"
-  }
-
   function updateBand(raw) {
     var status = Model.parseBandStatus(raw)
 
@@ -814,42 +710,6 @@ Panel {
 
     root.pendingBand = band
     actionProc.command = ["omarchy-network-wifi", "band", band]
-    actionProc.running = true
-  }
-
-  // The speed test is its own panel plugin (omarchy.speedtest) so a
-  // replacement design can take it over; summon() routes to whichever
-  // implementation is enabled. The payload names the connection when this
-  // panel knows it; the plugin looks it up itself otherwise.
-  function summonSpeedTest() {
-    controller.hide()
-    cancelPasswordPrompt()
-    var connection = ""
-    if (info.type === "wifi") connection = info.ssid || "Wi-Fi"
-    else if (info.type === "ethernet") connection = Commons.I18n.t("network.ethernet")
-    bar.shell.summon("omarchy.speedtest", connection ? JSON.stringify({ connection: connection }) : "{}")
-  }
-
-  function dnsCommand(provider) {
-    var command = "omarchy-dns"
-    if (provider) command += " " + Util.shellQuote(provider)
-    return command
-  }
-
-  function setDns(provider) {
-    if (!root.bar || !provider || actionProc.running) return
-
-    if (provider === "Custom") {
-      var launcher = "omarchy-launch-floating-terminal-with-presentation"
-      root.bar.run(launcher + " " + Util.shellQuote(root.dnsCommand(provider)))
-      root.close()
-      return
-    }
-
-    // The panel stays open, so the choice can be seen taking hold and another
-    // tried without reopening it.
-    root.pendingDnsProvider = provider
-    actionProc.command = ["bash", "-c", root.dnsCommand(provider)]
     actionProc.running = true
   }
 
@@ -885,8 +745,6 @@ Panel {
     var ssid = network.name || ""
     actionSsid = ssid
     switchingNetwork = kind === "connect" && root.kind !== "disconnected"
-    switchHeldQr = switchingNetwork && canShareWifi
-    switchHeldSpeed = switchingNetwork && canRunSpeedTest
     actionKind = kind
     failureSsid = ""
     failureReason = ""
@@ -1143,14 +1001,6 @@ Panel {
   }
 
   Process {
-    id: dnsProc
-    stdout: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: root.updateDns(text)
-    }
-  }
-
-  Process {
     id: bandProc
     stdout: StdioCollector {
       waitForEnd: true
@@ -1172,16 +1022,12 @@ Panel {
     }
   }
 
-  // Action runner for DNS provider and Wi-Fi band changes.
+  // Action runner for Wi-Fi band changes.
   Process {
     id: actionProc
     stdout: StdioCollector { id: actionStdout; waitForEnd: true }
     stderr: StdioCollector { id: actionStderr; waitForEnd: true }
     onExited: function(exitCode) {
-      if (root.pendingDnsProvider !== "") {
-        if (exitCode === 0) root.dnsProvider = root.pendingDnsProvider
-        root.pendingDnsProvider = ""
-      }
       if (root.pendingBand !== "") {
         // A refused or reverted pin leaves bandSelected alone, so the pills
         // keep showing what is actually in force rather than what was asked.
@@ -1336,85 +1182,17 @@ Panel {
           root.cursorActive = true
           if (dy >= 0) return
         }
-        if (dy !== 0) {
-          // Hidden sections drop out of the keyboard chain entirely.
-          if (root.focusSection === "header") {
-            if (dy > 0) {
-              if (root.hasCaptivePortal) {
-                root.focusSection = "portal"
-              } else if (root.canSelectBand) {
-                root.focusSection = "band"
-                root.bandAutoFocused = true
-              } else {
-                root.focusSection = "dns"
-              }
-            }
-          } else if (root.focusSection === "portal") {
-            if (dy < 0 && root.headerActionCount > 0) {
-              root.focusSection = "header"
-              root.headerIndex = 0
-            } else if (dy > 0) {
-              root.focusSection = root.canSelectBand ? "band" : "dns"
-              root.bandAutoFocused = true
-            }
-          } else if (root.focusSection === "band") {
-            // Automatic on the header line, then the pills -- which collapse
-            // away under Automatic, leaving a single row to walk.
-            if (dy < 0) {
-              if (!root.bandAutoFocused) {
-                root.bandAutoFocused = true
-              } else if (root.hasCaptivePortal) {
-                root.focusSection = "portal"
-              } else if (root.headerActionCount > 0) {
-                root.focusSection = "header"
-                root.headerIndex = 0
-              }
-            } else if (root.bandAutoFocused && root.bandPillsVisible) {
-              root.bandAutoFocused = false
-            } else {
-              root.focusSection = "dns"
-            }
-          } else if (root.focusSection === "dns") {
-            // k from DNS moves up into the band section when it's on screen,
-            // then the disconnect button; otherwise stays put. j drops into the
-            // wifi list if there's anywhere to land.
-            if (dy < 0) {
-              if (root.canSelectBand) {
-                root.focusSection = "band"
-                root.bandAutoFocused = !root.bandPillsVisible
-              } else if (root.hasCaptivePortal) {
-                root.focusSection = "portal"
-              } else if (root.headerActionCount > 0) {
-                root.focusSection = "header"
-                root.headerIndex = 0
-              }
-            } else if (root.wifiNetworks.length > 0) {
-              root.focusSection = "wifi"
-              if (root.selectedIndex < 0) root.selectedIndex = 0
-            }
-          } else {  // wifi
-            // k from the top row escapes back up to the DNS row rather than
-            // wrapping around to the bottom of the list.
-            if (dy < 0 && root.selectedIndex <= 0) {
-              root.focusSection = "dns"
-              root.wifiActionFocused = false
-            }
-            else root.selectByDelta(dy)
-          }
-        }
+        if (dy !== 0) root.moveCursor(dy)
         if (dx !== 0) {
-          if (root.focusSection === "header") root.selectHeaderByDelta(dx)
-          else if (root.focusSection === "band") { if (!root.bandAutoFocused) root.selectBandByDelta(dx) }
-          else if (root.focusSection === "dns") root.selectDnsByDelta(dx)
+          if (root.focusSection === "band") { if (!root.bandAutoFocused) root.selectBandByDelta(dx) }
           else if (root.focusSection === "wifi") root.selectWifiActionByDelta(dx)
         }
       }
       onActivateRequested: {
         if (root.cursorActive) {
-          if (root.focusSection === "header") root.activateHeader()
+          if (root.focusSection === "header") root.toggleNetwork()
           else if (root.focusSection === "portal") root.openCaptivePortal()
           else if (root.focusSection === "band") root.activateBand()
-          else if (root.focusSection === "dns") root.activateDns()
           else root.activateSelected()
         }
       }
@@ -1435,7 +1213,7 @@ Panel {
       // ---------- Hero: network icon · SSID + state · actions ----------
       Item {
         width: parent.width
-        implicitHeight: Math.max(heroIcon.implicitHeight, heroLabels.implicitHeight, heroActions.implicitHeight)
+        implicitHeight: Math.max(heroIcon.implicitHeight, heroLabels.implicitHeight, powerSwitch.implicitHeight)
 
         // Status only — the switch owns toggling, mouse and keyboard alike.
         Text {
@@ -1450,59 +1228,25 @@ Panel {
           anchors.verticalCenter: parent.verticalCenter
         }
 
-        // Sharing belongs to the connected-network hero rather than the scan
-        // result row. The radio switch remains beside it as the other hero action.
-        RowLayout {
-          id: heroActions
-          spacing: Style.space(8)
+        ToggleSwitch {
+          id: powerSwitch
+          visible: root.canToggleWifi
+          checked: Networking.wifiEnabled
+          hasCursor: root.headerHasCursor
+          foreground: root.bar.foreground
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
-
-          PanelActionButton {
-            id: qrAction
-            visible: root.canShareWifi || (root.switchingNetwork && root.switchHeldQr)
-            enabled: root.canShareWifi
-            iconText: "󰐲"
-            tooltipText: Commons.I18n.t("network.showQrCode")
-            foreground: root.bar.foreground
-            fontFamily: root.bar.fontFamily
-            fontSize: Style.font.subtitle * 1.5
-            hasCursor: root.qrHeaderHasCursor
-            Layout.alignment: Qt.AlignVCenter
-            onHovered: function(on) { if (on) root.setHeaderCursor(root.qrHeaderIndex) }
-            onClicked: root.summonWifiQr()
+          onHovered: function(on) {
+            if (!on) return
+            root.cursorActive = true
+            root.focusSection = "header"
           }
+          onToggled: root.toggleNetwork()
 
-          PanelActionButton {
-            id: speedAction
-            visible: root.canRunSpeedTest || (root.switchingNetwork && root.switchHeldSpeed)
-            enabled: root.canRunSpeedTest
-            iconText: "󰓅"
-            tooltipText: Commons.I18n.t("network.runSpeedTest")
-            foreground: root.bar.foreground
+          PanelToolTip {
+            visible: powerSwitch.containsMouse
+            text: root.toggleHint
             fontFamily: root.bar.fontFamily
-            fontSize: Style.font.subtitle * 1.5
-            hasCursor: root.speedHeaderHasCursor
-            Layout.alignment: Qt.AlignVCenter
-            onHovered: function(on) { if (on) root.setHeaderCursor(root.speedHeaderIndex) }
-            onClicked: root.summonSpeedTest()
-          }
-
-          ToggleSwitch {
-            id: powerSwitch
-            visible: root.canToggleWifi
-            checked: Networking.wifiEnabled
-            hasCursor: root.toggleHeaderHasCursor
-            foreground: root.bar.foreground
-            Layout.alignment: Qt.AlignVCenter
-            onHovered: function(on) { if (on) root.setHeaderCursor(root.toggleHeaderIndex) }
-            onToggled: root.toggleNetwork()
-
-            PanelToolTip {
-              visible: powerSwitch.containsMouse
-              text: root.toggleHint
-              fontFamily: root.bar.fontFamily
-            }
           }
         }
 
@@ -1511,7 +1255,7 @@ Panel {
           anchors.left: heroIcon.right
           anchors.leftMargin: Style.heroTitleInset(heroIcon.width)
           anchors.right: parent.right
-          anchors.rightMargin: heroActions.width > 0 ? heroActions.width + Style.space(12) : 0
+          anchors.rightMargin: powerSwitch.visible ? powerSwitch.width + Style.space(12) : 0
           anchors.verticalCenter: parent.verticalCenter
           spacing: Style.space(2)
 
@@ -1778,46 +1522,6 @@ Panel {
 
       }
 
-      // DNS provider selection.
-      PanelSeparator {
-        foreground: root.bar.foreground
-      }
-
-      Column {
-        width: parent.width
-        spacing: Style.space(10)
-
-        PanelSectionHeader {
-          text: Commons.I18n.t("network.dnsProvider")
-          foreground: root.bar.foreground
-          fontFamily: root.bar.fontFamily
-        }
-
-        Row {
-          id: dnsRow
-          width: parent.width
-          spacing: Style.space(6)
-
-          readonly property int count: root.dnsProviders.length
-          readonly property real cellWidth: (width - spacing * (count - 1)) / count
-
-          Repeater {
-            model: root.dnsProviders
-
-            DnsProviderPill {
-              required property string modelData
-              provider: modelData
-              tooltipText: modelData === "DHCP" ? Commons.I18n.t("network.dnsFromDhcp")
-                : modelData === "Custom" ? Commons.I18n.t("network.setCustomDns")
-                : Commons.I18n.t("network.setDnsTo").arg(modelData)
-              width: dnsRow.cellWidth
-              onClicked: root.setDns(provider)
-            }
-          }
-        }
-      }
-
-
       // Wi-Fi networks (only if a Wi-Fi station is available).
       PanelSeparator {
         visible: root.wifiStationAvailable
@@ -1929,36 +1633,6 @@ Panel {
       root.focusSection = "band"
       root.bandAutoFocused = false
       root.bandIndex = pill.slot
-    }
-  }
-
-  // One DNS provider pill. The cursor + current visuals come entirely from
-  // CursorSurface; this component just binds them to the panel's cursor
-  // state and renders the label/tooltip/click target.
-  component DnsProviderPill: Button {
-    id: pill
-    required property string provider
-    required property int index
-
-    text: provider === "Custom" ? Commons.I18n.t("network.dnsCustom") : provider
-    fontSize: Style.font.bodySmall
-    foreground: root.bar.foreground
-    fontFamily: root.bar.fontFamily
-    horizontalPadding: Style.spacing.controlPaddingX
-    verticalPadding: Style.spacing.controlPaddingY + Style.space(2)
-    bordered: true
-
-    // Map the panel's domain semantics onto Button's structural props:
-    // `current DNS` is the pill's `active` fill; the keyboard cursor lights
-    // up `hasCursor`.
-    active: root.dnsEffective === provider
-    hasCursor: root.cursorActive && root.focusSection === "dns" && root.dnsIndex === index
-
-    onHovered: function(isHovered) {
-      if (!isHovered) return
-      root.cursorActive = true
-      root.focusSection = "dns"
-      root.dnsIndex = pill.index
     }
   }
 

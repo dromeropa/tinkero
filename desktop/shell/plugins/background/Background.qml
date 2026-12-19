@@ -12,7 +12,6 @@ Item {
   id: root
 
   property var shell: null
-  property bool suspended: false
   readonly property string home: Quickshell.env("HOME")
   readonly property string stateHome: home + "/.local/state"
   readonly property string currentBackgroundLink: stateHome + "/omarchy/current/background"
@@ -48,16 +47,11 @@ Item {
   property string pendingShellRaw: ""
   property real revealProgress: 1
   readonly property bool ready: {
-    if (isVideo(displayedBackground)) return true
     if (backgrounds.instances.length === 0) return false
     for (var panel of backgrounds.instances) {
       if (!panel.backgroundReady) return false
     }
     return true
-  }
-
-  function isVideo(path) {
-    return Util.isVideoPath(path)
   }
 
   function imageUrl(path) {
@@ -72,13 +66,13 @@ Item {
     return null
   }
 
-  // Returns the desktop background's QQuickPixmapCache descriptor for a still
+  // Returns the desktop background's QQuickPixmapCache descriptor for a
   // wallpaper on screen once that panel's decoded image is ready, or null when
-  // another renderer (video), an in-flight transition or decode, an unsized or
-  // missing panel, or a newer on-disk file signature means the desktop cache
-  // cannot satisfy the request yet.
+  // an in-flight transition or decode, an unsized or missing panel, or a newer
+  // on-disk file signature means the desktop cache cannot satisfy the request
+  // yet.
   function stillCacheEntry(screen, path, signature) {
-    if (!screen || !path || !signature || suspended || isVideo(path)) return null
+    if (!screen || !path || !signature) return null
     if (displayedBackground !== path) return null
     var meta = nativeSizes[path]
     if (!meta || !meta.signature || meta.signature !== signature) return null
@@ -99,7 +93,7 @@ Item {
   // different wallpaper). Lets the unlocked lock-service preload wait for the
   // desktop's in-flight decode instead of firing a duplicate startup decode.
   function stillPending(screen, path, signature) {
-    if (!screen || !path || suspended || isVideo(path)) return false
+    if (!screen || !path) return false
     if (displayedBackground !== "" && displayedBackground !== path) return false
     var panel = panelForScreen(screen)
     if (!panel) return false
@@ -111,6 +105,15 @@ Item {
     var size = panel.decodeSize(path)
     return size.width > 0 && size.height > 0
   }
+
+  // The link's target when it is a picture that exists, or else the theme's
+  // first one, so a link left dangling, or at a video, still finds a wallpaper.
+  readonly property var resolveCommand: [
+    "bash", "-c",
+    'target=$(readlink -f "$1"); if [[ -f $target && ${target,,} =~ \\.(png|jpe?g|webp|gif|bmp)$ ]]; then echo "$target"; else ' +
+    'find "$2" -maxdepth 1 -type f -regextype posix-extended -iregex ".*\\.(png|jpe?g|webp|gif|bmp)" | sort | head -n 1; fi',
+    "resolve", currentBackgroundLink, currentThemeBackgrounds
+  ]
 
   function refreshBackground() {
     if (!readlinkProc.running) readlinkProc.running = true
@@ -168,19 +171,11 @@ Item {
     failedBackground = ""
     revealStartedVersion = -1
 
-    // OWE draws a video background and fades the last still into it. That
-    // still stays on screen until OWE has the first frame and suspends this
-    // layer, so the desktop does not show an empty background meanwhile. A
-    // running reveal finishes on its incoming still, which OWE fades from.
-    if (!instant && !root.suspended && displayedBackground && isVideo(path) && !isVideo(displayedBackground)) return
-
     revealAnimation.stop()
     revealGraceTimer.stop()
     finishingTransition = false
 
-    // Video frames are not fed through the image-only reveal stack. Switching
-    // instantly also avoids decoding two full videos during a transition.
-    if (instant || !displayedBackground || isVideo(path) || isVideo(displayedBackground)) {
+    if (instant || !displayedBackground) {
       oldBackground = ""
       incomingBackground = ""
       preparedBackground = ""
@@ -268,15 +263,15 @@ Item {
 
   function prepareBackground(path) {
     path = String(path || "").trim()
-    // Only a still that is not already on screen is worth decoding ahead.
-    if (!path || isVideo(path) || path === lastTransitionPath || path === displayedBackground) return
+    // Only a picture that is not already on screen is worth decoding ahead.
+    if (!path || path === lastTransitionPath || path === displayedBackground) return
     requestNativeSize(path)
     preparedBackground = path
     preparedBackgroundTimer.restart()
   }
 
   function requestNativeSize(path) {
-    if (!path || String(path).charAt(0) !== "/" || isVideo(path) || nativeSizes[path] !== undefined || sizeQueue.indexOf(path) !== -1) return
+    if (!path || String(path).charAt(0) !== "/" || nativeSizes[path] !== undefined || sizeQueue.indexOf(path) !== -1) return
     sizeQueue = sizeQueue.concat([path])
     probeNextSize()
   }
@@ -352,22 +347,15 @@ Item {
 
   Process {
     id: readlinkProc
-    command: ["readlink", "-f", root.currentBackgroundLink]
+    command: root.resolveCommand
     stdout: StdioCollector {
       onStreamFinished: root.setBackground(String(text || "").trim(), false)
     }
   }
 
-  // The link's target when it exists, or else the theme's first background,
-  // so a link left dangling still finds a wallpaper.
   Process {
     id: recoverProc
-    command: [
-      "bash", "-c",
-      'target=$(readlink -f "$1"); if [[ -e $target ]]; then echo "$target"; else ' +
-      'find "$2" -maxdepth 1 -type f \\( -iname "*.jpg" -o -iname "*.jpeg" -o -iname "*.png" -o -iname "*.webp" \\) | sort | head -n 1; fi',
-      "resolve", root.currentBackgroundLink, root.currentThemeBackgrounds
-    ]
+    command: root.resolveCommand
     stdout: StdioCollector {
       onStreamFinished: root.finishRecovery(text)
     }
@@ -386,10 +374,6 @@ Item {
 
     function setInstant(path: string): void {
       root.setBackground(path, true)
-    }
-
-    function setSuspended(value: string): void {
-      root.suspended = value === "true"
     }
 
     function transition(fromPath: string, path: string): void {
@@ -438,10 +422,7 @@ Item {
     easing.type: Easing.OutCubic
     onFinished: {
       if (root.incomingBackground) {
-        // After a video was chosen during the reveal, the incoming still
-        // stays until OWE takes the background.
-        root.displayedBackground = root.currentBackground && !root.isVideo(root.currentBackground)
-          ? root.currentBackground : root.incomingBackground
+        root.displayedBackground = root.currentBackground || root.incomingBackground
         root.finishingTransition = true
       }
       root.revealProgress = 1
@@ -462,14 +443,13 @@ Item {
       required property var modelData
 
       screen: modelData
-      visible: !root.suspended
       anchors { top: true; bottom: true; left: true; right: true }
 
       color: "transparent"
       // Keep render updates enabled. The background layer has been observed to
       // lose its committed buffer while parked with updatesEnabled=false,
       // leaving a black desktop until omarchy-shell is restarted. A still
-      // wallpaper costs nothing to keep enabled. OWE manages video layers.
+      // wallpaper costs nothing to keep enabled.
       updatesEnabled: true
 
       property bool maskReady: false
@@ -521,8 +501,6 @@ Item {
       WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
       exclusionMode: ExclusionMode.Ignore
 
-      // OWE owns video backgrounds. This layer draws stills, and stays empty
-      // behind a video so OWE's own layer shows through.
       BackgroundMedia {
         id: base
         anchors.fill: parent
@@ -621,28 +599,6 @@ Item {
           panel.maybeStartReveal()
         }
       }
-
-      DesktopClicks { service: root }
-    }
-  }
-
-  // OWE's video layer takes no clicks, and this service's own layer is hidden
-  // under it while a video plays. A clear layer above the video and below
-  // every window keeps the desktop's double-clicks working meanwhile.
-  Variants {
-    model: Quickshell.screens
-
-    PanelWindow {
-      required property var modelData
-
-      screen: modelData
-      visible: root.suspended
-      color: "transparent"
-      anchors { top: true; bottom: true; left: true; right: true }
-      exclusionMode: ExclusionMode.Ignore
-      WlrLayershell.namespace: "omarchy-background"
-      WlrLayershell.layer: WlrLayer.Bottom
-      WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
       DesktopClicks { service: root }
     }

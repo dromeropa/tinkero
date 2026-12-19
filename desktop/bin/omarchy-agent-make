@@ -1,26 +1,24 @@
 #!/bin/bash
 
 # omarchy:summary=Have an agent make a new theme or plugin
-# omarchy:args=[--agent <id> | --provider <id>] <theme|plugin>
+# omarchy:args=[--agent <id>] <theme|plugin>
 # omarchy:examples=omarchy agent make theme | omarchy agent make --agent claude plugin
 
 # A few ways into making Omarchy your own, shared by the agents panel's starter
-# tiles and the make icons on each of its lines. The task goes to the default agent, or to the agent
-# or provider named first.
+# tiles and the make icons on each of its lines. The task goes to the default agent, or to the
+# agent named first.
 
 target=()
-case "${1:-}" in
---agent | --provider)
-  target=("$1" "${2:?$1 needs a value}")
+if [[ ${1:-} == "--agent" ]]; then
+  target=(--agent "${2:?--agent needs an agent id}")
   shift 2
-  ;;
-esac
+fi
 
 case "${1:-}" in
 theme) prompt="Make me a new Omarchy theme. Ask me what look or inspiration I have in mind, then build it following the omarchy-make-theme skill and switch to it." ;;
 plugin) prompt="Make me a new Omarchy shell plugin. Ask me what I'd like it to do, then build it following the omarchy-make-plugin skill and enable it." ;;
 *)
-  echo "Usage: omarchy-agent-make [--agent <id> | --provider <id>] <theme|plugin>" >&2
+  echo "Usage: omarchy-agent-make [--agent <id>] <theme|plugin>" >&2
   exit 1
   ;;
 esac

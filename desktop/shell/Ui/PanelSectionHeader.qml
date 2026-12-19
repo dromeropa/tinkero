@@ -2,9 +2,9 @@ import QtQuick
 import qs.Commons
 import qs.Commons as Commons
 
-// Small-caps-style label that introduces a panel section ("DNS provider",
-// "Wi-Fi networks", "Output device", "Paired devices"). Sits between a
-// PanelSeparator and the content rows.
+// Small-caps-style label that introduces a panel section ("Wi-Fi networks",
+// "Output device", "Paired devices"). Sits between a PanelSeparator and the
+// content rows.
 Text {
   id: root
 

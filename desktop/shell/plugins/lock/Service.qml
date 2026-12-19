@@ -52,14 +52,12 @@ Item {
   property string failureMessage: ""
   property int failedAttempts: 0
   property string backgroundPath: ""
-  property string videoPosterPath: ""
   property int backgroundVersion: 0
   // The wallpaper file's mtime and size. The lock caches its wallpaper by
   // version, so a file overwritten in place must bump the version too.
   property string backgroundSignature: ""
   property string lastEvent: "init"
   property string lastEventAt: ""
-  readonly property bool videoBackground: Util.isVideoPath(backgroundPath)
   property bool strandedLock: false
   property bool strandedLockResolved: false
 
@@ -149,16 +147,6 @@ Item {
 
   function refreshBackground() {
     if (!readlinkProc.running) readlinkProc.running = true
-  }
-
-  function refreshPoster() {
-    if (!root.videoBackground) {
-      root.videoPosterPath = ""
-      return
-    }
-    if (posterProc.running) return
-    posterProc.sourcePath = root.backgroundPath
-    posterProc.running = true
   }
 
   function refreshFingerprintStatus() {
@@ -536,7 +524,6 @@ Item {
         anchors.fill: parent
         readonly property var wallpaperRequest: root.lockWallpaperRequest(lockSurface.screen, width, height)
         backgroundPath: root.backgroundPath
-        videoPosterPath: root.videoPosterPath
         backgroundVersion: wallpaperRequest.version
         backgroundVersionPrefix: wallpaperRequest.versionPrefix
         wallpaperDecodeSize: Qt.size(wallpaperRequest.width, wallpaperRequest.height)
@@ -575,7 +562,6 @@ Item {
       anchors.fill: parent
       readonly property var wallpaperRequest: root.lockWallpaperRequest(previewWindow.screen, width, height)
       backgroundPath: root.backgroundPath
-      videoPosterPath: root.videoPosterPath
       backgroundVersion: wallpaperRequest.version
       backgroundVersionPrefix: wallpaperRequest.versionPrefix
       wallpaperDecodeSize: Qt.size(wallpaperRequest.width, wallpaperRequest.height)
@@ -646,16 +632,15 @@ Item {
   // The desktop background service already decodes and caches still wallpapers
   // per output at physical screen size. Sharing that cache entry per output
   // avoids decoding the wallpaper twice at startup and on theme changes, and
-  // avoids holding a second copy in RAM. Video posters, in-place overwrites,
+  // avoids holding a second copy in RAM. In-place overwrites,
   // outputs without a desktop panel, and sessions without the background
   // service keep the hidden preload so suspend-after-lock still draws frame 1.
   readonly property var backgroundService: {
     var _ = root.shell ? root.shell.services : null
     return root.shell ? root.shell.serviceFor("omarchy.background") : null
   }
-  readonly property string lockWallpaperPath: videoBackground ? videoPosterPath : backgroundPath
-  readonly property string lockWallpaperUrl: lockWallpaperPath && !Util.isVideoPath(lockWallpaperPath)
-    ? Util.fileUrl(lockWallpaperPath) + "?lockv=" + backgroundVersion
+  readonly property string lockWallpaperUrl: backgroundPath
+    ? Util.fileUrl(backgroundPath) + "?lockv=" + backgroundVersion
     : ""
 
   Connections {
@@ -666,13 +651,13 @@ Item {
   }
 
   function desktopStillEntry(screen) {
-    if (!screen || videoBackground || !backgroundPath) return null
+    if (!screen || !backgroundPath) return null
     if (!backgroundService || typeof backgroundService.stillCacheEntry !== "function") return null
     return backgroundService.stillCacheEntry(screen, backgroundPath, backgroundSignature)
   }
 
   function desktopStillPending(screen) {
-    if (!screen || lockRequested || videoBackground || !backgroundPath) return false
+    if (!screen || lockRequested || !backgroundPath) return false
     if (!backgroundService || typeof backgroundService.stillPending !== "function") return false
     if (readlinkProc.running) return true
     return backgroundService.stillPending(screen, backgroundPath, backgroundSignature)
@@ -781,7 +766,6 @@ Item {
         var next = String(lines[0] || "").trim()
         var signature = String(lines[1] || "").trim()
         if (next !== root.backgroundPath) {
-          root.videoPosterPath = ""
           root.backgroundPath = next
           root.backgroundSignature = signature
           root.backgroundVersion += 1
@@ -789,21 +773,6 @@ Item {
           root.backgroundSignature = signature
           root.backgroundVersion += 1
         }
-        root.refreshPoster()
-      }
-    }
-  }
-
-  Process {
-    id: posterProc
-    property string sourcePath: ""
-    command: ["bash", Quickshell.env("OMARCHY_PATH") + "/shell/plugins/lock/poster.sh", sourcePath]
-    stdout: StdioCollector { id: posterOutput; waitForEnd: true }
-    onExited: function(exitCode) {
-      if (sourcePath !== root.backgroundPath) {
-        root.refreshPoster()
-      } else {
-        root.videoPosterPath = exitCode === 0 ? String(posterOutput.text || "").trim() : ""
       }
     }
   }
