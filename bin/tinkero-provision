@@ -157,7 +157,6 @@ collect_sources() {
   [[ -f $OMARCHY_PATH/default/hypr/toggles/flags.lua ]] && add_source "$state_home/omarchy/toggles/hypr/flags.lua" "$OMARCHY_PATH/default/hypr/toggles/flags.lua"
   for f in "$OMARCHY_PATH"/applications/*.desktop; do
     [[ -f $f ]] || continue
-    grep -qE '^Exec=(omarchy-launch-webapp|omarchy-webapp-handler-)' "$f" && continue   # web apps: a non-goal, and GNOME would list them
     add_source "$data_home/applications/$(basename "$f")" "$f"
   done
   render_xcompose
@@ -277,11 +276,10 @@ run_step() {
   if ( "$@" ) >> "$log" 2>&1; then say "step $name: ok"
   else FAILED+=("$name"); say "step $name: failed (see $log)"; fi
 }
-# step_skills: upstream's loop, omarchy-provision-user:87-103 at v4.0.4, verbatim. Every skill
-# directory is linked, so a skill a later tag adds is linked by the next run.
+# step_skills: every skill directory is linked for each agent that reads its own folder, so a skill a later tag adds is linked by the next run.
 step_skills() {
-  local skill name profile
-  mkdir -p ~/.agents/skills ~/.claude/skills ~/.codex/skills ~/.pi/agent/skills ~/.hermes/skills || return 1
+  local skill name
+  mkdir -p ~/.agents/skills ~/.claude/skills ~/.codex/skills ~/.pi/agent/skills || return 1
   for skill in "$OMARCHY_PATH"/default/agents/skills/*/; do
     skill=${skill%/}
     name=${skill##*/}
@@ -289,14 +287,6 @@ step_skills() {
     ln -sfn "$skill" ~/.claude/skills/"$name" || return 1
     ln -sfn "$skill" ~/.codex/skills/"$name" || return 1
     ln -sfn "$skill" ~/.pi/agent/skills/"$name" || return 1
-    ln -sfn "$skill" ~/.hermes/skills/"$name" || return 1
-    if [[ -d ~/.hermes/profiles ]]; then
-      for profile in ~/.hermes/profiles/*/; do
-        [[ -d $profile ]] || continue
-        mkdir -p "$profile/skills" || return 1
-        ln -sfn "$skill" "$profile/skills/$name" || return 1
-      done
-    fi
   done
 }
 # step_theme: the first theme. Outside a Tinkero session there is no shell to talk to, so

@@ -649,38 +649,6 @@ prioritize_entries() {
 
 # Drop repeated records while keeping the order Hyprland reported them in, so
 # the chord a user declared first is the one that leads a merged entry.
-# The bindings describe themselves in English; show the descriptions in the
-# Omarchy language from default/i18n/<code>/keybindings.json. One with a
-# number in it ("Switch to workspace 3") matches its catalog pattern
-# ("Switch to workspace %1"). A description the catalog doesn't know, like
-# one a user wrote, shows as written. Runs after the English ordering, and
-# only touches the text after the arrow, so columns and dispatch hold.
-translate_binding_records() {
-  local language catalog
-  language=$(omarchy-language 2>/dev/null) || language=en
-  catalog=$OMARCHY_PATH/default/i18n/$language/keybindings.json
-  if [[ $language == "en" || ! -f $catalog ]]; then
-    cat
-    return
-  fi
-
-  jq -R -r --slurpfile catalog "$catalog" '
-    $catalog[0] as $strings
-    | split("\t") as $fields
-    | ($fields[0] | split(" → ")) as $parts
-    | if ($parts | length) < 2 then . else
-        ($parts[1:] | join(" → ")) as $action
-        | [$action | scan("[0-9]+")] as $numbers
-        | (reduce range(0; $numbers | length) as $i ($action; sub("(?<![%0-9])[0-9]+"; "%\($i + 1)"))) as $pattern
-        | ($strings[$action] // (if ($numbers | length) > 0 then $strings[$pattern] else null end)) as $found
-        | if ($found | type) != "string" or $found == "" then . else
-            (reduce range(0; $numbers | length) as $i ($found; gsub("%\($i + 1)"; $numbers[$i]))) as $shown
-            | ([$parts[0] + " → " + $shown] + $fields[1:]) | join("\t")
-          end
-      end
-  '
-}
-
 dedupe_binding_records() {
   awk '!seen[$0]++'
 }
@@ -698,8 +666,7 @@ output_binding_records_uncached() {
     dedupe_binding_records |
     parse_keycodes |
     parse_binding_records |
-    prioritize_entries |
-    translate_binding_records
+    prioritize_entries
 
   # Fail when Hyprland reported no binds so the fallout of a broken hyprctl
   # is never cached.
@@ -707,8 +674,7 @@ output_binding_records_uncached() {
 }
 
 keybindings_cache_key() {
-  local lang hash _ batch f
-  lang=$(omarchy-language 2>/dev/null) || lang=""
+  local hash _ batch f
 
   # Fetch all Hyprland state in one batched IPC call (falls back to separate
   # calls for older Hyprland or test stubs that don't handle --batch).
@@ -717,8 +683,6 @@ keybindings_cache_key() {
   read -r hash _ < <(
     {
       printf 'v23\n'
-      printf '%s\n' "$lang"
-      [[ -n $lang ]] && cat "$OMARCHY_PATH/default/i18n/$lang/keybindings.json" 2>/dev/null
       cat "$key_names_file" 2>/dev/null
       # Hyprland reports Lua binds only by an opaque dispatcher/number, so
       # editing a Lua bind's command leaves `hyprctl binds` unchanged. Hash the

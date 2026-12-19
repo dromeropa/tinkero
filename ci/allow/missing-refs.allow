@@ -1,13 +1,5 @@
 # Baseline written by './dev baseline'. Entries may only be removed, never added by hand.
 # Most are work owed by a later plan; a few are permanent (comment-only mentions). See the audit.
-usr/bin/omarchy-menu-keybindings:omarchy-language
-usr/bin/omarchy-network-captive-portal:omarchy-launch-webapp
-usr/bin/omarchy-notification-time:omarchy-language
-usr/bin/omarchy-system-lid-close:omarchy-setup-security-passwordless-login
-usr/bin/omarchy-system-sleep-lock:omarchy-setup-security-passwordless-login
-usr/bin/omarchy:omarchy-debug
-usr/bin/omarchy:omarchy-update
-usr/bin/tinkero-provision:omarchy-launch-webapp
 usr/share/omarchy/default/agents/skills/omarchy-diagnose-crash/SKILL.md:usr/share/omarchy/default/agents/skills/omarchy-contribute/SKILL.md
 usr/share/omarchy/default/agents/skills/omarchy-make-theme/SKILL.md:omarchy-theme-install
 usr/share/omarchy/default/agents/skills/omarchy/SKILL.md:omarchy-debug

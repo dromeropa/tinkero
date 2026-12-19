@@ -87,6 +87,35 @@ for p in $(jq -r '.[].packages[]' "$D/default/input-methods/presets.json"); do
   if grep -q "^$p"$'\tdnf\t' "$ROOT/distro/fedora/pkgmap.tsv"; then ok "setup-input: $p is on the name map"; else not_ok "setup-input: $p is on the name map"; fi
 done
 
+# --- names built at run time
+for f in "$R"/omarchy-agent-usage-*; do [[ ${f##*/} == *-update ]] || readers+="${f##*-} "; done
+assert_eq "$readers" "agy claude codex copilot cursor grok muse opencode qwen " "usage readers: those of the agents offered"
+backends=$(sed -nE 's/^if \[\[ \$backend != "([a-z]+)" \]\].*/\1/p' "$R/omarchy-default-dictation")
+assert_eq "$backends" "voxtype" "dictation: voxtype is the only backend"
+assert_file "$R/omarchy-dictation-voxtype" "dictation: and it has its command"
+verbs=$(sed -nE 's/^# omarchy:args=<([a-z|]+)>.*/\1/p' "$R/omarchy-menu-plugin")
+assert_contains "$verbs" "enable" "plugins: the menu's verbs are read"
+for v in ${verbs//|/ }; do assert_file "$R/omarchy-plugin-$v" "plugins: $v has its command"; done
+for k in touchpad touchscreen; do assert_file "$R/omarchy-hw-$k" "input devices: $k has its command"; done
+newhome; out=$(omarchy-bar defaults 2>&1); lacks "$out" "not found" "bar defaults: calls nothing that is missing"
+lacks "$(code "$R/omarchy-bar")" "omarchy-runs-" "bar: no service's command is built from its name"
+
+# --- root and the host
+writers=$(cd "$R" && grep -lE '^[^#]*(\b(tee|install|cp|mv|rm|ln|mkdir|sed -i)\b[^#]*/etc/|>[[:space:]]*"?/etc/|\b(elevate|sudo|pkexec|as_root) (authselect|systemctl))' -- * | sort | paste -sd' ')
+assert_eq "$writers" "omarchy-apply-lock omarchy-remove-security-fingerprint omarchy-setup-security-fingerprint" "only the lock and the fingerprint pair change /etc"
+assert_eq "$(code "$R/omarchy-apply-lock" | grep -oE '/(etc|usr/lib)/[A-Za-z0-9_./-]+' | sort -u | paste -sd' ')" \
+  "/etc/pam.d/omarchy-lock-fingerprint /etc/pam.d/system-auth" "apply-lock: names the fingerprint file it writes and the host's login it reads"
+assert_eq "$(grep -rhoE '/usr/lib/omarchy-[a-z-]+' "$D/bin" "$D/default" "$D/install" | sort -u)" "/usr/lib/omarchy-screensaver" "the screensaver is the only program under /usr/lib/omarchy-*"
+platform=$(cd "$R" && grep -l '/usr/share/omarchy-platform' -- * | paste -sd' ')
+assert_eq "$platform" "omarchy-brightness-display omarchy-hw-display omarchy-hw-fingerprint omarchy-menu-keybindings" "the commands that read /usr/share/omarchy-platform"
+if [[ -e /usr/share/omarchy-platform ]]; then ok "platform: skipped, the folder is on this host"; else
+  for c in "brightness-display --monitor DP-1" hw-display hw-fingerprint "menu-keybindings --print"; do
+    # shellcheck disable=SC2086  # a command and its arguments
+    out=$(OMARCHY_USB_DEVICES_PATH=$d/none omarchy-$c 2>&1); lacks "$out" "omarchy-platform" "platform: ${c%% *} works without the folder"
+  done
+fi
+if (($(find "$R" -type f | wc -l) <= 292)); then ok "desktop/bin holds at most 292 commands"; else not_ok "desktop/bin holds at most 292 commands"; fi
+
 # --- the lock screen's fingerprint file (patch 0011)
 lock=$(code "$R/omarchy-apply-lock")
 lacks "$lock" "omarchy-lock-password" "apply-lock: the password file is tinkero-pam-sync's"
@@ -178,5 +207,30 @@ done
 rm "$d/bin/omarchy-notification-send"
 newhome; CLIENTS='[{"address":"0x1","workspace":{"id":2},"tags":[]}]' omarchy-hyprland-window-minimize 0x1 >/dev/null 2>&1
 assert_contains "$(cat "$LOG")" 'special:minimized' "minimize: moves the window without a dock"
+
+# --- locking, time, keys, files, portal
+newhome; printf '#!/bin/bash\necho lock >> "$LOG"\n' > "$d/bin/omarchy-system-lock"; printf '#!/bin/bash\nexit 0\n' > "$d/bin/omarchy-hw-laptop-closed"; printf '#!/bin/bash\nexit 1\n' > "$d/bin/omarchy-hw-external-monitors"
+chmod +x "$d/bin"/omarchy-*; out=$(omarchy-system-lid-close 2>&1)
+assert_contains "$(cat "$LOG")" lock "lid close: locks"; lacks "$out" "not found" "lid close: calls nothing that is missing"
+rm "$d/bin"/omarchy-*
+printf '#!/bin/bash\necho "shell $*" >> "$LOG"; [[ $2 == status ]] && echo "{\\"secure\\":true}"; exit 0\n' > "$d/bin/omarchy-shell"; chmod +x "$d/bin/omarchy-shell"
+newhome; out=$(omarchy-system-sleep-lock 2000 2>&1); rc=$?
+assert_eq "$rc:$out" "0:" "sleep lock: succeeds once the shell is secure"; assert_contains "$(cat "$LOG")" "shell lock lock" "sleep lock: asks for the lock"
+rm "$d/bin/omarchy-shell"
+printf '#!/bin/bash\nprintf "%%s\\n" "$@" > "$HOME/note"\n' > "$d/bin/omarchy-notification-send"; chmod +x "$d/bin/omarchy-notification-send"
+newhome; out=$(LC_ALL=C omarchy-notification-time 2>&1); assert_eq "$out" "" "notification time: calls nothing that is missing"
+assert_contains "$(cat "$HOME/note" 2>/dev/null)" "$(LC_ALL=C date +%A)" "notification time: names the day"
+rm "$d/bin/omarchy-notification-send"
+newhome; out=$(omarchy-menu-keybindings --print 2>&1); lacks "$out" "not found" "keybindings menu: calls nothing that is missing"
+newhome; omarchy-launch-files >/dev/null 2>&1; omarchy-launch-files-cwd >/dev/null 2>&1
+assert_eq "$(grep -c '^uwsm-app -- nautilus --new-window' "$LOG")" 2 "files: GNOME Files, in a new window"
+printf '#!/bin/bash\necho "browser $*" >> "$LOG"; touch "$HOME/browsed"; exit "${BROWSER_RC:-0}"\n' > "$d/bin/omarchy-launch-browser"; chmod +x "$d/bin/omarchy-launch-browser"
+newhome; timeout 20 omarchy-network-captive-portal http://portal.test/ >/dev/null 2>&1; rc=$?
+assert_eq "$rc" 0 "captive portal: ends once online"; assert_contains "$(cat "$LOG")" "browser http://portal.test/" "captive portal: opens in the default browser"
+newhome; BROWSER_RC=1 timeout 20 omarchy-network-captive-portal http://portal.test/ >/dev/null 2>&1; rc=$?
+assert_eq "$rc" 1 "captive portal: without a browser it stops"
+rm "$d/bin/omarchy-launch-browser"
+for f in "$R"/omarchy-brightness-display "$D"/default/hypr/wide-gamut.lua; do [[ ! -f $f ]] || lacks "$(code "$f")" "apple" "no Apple hardware in ${f##*/}"; done
+assert_no_path "$D/etc/mise/conf.d/omarchy-tools.toml" "mise: only the file that ships is held"
 
 rm -rf "$d"; finish
