@@ -67,10 +67,13 @@
     "label": "Keybindings"
   },
   "learn.omarchy": {
-    "label": "Omarchy"
+    "label": "Tinkero"
   },
   "learn.hyprland": {
     "label": "Hyprland"
+  },
+  "learn.fedora": {
+    "label": "Fedora"
   },
   "learn.herdr-keybindings": {
     "label": "Herdr"
@@ -957,6 +960,9 @@
   "install.ai.cli.oh-my-pi": {
     "label": "Oh My Pi"
   },
+  "install.ai.cli.pi": {
+    "label": "Pi"
+  },
   "install.ai.cli.ori": {
     "label": "Ori"
   },
@@ -1419,7 +1425,7 @@
     "label": "Phoenix"
   },
   "update.omarchy": {
-    "label": "Omarchy"
+    "label": "Packages"
   },
   "update.channel": {
     "label": "Channel"

@@ -13,7 +13,7 @@ config="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/defaults/dictation"
 
 if (($# == 0)); then
   if [[ ! -s $config ]]; then
-    echo "No dictation backend configured. Select one in Setup > Defaults > Dictation." >&2
+    echo "No dictation backend configured. Select one with: omarchy default dictation voxtype" >&2
     exit 1
   fi
   read -r backend < "$config"

@@ -316,6 +316,7 @@ assert_eq "$(grep -c '^leaf audio-tuning' "$LOG")" 1 "session: the speaker tunin
 assert_contains "$(cat "$LOG")" "systemctl --user start omarchy-keep.service" "session: listed units are started"
 assert_contains "$out" "unit missing.service is not installed; skipped" "session: a missing unit is skipped and named"
 assert_eq "$(grep -c '^omarchy-notification-send' "$LOG")" 2 "session: the welcome and the agent invitation"
+assert_contains "$(cat "$LOG")" "--exec omarchy-shell omarchy.agents open" "session: the invitation opens the agents panel"
 assert_eq "$(grep -c '^omarchy-notification-wait' "$LOG")" 1 "session: after waiting for the notification service"
 assert_eq "$(grep -c '^omarchy-theme-set' "$LOG")" 0 "session: no second theme application when the first was in-session"
 assert_contains "$out" "bashrc: the guarded line is not in" "session: the bashrc line is never appended at session start"

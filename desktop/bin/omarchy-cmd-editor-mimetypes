@@ -8,7 +8,7 @@ set -euo pipefail
 
 # Points each type omarchy-launch-editor.desktop declares at that handler, in
 # the user's ~/.config/mimeapps.list, so every app opens text files in the
-# editor picked under Setup > Default > Editor. --unless-chosen leaves a type
+# editor picked under Setup > Defaults > Editor. --unless-chosen leaves a type
 # alone when the user picked an app for it themselves, keeping only Omarchy's
 # own past defaults (Neovim, then Plain) to replace.
 

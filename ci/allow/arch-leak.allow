@@ -4,5 +4,4 @@ usr/share/omarchy/default/agents/skills/omarchy-diagnose-crash/SKILL.md
 usr/share/omarchy/default/agents/skills/omarchy/hooks.md
 usr/share/omarchy/default/agents/skills/omarchy/system.md
 usr/share/omarchy/default/fonts/omarchy/README.md   # permanent: an AUR address, the source of an icon
-usr/share/omarchy/default/i18n/en/cli.json
 usr/share/omarchy/default/omarchy/launcher.hides   # permanent: a launcher name to hide, calls nothing
