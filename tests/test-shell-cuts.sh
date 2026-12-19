@@ -107,6 +107,10 @@ echo one > "$d/home/.local/state/omarchy/background-intro.session-id"
 assert_eq "$(covers HYPRLAND_INSTANCE_SIGNATURE=one)" 0 "startup: a restart in the marked session is not"
 assert_eq "$(covers HYPRLAND_INSTANCE_SIGNATURE=two)" 1 "startup: the next session is covered again"
 
+# without the mark every restart would be covered again: the startup's end writes it, and nothing else
+assert_contains "$(sed -n '/^  function endStartup() {/,/^  }/p' "$S/services/BackgroundIntro.qml")" 'sessionMarker.setText(sessionId + "\n")' "startup: its end marks the session"
+assert_eq "$(grep -rnE 'sessionMarker\.(setText|setData)|>.*session_marker' "$S" "$D/bin" | wc -l)" 1 "startup: and nothing else writes the marker"
+
 lacks "$(cat "$S/startup-cover.qml" "$S/services/BackgroundIntro.qml" "$S/shell.qml")" 'omarchy-splash|default/splash|STARTUP_COVER_IMAGE|[tT]hemeIntro|"owe"' "startup: no boot splash, setup picture, theme intro or video renderer"
 lacks "$(cat "$S/plugins/polkit/PolkitAgent.qml")" '[dD]rive|udisksctl' "polkit: no card for encrypted drives"
 
