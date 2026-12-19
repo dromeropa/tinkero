@@ -14,6 +14,3 @@ Type=simple
 ExecStart=/usr/bin/omarchy-crash-watch
 Restart=always
 RestartSec=5
-
-[Install]
-WantedBy=graphical-session.target

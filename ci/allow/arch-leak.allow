@@ -1,8 +1,14 @@
 # Baseline written by './dev baseline'. Entries may only be removed, never added by hand.
 # Most are work owed by a later plan; a few are permanent (comment-only mentions). See the audit.
-usr/bin/omarchy-default-agent   # comment only, permanent
-usr/bin/omarchy-install-openclaw-cli   # comment only, permanent
-usr/share/omarchy/default/agents/skills/omarchy/hooks.md   # comment only, permanent
-usr/share/omarchy/default/fonts/omarchy/README.md   # comment only, permanent
-usr/share/omarchy/default/hypr/input.lua   # comment only, permanent
-usr/share/omarchy/default/omarchy/launcher.hides   # comment only, permanent
+usr/bin/omarchy-agent-account-add
+usr/bin/omarchy-remove-launcher-entry
+usr/share/omarchy/config/herdr/config.toml
+usr/share/omarchy/default/agents/skills/omarchy-diagnose-crash/SKILL.md
+usr/share/omarchy/default/agents/skills/omarchy/hooks.md
+usr/share/omarchy/default/agents/skills/omarchy/system.md
+usr/share/omarchy/default/fonts/omarchy/README.md   # permanent: an AUR address, the source of an icon
+usr/share/omarchy/default/hypr/input.lua   # permanent: comment only
+usr/share/omarchy/default/i18n/en/cli.json
+usr/share/omarchy/default/omarchy/launcher.hides   # permanent: a launcher name to hide, calls nothing
+usr/share/omarchy/shell/plugins/menu/Menu.qml
+usr/share/omarchy/shell/plugins/menu/MenuModel.js

@@ -10,7 +10,7 @@ set -euo pipefail
 copr=${TINKERO_COPR:-dromero/tinkero}
 # The release workflow rewrites these two when it attaches the script to a release (design 2E,
 # D7): the git ref the script belongs to, and the Fedora release its lock names. tests/test-install.sh
-# fails when TINKERO_FEDORA differs from upstream.lock. TINKERO_FEDORA is the pin, not an
+# fails when TINKERO_FEDORA differs from versions.lock. TINKERO_FEDORA is the pin, not an
 # environment seam: a stray TINKERO_FEDORA already set in the caller's environment must not
 # silently override it (preflight warns and uses the pin instead).
 TINKERO_REF=${TINKERO_REF:-master}

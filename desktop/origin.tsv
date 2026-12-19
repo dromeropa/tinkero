@@ -162,6 +162,8 @@ bin/omarchy-input-method	bin/omarchy-input-method	v4.6.1	dc0836bc3bd1768dfe4096d
 bin/omarchy-launch-about	bin/omarchy-launch-about	v4.6.1	38c526f146fe4253d25cdf0f74d269f39d802bcc61e1d13bb2623418a9a2484f
 bin/omarchy-launch-browser	bin/omarchy-launch-browser	v4.6.1	9e2383e33fbc56df8ffe7343a21be1d8676c885626627e7f911ca5bac9086184
 bin/omarchy-launch-editor	bin/omarchy-launch-editor	v4.6.1	37f34aea7325a09660043e6e7de95943cd90f8a0dac94ccb88a74b968e7c2386
+bin/omarchy-launch-files	bin/omarchy-launch-files	v4.6.1	427071fd3404de2cc36e0087496da1f222872714c9de0470c5591098cc9c39c9
+bin/omarchy-launch-files-cwd	bin/omarchy-launch-files-cwd	v4.6.1	41a337a28ba7a7c010c18313d3193c668428de1f62225f2591d1b782e5acee75
 bin/omarchy-launch-floating-terminal-with-presentation	bin/omarchy-launch-floating-terminal-with-presentation	v4.6.1	c37cf2c3cef2b5a72d09dc67480249940fc4f904483b61cd6c4f6642a5e6eb4e
 bin/omarchy-launch-or-focus	bin/omarchy-launch-or-focus	v4.6.1	fe041516abf757f5d7e4a6f3329f2b6774a41bd57b57325d9ab23898e926d353
 bin/omarchy-launch-or-focus-tui	bin/omarchy-launch-or-focus-tui	v4.6.1	b6a70e1b591285a25e660dad45302eea39a98bbfbdb67ad9536956cb2fd58e68
@@ -169,6 +171,7 @@ bin/omarchy-launch-screensaver	bin/omarchy-launch-screensaver	v4.6.1	115d3335754
 bin/omarchy-launch-shell	bin/omarchy-launch-shell	v4.6.1	bfdb6eef84bd404a3c9586ed8a45199dff02f2b7c7ce4be5102bb55284f53f56
 bin/omarchy-launch-terminal	bin/omarchy-launch-terminal	v4.6.1	be52ffaee71aba42be8ee5d4d978559f8c349e34cfc81233e97df2c9f4bf8fb8
 bin/omarchy-launch-terminal-herdr	bin/omarchy-launch-terminal-herdr	v4.6.1	bdac07c1911f49d417e193625afb0b62139d4002f5eb8fe2857a309c08972e25
+bin/omarchy-launch-terminal-tmux	bin/omarchy-launch-terminal-tmux	v4.6.1	a677848fdd80a5b06fcd3364e086cb50c21f0a75453e15416259366319522803
 bin/omarchy-launch-tui	bin/omarchy-launch-tui	v4.6.1	2c92e6fd781f211804951cfb0b7262c5e81b79b3aeb66a790b30b5fe09b9a4cd
 bin/omarchy-menu	bin/omarchy-menu	v4.6.1	0fab971881766098f2ced0aed0317e401219ec77ee9c43c33cc2ce66278a9a50
 bin/omarchy-menu-emoji	bin/omarchy-menu-emoji	v4.6.1	9ca9274e98111b2864ff400791e1ab34e4115c46fc3f9a819a87d9f72994e81d
@@ -278,6 +281,7 @@ bin/omarchy-toggle-animations	bin/omarchy-toggle-animations	v4.6.1	35222e57ed55c
 bin/omarchy-toggle-bar	bin/omarchy-toggle-bar	v4.6.1	936660563a3f853eb8aa6094ae45c7a4800024226465393d5c1848319fd31e30
 bin/omarchy-toggle-crash-capture	bin/omarchy-toggle-crash-capture	v4.6.1	673b86c866c60bcb182ee0b03b74747beb55fda2cf1f42dc182f4dd8ccb9ad93
 bin/omarchy-toggle-enabled	bin/omarchy-toggle-enabled	v4.6.1	5f5b2797e2f5912f0c5e19f02ede429fdc2952dbf3f3d0c31f1d6e2964006988
+bin/omarchy-toggle-fullscreen-desktop	bin/omarchy-toggle-fullscreen-desktop	v4.6.1	b1e84568b9e0cc6fa2401046e86f67d2f378534378faf84272b9762f2c97e98c
 bin/omarchy-toggle-idle	bin/omarchy-toggle-idle	v4.6.1	69afeddb67a4089504730d427f96de72200efa386923dd6c229d4d5059f75d02
 bin/omarchy-toggle-input-device	bin/omarchy-toggle-input-device	v4.6.1	8dae1533f5ccacd7857a5a3cca1421eb3126601621dc6dd8bbd8b3445bb1ad1f
 bin/omarchy-toggle-nightlight	bin/omarchy-toggle-nightlight	v4.6.1	a85bfb9279e5a00067d1d292aef2cb7dd8b3d8f0a047a29a6113881020831d62

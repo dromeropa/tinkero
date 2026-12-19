@@ -1,17 +1,17 @@
 #!/bin/bash
-# The Fedora replacement wrappers, run against stub package tools on PATH.
+# The commands in desktop/bin that Tinkero wrote for Fedora, run against stub package tools on PATH.
 # Each stub appends its argv to $LOG; rpm/flatpak answer from files the test writes.
 source "$(dirname "$0")/lib.sh"
 d=$(mktmp); mkdir -p "$d/bin"; export LOG=$d/log
 export TINKERO_PKG_LIB=$ROOT/distro/fedora/lib/pkg.sh TINKERO_PKGMAP=$d/map TINKERO_EUID=1000
 printf 'foot\tdnf\tfoot\nvim\tdnf\tvim-enhanced\nsignal-desktop\tflatpak\torg.signal.Signal\nopenclaw\tnone\t-\n' > "$d/map"
-# rpm -q NAME: installed if NAME is listed in $d/rpms; rpm -qa --qf: print $d/rpms lines
+# rpm -q NAME: installed if NAME is listed in $d/rpms; rpm -qa --qf: print its lines
 cat > "$d/bin/rpm" <<'S'
 #!/bin/bash
 echo "rpm $*" >> "$LOG"
 case $1 in
   -q) grep -qx "$2" "${RPMS}" ;;
-  -qa) [[ ${3:-} == *INSTALLTIME* ]] && printf '1700000000\n1800000000\n' || cat "${RPMS}" ;;
+  -qa) cat "${RPMS}" ;;
 esac
 S
 cat > "$d/bin/flatpak" <<'S'
@@ -32,7 +32,7 @@ printf '#!/bin/bash\necho "dnf $*" >> "$LOG"\n' > "$d/bin/dnf"
 chmod +x "$d/bin"/*
 export PATH=$d/bin:$PATH RPMS=$d/rpms FLATPAKS=$d/flatpaks REMOTES=$d/remotes
 printf 'foot\n' > "$RPMS"; : > "$FLATPAKS"; printf 'fedora\nflathub\n' > "$REMOTES"
-R=$ROOT/distro/fedora/replacements
+R=$ROOT/desktop/bin
 
 # present / missing
 "$R/omarchy-pkg-present" foot;        assert_eq "$?" 0 "present: mapped and installed"
@@ -81,27 +81,6 @@ assert_eq "$rc" 0 "drop: succeeds"
 assert_contains "$(cat "$LOG")" "pkexec dnf remove -y foot" "drop: removes only installed dnf targets"
 assert_contains "$(cat "$LOG")" "flatpak uninstall -y org.signal.Signal" "drop: uninstalls installed flatpaks"
 if grep "dnf remove" "$LOG" | grep -q vim-enhanced; then not_ok "drop: skips names that are not installed"; else ok "drop: skips names that are not installed"; fi
-
-# the stubs and one-liners
-"$R/omarchy-pkg-aur-accessible";      assert_eq "$?" 1 "aur-accessible: false"
-"$R/omarchy-pkg-aur-add" x 2>/dev/null; assert_eq "$?" 1 "aur-add: fails"
-"$R/omarchy-update-available";        assert_eq "$?" 1 "update-available: nothing to announce"
-assert_eq "$("$R/omarchy-channel-current")" tinkero "channel-current"
-assert_eq "$("$R/omarchy-version-channel")" tinkero "version-channel"
-"$R/omarchy-channel-set" edge 2>/dev/null; assert_eq "$?" 1 "channel-set: refuses"
-"$R/omarchy-hibernation-available";   assert_eq "$?" 1 "hibernation-available: false"
-assert_eq "$(TZ=UTC "$R/omarchy-version-pkgs")" "2027-01-15 08:00" "version-pkgs: newest rpm install time"
-
-# provisioning wrappers (plan 2E): exec tinkero-provision, flags passed through
-# shellcheck disable=SC2016  # the $* below belongs to the stub script being written, not to this shell
-cat > "$d/bin/tinkero-provision" <<'S'
-#!/bin/bash
-echo "tinkero-provision${*:+ $*}" >> "$LOG"
-S
-chmod +x "$d/bin/tinkero-provision"
-: > "$LOG"; "$R/omarchy-provision-first-run"; assert_eq "$(cat "$LOG")" "tinkero-provision --session" "first-run: session mode"
-: > "$LOG"; "$R/omarchy-provision-first-run" --force; assert_eq "$(cat "$LOG")" "tinkero-provision --session --force" "first-run: --force passes through"
-: > "$LOG"; "$R/omarchy-provision-user"; assert_eq "$(cat "$LOG")" "tinkero-provision" "provision-user: a plain provision"
 
 # fingerprint setup/remove (plan 2F): the hardware check, fprintd and authselect on PATH,
 # argv logged the same way as the package tool stubs above; exit codes come from files so a

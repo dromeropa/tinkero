@@ -7,8 +7,10 @@
 #               with omarchy replaced by tinkero; then the source is deleted
 #   delete      the file is removed
 #   review      nobody has looked at it yet: the build stops (branding/contact-sheet helps)
-# Every file under themes/*/backgrounds/ needs a row and every row needs a file. Every problem
-# is listed before anything is written. Needs ImageMagick (magick).
+# Every file under themes/*/backgrounds/ needs a row and every row needs a file; but a tree with no
+# wallpaper at all (desktop/, whose pictures upstream ships apart) is not held to the rows. A theme
+# left without a picture gets the wordmark in its colours, as backgrounds/tinkero.png. Every
+# problem is listed before anything is written. Needs ImageMagick (magick).
 set -euo pipefail
 export LC_ALL=C
 [[ $# -eq 3 ]] || { echo "usage: render-wallpapers TREE IMAGES.tsv WORDMARK.svg" >&2; exit 2; }
@@ -19,8 +21,10 @@ die() { echo "render-wallpapers: $*" >&2; exit 1; }
 [[ -r $wordmark ]] || die "cannot read $wordmark"
 command -v magick >/dev/null || die "ImageMagick (magick) is required"
 fraction=${TINKERO_MARK_FRACTION:-41}   # wordmark width as a percentage of the canvas width; upstream's flat wallpapers measure 41
+size=${TINKERO_WALLPAPER_SIZE:-3840x2160}   # of a picture for a theme that has none; the tests render small ones
+[[ $size =~ ^[1-9][0-9]*x[1-9][0-9]*$ ]] || die "TINKERO_WALLPAPER_SIZE must be WIDTHxHEIGHT: $size"
 
-declare -A verdict=() sha=() accent=() bg=() present=()
+declare -A verdict=() sha=() accent=() bg=() present=() has_picture=()
 n=0
 while IFS=$'\t' read -r p h v; do
   n=$((n + 1))
@@ -33,47 +37,66 @@ done < "$images"
 
 # color FILE KEY: the six-digit hex value of KEY in a colors.toml, lowercased; empty when absent
 color() { sed -nE "s/^$2[[:space:]]*=[[:space:]]*\"(#[0-9A-Fa-f]{6})\".*/\1/p" "$1" | head -n1 | tr '[:upper:]' '[:lower:]'; }
+# need_colors THEME WHY: read the theme's two colours into accent[] and bg[], or note the problem
+need_colors() {
+  local toml=$tree/themes/$1/colors.toml
+  if [[ ! -f $toml ]]; then problems+="  no colors.toml for the theme of $2"$'\n'; return; fi
+  accent[$1]=$(color "$toml" accent); bg[$1]=$(color "$toml" background)
+  [[ -n ${accent[$1]} ]] || problems+="  themes/$1/colors.toml: no 6-digit hex 'accent' (needed for $2)"$'\n'
+  [[ -n ${bg[$1]} ]] || problems+="  themes/$1/colors.toml: no 6-digit hex 'background' (needed for $2)"$'\n'
+}
+# wordmark THEME WIDTH HEIGHT OUT: WORDMARK in the theme's accent, centred on its background
+wordmark() {
+  local svg; svg=$(mktemp --suffix=.svg)
+  sed "s/currentColor/${accent[$1]}/g" "$wordmark" > "$svg"
+  # -background fills the SVG canvas and the -extent padding; -alpha remove is a guard that
+  # flattens onto that background before PNG24 encoding so the result does not depend on how
+  # the SVG delegate fills the canvas
+  magick -background "${bg[$1]}" -density 300 "$svg" -resize "$(($2 * fraction / 100))x" \
+    -gravity center -extent "${2}x$3" -alpha remove -strip "PNG24:$4"
+  rm -f -- "$svg"
+}
 
 problems=""
 while IFS= read -r f; do
-  rel=${f#"$tree"/}; present[$rel]=1
+  rel=${f#"$tree"/}; present[$rel]=1; theme=${rel#themes/}; theme=${theme%%/*}
   if [[ -z ${verdict[$rel]:-} ]]; then problems+="  no row (run branding/inventory-images, then look at it): $rel"$'\n'; continue; fi
   [[ $(sha256sum "$f" | cut -d' ' -f1) == "${sha[$rel]}" ]] || problems+="  changed since it was reviewed (run branding/inventory-images, then look at it): $rel"$'\n'
   [[ ${verdict[$rel]} == review ]] && problems+="  not reviewed yet: $rel"$'\n'
+  [[ ${verdict[$rel]} == delete ]] || has_picture[$theme]=1
   if [[ ${verdict[$rel]} == regenerate ]]; then
     [[ ${rel##*/} == *omarchy* ]] || problems+="  regenerate needs 'omarchy' in the name to derive the output name: $rel"$'\n'
-    theme=${rel#themes/}; theme=${theme%%/*}; toml=$tree/themes/$theme/colors.toml
-    if [[ -f $toml ]]; then
-      accent[$rel]=$(color "$toml" accent); bg[$rel]=$(color "$toml" background)
-      [[ -n ${accent[$rel]} ]] || problems+="  themes/$theme/colors.toml: no 6-digit hex 'accent' (needed for $rel)"$'\n'
-      [[ -n ${bg[$rel]} ]] || problems+="  themes/$theme/colors.toml: no 6-digit hex 'background' (needed for $rel)"$'\n'
-    else
-      problems+="  no colors.toml for the theme of $rel"$'\n'
-    fi
+    need_colors "$theme" "$rel"
   fi
 done < <(find "$tree/themes" -path '*/backgrounds/*' -type f | sort)
-for p in "${!verdict[@]}"; do [[ -n ${present[$p]:-} ]] || problems+="  row without a file (remove the row): $p"$'\n'; done
+if (( ${#present[@]} )); then
+  for p in "${!verdict[@]}"; do [[ -n ${present[$p]:-} ]] || problems+="  row without a file (remove the row): $p"$'\n'; done
+fi
+bare=()
+for dir in "$tree"/themes/*/; do
+  theme=$(basename "$dir")
+  [[ -n ${has_picture[$theme]:-} ]] && continue
+  bare+=("$theme"); need_colors "$theme" "its wordmark wallpaper"
+done
 [[ -z $problems ]] || { echo "render-wallpapers: nothing written:" >&2; printf '%s' "$problems" >&2; exit 1; }
 
 kept=0; rendered=0; deleted=0
 while IFS= read -r p; do
+  [[ -n $p ]] || continue   # no picture at all: one empty line
   f=$tree/$p
   case ${verdict[$p]} in
     keep) kept=$((kept + 1)) ;;
     delete) rm -f -- "$f"; deleted=$((deleted + 1)) ;;
     regenerate)
-      dir=${p%/*}; base=${p##*/}
-      out=$tree/$dir/${base//omarchy/tinkero}
+      theme=${p#themes/}; base=${p##*/}
       read -r w h < <(magick identify -format '%w %h\n' "$f")
-      tmp=$(mktemp --suffix=.svg)
-      sed "s/currentColor/${accent[$p]}/g" "$wordmark" > "$tmp"
-      # -background fills the SVG canvas and the -extent padding; -alpha remove is a guard that
-      # flattens onto that background before PNG24 encoding so the result does not depend on how
-      # the SVG delegate fills the canvas
-      magick -background "${bg[$p]}" -density 300 "$tmp" -resize "$((w * fraction / 100))x" \
-        -gravity center -extent "${w}x${h}" -alpha remove -strip "PNG24:$out"
-      rm -f -- "$tmp" "$f"
+      wordmark "${theme%%/*}" "$w" "$h" "$tree/${p%/*}/${base//omarchy/tinkero}"
+      rm -f -- "$f"
       rendered=$((rendered + 1)) ;;
   esac
-done < <(printf '%s\n' "${!verdict[@]}" | sort)
-echo "render-wallpapers: $((kept + rendered + deleted)) wallpapers: $kept kept, $rendered regenerated, $deleted deleted"
+done < <(printf '%s\n' "${!present[@]}" | sort)
+for theme in "${bare[@]}"; do
+  mkdir -p "$tree/themes/$theme/backgrounds"
+  wordmark "$theme" "${size%x*}" "${size#*x}" "$tree/themes/$theme/backgrounds/tinkero.png"
+done
+echo "render-wallpapers: $((kept + rendered + deleted)) wallpapers: $kept kept, $rendered regenerated, $deleted deleted; ${#bare[@]} theme(s) without a picture got a wordmark"

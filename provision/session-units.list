@@ -10,3 +10,5 @@ tinkero-inhibit-power-key.service
 # file always installed by the package; gated by ConditionPathExists on the tuning config
 # `omarchy-audio-tuning on` writes only on the laptops it matches (design D4, issue #34)
 omarchy-speaker-tuning.service
+# starts Fedora's oo7-daemon, which GNOME starts through its own target; does nothing without oo7
+tinkero-keyring.service

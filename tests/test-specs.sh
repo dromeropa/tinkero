@@ -29,7 +29,7 @@ done
 ok "per-spec checks ran"
 in_order() { printf '%s\n' "${order[@]}" | grep -qx "$1"; }
 if in_order omasnap; then ok "omasnap is in build-order.txt"; else not_ok "omasnap is in build-order.txt"; fi
-# tinkero.spec.in still builds the 4.0.4 desktop; stage 2 of the Fedora 45 work puts it back
+# the desktop itself is not one of them: .copr/Makefile builds it from tinkero.spec.in
 for p in tensaku voxtype ttfx tinkero; do
   if in_order "$p"; then not_ok "$p is not in build-order.txt"; else ok "$p is not in build-order.txt"; fi
 done
@@ -38,7 +38,15 @@ assert_file "$D/srpm.sh" "srpm.sh present"; assert_file "$D/macros.hyprland" "hy
 assert_file "$D/herdr-libvt-only.patch" "herdr patch present"
 assert_file "$D/quickshell-pam-acct-mgmt.patch" "quickshell patch present"
 assert_contains "$(cat "$D/quickshell.spec")" "Patch0:             quickshell-pam-acct-mgmt.patch" "quickshell.spec applies the pam_acct_mgmt patch"
-lock=$ROOT/upstream.lock
+t=$(cat "$ROOT/tinkero.spec.in"); req=$(grep -E '^Requires:' <<<"$t" | tr ' ' '\n')
+if grep -qx omasnap <<<"$req"; then ok "tinkero requires omasnap"; else not_ok "tinkero requires omasnap"; fi
+# gnome-keyring takes the secrets service from oo7; tensaku and ttfx are not in the package set
+for p in gnome-keyring tensaku ttfx; do
+  if grep -qx "$p" <<<"$req"; then not_ok "tinkero does not require $p"; else ok "tinkero does not require $p"; fi
+done
+assert_contains "$(sed -n '/^%description/,/^%prep/p' <<<"$t" | tr '\n' ' ')" "built from parts of Omarchy v4.6.1" "the description says what Tinkero is built from"
+if grep -qE 'hicolor|@TAG@|@COMMIT@' <<<"$t"; then not_ok "the template ships no upstream icon and names no upstream tag"; else ok "the template ships no upstream icon and names no upstream tag"; fi
+lock=$ROOT/versions.lock
 qs_rel=$(grep -m1 -E '^Release:' "$D/quickshell.spec" | awk '{print $2}' | sed 's/%.*//')
 assert_eq "$qs_rel" "$(grep -E '^quickshell_release=' "$lock" | cut -d= -f2)" "quickshell.spec Release matches the lock's quickshell_release"
 qs_commit=$(grep -m1 -E '^%global commit ' "$D/quickshell.spec" | awk '{print $3}')

@@ -40,7 +40,7 @@ run() { : > "$LOG"; out=$(bash "$I" "$@" 2>&1 </dev/null) && rc=0 || rc=$?; }
 
 # the script's Fedora release is the lock's (the release workflow rewrites both variables together);
 # TINKERO_FEDORA is a plain pin, not an env-overridable seam like TINKERO_REF (issue #20)
-assert_eq "$(sed -n 's/^TINKERO_FEDORA=\([0-9]*\)$/\1/p' "$I")" "$(sed -n 's/^fedora=//p' "$ROOT/upstream.lock")" "install.sh carries the lock's fedora release"
+assert_eq "$(sed -n 's/^TINKERO_FEDORA=\([0-9]*\)$/\1/p' "$I")" "$(sed -n 's/^fedora=//p' "$ROOT/versions.lock")" "install.sh carries the lock's fedora release"
 
 # the happy path
 run --yes

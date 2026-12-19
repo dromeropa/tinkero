@@ -1,0 +1,91 @@
+#!/bin/bash
+# install-desktop DEST: lay desktop/ and Tinkero's own files out under DEST (a DESTDIR-style
+# root). This is the whole of the RPM's %install, kept outside the spec so it can be run and
+# tested without rpmbuild.
+#
+# Inputs, relative to the repo root (override the root with TINKERO_ROOT):
+#   desktop/**                           the tree: commands to /usr/bin, the rest to /usr/share/omarchy
+#                                        (origin.tsv, the record of what was imported, stays here)
+#   branding/                            the mark into the font, the logo files, the plugin manifests'
+#                                        author and name fields, a wordmark wallpaper for every theme
+#   distro/fedora/skills/*.md            the host guide, into the omarchy skill inside the tree
+#   config/**, provision/*.list, config-notes/*.md, distro/fedora/dconf/profile/tinkero
+#                                        provisioning data under /usr/share/tinkero and /etc/dconf
+#   systemd/**                           Tinkero's own session units and drop-ins, beside the tree's
+#   session/                             the GDM session entry and the DCONF_PROFILE export
+#   distro/fedora/{lib/pkg.sh,pkgmap.tsv,pam/*}   the package wrappers' library and name map, and the
+#                                        PAM variants tinkero-pam-sync writes from
+#   bin/tinkero-*, distro/fedora/bin/tinkero-*    Tinkero's own commands
+#   versions.lock                        the release this is and what it is pinned to
+set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+root=${TINKERO_ROOT:-$(dirname "$here")}
+# shellcheck source=build/lib.sh
+source "$here/lib.sh"
+
+[[ $# -eq 1 ]] || die "usage: install-desktop DEST"
+dest=$1; src=$root/desktop
+[[ -d $src/bin ]] || die "no desktop/ under $root"
+[[ ! -e $dest || -z $(ls -A "$dest" 2>/dev/null) ]] || die "DEST must be empty: $dest"
+link=$(find "$src/bin" -type l -print -quit)
+[[ -z $link ]] || die "desktop/bin/$(basename "$link") is a symlink; every command must be a file"
+
+tree=$dest/usr/share/omarchy; share=$dest/usr/share/tinkero
+mkdir -p "$dest/usr/bin" "$dest/usr/lib/systemd/user" "$tree" "$share"
+
+# 1. The tree, without what stays in the repository and without etc/ (two of its files ship, below).
+cp -a "$src/." "$tree/"
+rm -rf "$tree/origin.tsv" "${tree:?}/etc"
+skill=$tree/default/agents/skills/omarchy
+[[ -d $skill ]] || die "desktop/ has no default/agents/skills/omarchy for the host guide"
+for f in "$root"/distro/fedora/skills/*.md; do install -m 0644 "$f" "$skill/"; done
+
+# 2. Branding (design spec 4.13). Skipped only for a fixture root without branding/.
+if [[ -d $root/branding ]]; then
+  command -v magick >/dev/null || die "branding needs ImageMagick (magick)"
+  python3 -c 'import fontTools' 2>/dev/null || die "branding needs python3-fonttools"
+  font=$tree/default/fonts/omarchy/omarchy.ttf
+  python3 "$root/branding/rebuild-font" "$font" "$root/branding/mark.svg" "$font.tinkero" || die "font rebuild failed"
+  mv "$font.tinkero" "$font"
+  install -m 0644 "$root/branding/logo.txt" "$tree/logo.txt"
+  install -m 0644 "$root/branding/icon.txt" "$tree/icon.txt"
+  install -m 0644 "$root/branding/wordmark.svg" "$tree/logo.svg"
+  magick -background none -density 300 "$root/branding/mark.svg" -resize 300x300 -strip "$tree/icon.png" || die "icon.png render failed"
+  python3 "$root/branding/rewrite-manifests" "$tree" || die "manifest rewrite failed"
+  "$root/branding/render-wallpapers" "$tree" "$root/branding/images.tsv" "$root/branding/wordmark.svg" || die "wallpaper rendering failed"
+fi
+
+# 3. System files that live outside the tree.
+install -Dm 0644 "$src/etc/fastfetch/config.jsonc" "$share/fastfetch/config.jsonc"
+install -Dm 0644 "$src/etc/mise/conf.d/omarchy.toml" "$dest/etc/mise/conf.d/omarchy.toml"
+install -Dm 0644 "$src/LICENSE" "$dest/usr/share/licenses/tinkero/LICENSE.omarchy"
+install -Dm 0644 "$tree/default/uwsm/env.d/10-omarchy" "$dest/usr/share/uwsm/env.d/10-omarchy"
+install -Dm 0644 "$root/session/uwsm-env.d/20-tinkero" "$dest/usr/share/uwsm/env.d/20-tinkero"
+install -Dm 0644 "$root/session/tinkero.desktop" "$dest/usr/share/wayland-sessions/tinkero.desktop"
+install -Dm 0644 "$tree/default/fonts/omarchy/omarchy.ttf" "$dest/usr/share/fonts/omarchy/omarchy.ttf"
+install -Dm 0644 "$tree/default/fontconfig/conf.avail/50-omarchy.conf" "$dest/usr/share/fontconfig/conf.avail/50-omarchy.conf"
+# Tinkero's units and drop-ins join the tree's in one directory, so systemd reads a drop-in for
+# either one the same way. None has an [Install] section: the session starts them by name, and
+# GNOME must not (ci/gate-session-units).
+cp -a "$tree/default/systemd/user/." "$root/systemd/." "$dest/usr/lib/systemd/user/"
+
+# 4. Tinkero's data: the lock, the package wrappers' library and name map, the PAM variants, and
+# what tinkero-provision reads.
+install -m 0644 "${TINKERO_LOCK:-$root/versions.lock}" "$share/versions.lock"
+install -m 0644 "$root/distro/fedora/lib/pkg.sh" "$root/distro/fedora/pkgmap.tsv" "$share/"
+install -Dm 0644 -t "$share/pam" "$root"/distro/fedora/pam/*
+install -Dm 0644 -t "$share/provision" "$root"/provision/*.list
+mkdir -p "$share/config"; cp -a "$root/config/." "$share/config/"
+for f in "$root"/config-notes/*.md; do   # none until a release needs one
+  [[ -f $f ]] && install -Dm 0644 "$f" "$share/config-notes/$(basename "$f")"
+done
+install -Dm 0644 "$root/distro/fedora/dconf/profile/tinkero" "$dest/etc/dconf/profile/tinkero"
+
+# 5. Commands: one copy, in /usr/bin, with symlinks in the tree's bin/.
+for f in "$tree"/bin/*; do
+  name=$(basename "$f")
+  install -m 0755 "$f" "$dest/usr/bin/$name"
+  ln -sf "/usr/bin/$name" "$f"
+done
+install -m 0755 "$root"/bin/tinkero-* "$root"/distro/fedora/bin/tinkero-* "$dest/usr/bin/"
+echo "installed $(find "$dest/usr/bin" -type f | wc -l) commands into $dest"
