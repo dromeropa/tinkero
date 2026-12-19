@@ -1,0 +1,169 @@
+#!/usr/bin/python3 -I
+"""wallpapers list ARCHIVE                          path<TAB>sha256 of every picture
+wallpapers install ARCHIVE IMAGES TREE LICENSE    the reviewed pictures into TREE/themes
+wallpapers unpack ARCHIVE DIR                     every picture into DIR, for a person to look at
+
+ARCHIVE is GitHub's archive of omarchy-themes-backgrounds: one top folder with a folder for every
+theme. A picture THEME/NAME is called by the path it ships at, themes/THEME/backgrounds/NAME.
+
+The archive is data. It is read member by member with tarfile and never extracted: a path that is
+not plain, anything that is not a regular file or a folder, and a name that comes twice stop the
+run. install goes by the rows of IMAGES (path<TAB>sha256<TAB>verdict, see branding/README.md): it
+writes the `keep` pictures and the archive's licence, to the file LICENSE. A picture without a
+row, a row without a picture, a checksum that does not match and a `review` row stop it. Every
+problem is listed, and then nothing is written.
+
+Exit 0 on success, 1 on a finding, 2 on bad usage.
+"""
+import hashlib
+import os
+import re
+import sys
+import tarfile
+
+VERDICTS = ("keep", "regenerate", "delete", "review")
+ROW_PATH = re.compile(r"themes/([a-z0-9][a-z0-9-]*)/backgrounds/([A-Za-z0-9][A-Za-z0-9._ -]*)")
+LARGEST = 64 * 1024 * 1024    # of one picture; the largest today is under 5 MiB
+
+
+class Finding(Exception):
+    """One problem a line."""
+
+
+def read_archive(archive):
+    """({path: bytes} of the pictures, the licence's bytes)."""
+    pictures, seen, tops, licence = {}, set(), set(), None
+    try:
+        with tarfile.open(archive, "r|*") as tar:
+            for m in tar:
+                name = m.name[:-1] if m.name.endswith("/") else m.name
+                parts = name.split("/")
+                if any(p in ("", ".", "..") for p in parts) or not name.isprintable():
+                    raise Finding("not a plain path in the archive: %r" % m.name)
+                tops.add(parts[0])
+                if len(tops) > 1:
+                    raise Finding("the archive has more than one top folder")
+                inner = "/".join(parts[1:])
+                if not (m.isreg() or m.isdir()):
+                    raise Finding("not a regular file: %s" % inner)
+                if m.isdir():
+                    continue
+                if inner in seen:
+                    raise Finding("twice in the archive: %s" % inner)
+                seen.add(inner)
+                if len(parts) < 2:
+                    raise Finding("the archive has no top folder")
+                if parts[1].startswith(".") or (len(parts) == 2 and inner != "LICENSE"):
+                    continue      # the repository's own scripts and guides
+                if m.size > LARGEST:
+                    raise Finding("too large: %s" % inner)
+                if inner == "LICENSE":
+                    licence = tar.extractfile(m).read()
+                    continue
+                path = "themes/%s/backgrounds/%s" % (parts[1], "/".join(parts[2:]))
+                if not ROW_PATH.fullmatch(path):
+                    raise Finding("not a picture's place: %s" % inner)
+                pictures[path] = tar.extractfile(m).read()
+    except (OSError, EOFError, tarfile.TarError) as e:
+        raise Finding("cannot read %s: %s" % (archive, e))
+    if not pictures:
+        raise Finding("no pictures in %s" % archive)
+    return pictures, licence
+
+
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def read_rows(images):
+    rows, problems = {}, []
+    with open(images, encoding="utf-8", newline="") as f:
+        for n, line in enumerate(f.read().split("\n"), 1):
+            if not line or line.startswith("#"):
+                continue
+            fields = line.split("\t")
+            if len(fields) != 3:
+                problems.append("%s line %d is not path<TAB>sha256<TAB>verdict" % (images, n))
+                continue
+            path, digest, verdict = fields
+            if not ROW_PATH.fullmatch(path):
+                problems.append("%s line %d: not themes/THEME/backgrounds/NAME: %s" % (images, n, path))
+            elif verdict not in VERDICTS:
+                problems.append("%s line %d: unknown verdict %r" % (images, n, verdict))
+            elif path in rows:
+                problems.append("two rows: %s" % path)
+            else:
+                rows[path] = (digest, verdict)
+    if problems:
+        raise Finding("\n".join(problems))
+    return rows
+
+
+def write(path, data):
+    with open(path, "xb") as f:
+        f.write(data)
+    os.chmod(path, 0o644)
+
+
+def install(archive, images, tree, licence_path):
+    rows = read_rows(images)
+    pictures, licence = read_archive(archive)
+    problems = [] if licence else ["no LICENSE in the archive"]
+    for path in sorted(pictures):
+        if path not in rows:
+            problems.append("no row: " + path)
+        elif rows[path][0] != sha256(pictures[path]):
+            problems.append("changed since it was reviewed: " + path)
+    for path, (_, verdict) in sorted(rows.items()):
+        theme = path.split("/")[1]
+        if path not in pictures:
+            problems.append("row without a picture: " + path)
+        if verdict == "review":
+            problems.append("not reviewed yet: " + path)
+        if not os.path.isdir(os.path.join(tree, "themes", theme)):
+            problems.append("no such theme: " + theme)
+    if problems:
+        raise Finding("\n".join(problems))
+    count = dict.fromkeys(VERDICTS, 0)
+    for path, (_, verdict) in sorted(rows.items()):
+        count[verdict] += 1
+        if verdict == "keep":
+            os.makedirs(os.path.dirname(os.path.join(tree, path)), exist_ok=True)
+            write(os.path.join(tree, path), pictures[path])
+    write(licence_path, licence)
+    print("wallpapers: %d pictures: %d kept, %d wordmarks to render, %d deleted"
+          % (len(rows), count["keep"], count["regenerate"], count["delete"]))
+
+
+def unpack(archive, folder):
+    pictures, _ = read_archive(archive)
+    os.mkdir(folder)
+    for path, data in sorted(pictures.items()):
+        os.makedirs(os.path.dirname(os.path.join(folder, path)), exist_ok=True)
+        write(os.path.join(folder, path), data)
+    print("wallpapers: %d pictures in %s" % (len(pictures), folder))
+
+
+def main(argv):
+    wanted = {"list": 1, "install": 4, "unpack": 2}
+    if not argv or wanted.get(argv[0]) != len(argv) - 1:
+        print(__doc__.split("\n\n")[0], file=sys.stderr)
+        return 2
+    try:
+        if argv[0] == "install":
+            install(*argv[1:])
+        elif argv[0] == "unpack":
+            unpack(*argv[1:])
+        else:
+            for path, data in sorted(read_archive(argv[1])[0].items()):
+                print("%s\t%s" % (path, sha256(data)))
+    except (Finding, OSError, UnicodeError) as e:
+        print("wallpapers: nothing written:", file=sys.stderr)
+        for line in str(e).split("\n"):
+            print("  " + line, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

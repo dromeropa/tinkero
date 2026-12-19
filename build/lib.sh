@@ -12,4 +12,18 @@ lock_get() {
   printf '%s\n' "${line#*=}"
 }
 
+# wallpapers_held LOCK ROOT: where build/fetch-wallpapers holds the archive that LOCK pins.
+wallpapers_held() {
+  local commit
+  commit=$(lock_get wallpapers_commit "$1") || return 1
+  [[ $commit =~ ^[0-9a-f]{40}$ ]] || die "wallpapers_commit must be a full commit id: $commit"
+  echo "${TINKERO_CACHE:-$2/.cache}/omarchy-themes-backgrounds-$commit.tar.gz"
+}
+# wallpapers_verified FILE LOCK: FILE is the wallpapers' archive that LOCK pins.
+wallpapers_verified() {
+  local want
+  want=$(lock_get wallpapers_sha256 "$2") || return 1
+  [[ $(sha256sum < "$1" | cut -d' ' -f1) == "$want" ]]
+}
+
 die() { echo "error: $*" >&2; exit 1; }

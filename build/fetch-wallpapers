@@ -1,0 +1,41 @@
+#!/bin/bash
+# fetch-wallpapers [--out FILE]: print the path of the themes' wallpapers, the archive that
+# versions.lock pins by commit and checksum. It is downloaded into .cache/ once and verified on
+# every call; one that does not match is not kept. --out FILE also writes a copy to FILE, and
+# prints that. This is the only build step that uses the network, and the tests and rpmbuild do
+# not run it: the source RPM carries the archive.
+set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+root=${TINKERO_ROOT:-$(dirname "$here")}
+# shellcheck source=build/lib.sh
+source "$here/lib.sh"
+lock=${TINKERO_LOCK:-$root/versions.lock}
+out=""
+case $#:${1:-} in
+  0:) ;;
+  2:--out) out=$2 ;;
+  *) die "usage: fetch-wallpapers [--out FILE]" ;;
+esac
+
+held=$(wallpapers_held "$lock" "$root")
+commit=$(lock_get wallpapers_commit "$lock"); want=$(lock_get wallpapers_sha256 "$lock")
+[[ $want =~ ^[0-9a-f]{64}$ ]] || die "wallpapers_sha256 must be a SHA-256: $want"
+url=https://github.com/omacom/omarchy-themes-backgrounds/archive/$commit.tar.gz
+
+if [[ -f $held ]] && ! wallpapers_verified "$held" "$lock"; then
+  echo "fetch-wallpapers: $held does not match versions.lock; fetching it anew" >&2
+  rm -f -- "$held"
+fi
+if [[ ! -f $held ]]; then
+  mkdir -p "$(dirname "$held")"
+  part=$(mktemp "$held.XXXXXX"); trap 'rm -f -- "$part"' EXIT
+  curl -fsSL --proto '=https' --retry 3 -o "$part" "$url" || die "download failed: $url"
+  wallpapers_verified "$part" "$lock" || die "checksum mismatch for $url: versions.lock has $want (nothing kept)"
+  chmod 0644 "$part"; mv -- "$part" "$held"
+fi
+if [[ -n $out ]]; then
+  mkdir -p "$(dirname "$out")"
+  [[ $out -ef $held ]] || cp -- "$held" "$out"
+  held=$out
+fi
+echo "$held"

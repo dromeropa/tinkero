@@ -25,7 +25,7 @@ jobs:
       - name: ShellCheck
         run: >
           shellcheck -x -e SC1090,SC1091
-          dev build/install-desktop build/render-spec build/lib.sh
+          dev build/install-desktop build/fetch-wallpapers build/render-spec build/lib.sh
           ci/gate-arch-leak ci/gate-single-copy ci/gate-name-map ci/gate-branding ci/gate-session-units ci/gate-origin ci/gate-missing-refs ci/check-rpm ci/lib-gate.sh
           branding/render-wallpapers branding/inventory-images branding/contact-sheet
           tests/run tests/lib.sh tests/test-*.sh tests/fixtures/make-root.sh install.sh tests/fixtures/make-payload.sh
@@ -40,6 +40,14 @@ jobs:
         env:
           TINKERO_PAM_REAL: "1"
         run: ./dev check
+      - name: The pinned wallpapers, from the cache when it has them
+        # whatever the cache holds is verified against versions.lock before every use
+        uses: actions/cache@v4
+        with:
+          path: .cache/omarchy-themes-backgrounds-*.tar.gz
+          key: wallpapers-${{ hashFiles('versions.lock') }}
+      - name: Fetch what the cache does not have
+        run: build/fetch-wallpapers
       - name: Gates on the real payload
         run: ./dev gates
       - name: Spec renders, parses and lints

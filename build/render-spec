@@ -12,6 +12,7 @@ version=$(lock_get version "$lock");        rel=$(lock_get release "$lock")
 fedora=$(lock_get fedora "$lock");          hypr=$(lock_get hyprland "$lock")
 qs=$(lock_get quickshell "$lock");          qscommit=$(lock_get quickshell_commit "$lock")
 qsrel=$(lock_get quickshell_release "$lock")
+wcommit=$(lock_get wallpapers_commit "$lock"); wsum=$(lock_get wallpapers_sha256 "$lock")
 [[ $version =~ ^[0-9]+\.[0-9]+$ ]] || die "version must be FEDORA.COUNTER, such as 45.0: $version"
 [[ $rel =~ ^[0-9]+$ ]] || die "release must be an integer: $rel"
 [[ $fedora =~ ^[0-9]+$ ]] || die "fedora must be an integer: $fedora"
@@ -20,11 +21,13 @@ next="${BASH_REMATCH[1]}.$(( 10#${BASH_REMATCH[2]} + 1 ))"
 [[ $qs =~ ^[A-Za-z0-9.^~+_-]+$ ]] || die "quickshell has characters that cannot appear in an RPM version: $qs"
 [[ $qscommit =~ ^[0-9a-f]{40}$ ]] || die "quickshell_commit must be a full commit id: $qscommit"
 [[ $qsrel =~ ^[0-9]+$ ]] || die "quickshell_release must be an integer: $qsrel"
+[[ $wcommit =~ ^[0-9a-f]{40}$ ]] || die "wallpapers_commit must be a full commit id: $wcommit"
+[[ $wsum =~ ^[0-9a-f]{64}$ ]] || die "wallpapers_sha256 must be a SHA-256: $wsum"
 date=${TINKERO_BUILD_DATE:-$(LC_ALL=C date -u '+%a %b %d %Y')}
 [[ $date =~ ^[A-Za-z0-9\ ]+$ ]] || die "TINKERO_BUILD_DATE must be letters, digits and spaces: $date"
 
 sed -e "s|@VERSION@|$version|g" -e "s|@RELEASE@|$rel|g" -e "s|@HYPRLAND@|$hypr|g" \
     -e "s|@HYPRLAND_NEXT@|$next|g" -e "s|@QUICKSHELL@|$qs|g" -e "s|@QUICKSHELL_RELEASE@|$qsrel|g" \
-    -e "s|@DATE@|$date|g" "$root/tinkero.spec.in" > "$out"
+    -e "s|@WALLPAPERS_COMMIT@|$wcommit|g" -e "s|@DATE@|$date|g" "$root/tinkero.spec.in" > "$out"
 if grep -n '@[A-Z_]*@' "$out"; then die "unfilled placeholder in $out"; fi
 echo "$out"
