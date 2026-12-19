@@ -177,6 +177,11 @@ assert_eq "$(cycle idle +10 "${switching[@]}" +200)" "screensaver@150 screensave
 # the accepted limit: one key or click that moves the focus, with nothing after it, looks like fcitx5
 assert_eq "$(cycle idle +10 focus +0.1 input +1 pause +200)" "$on_time" "idle: a single input as the focus settles, then nothing, does not count as coming back"
 assert_eq "$(cycle idle +10 focus +0.1 input +3 +200)" "screensaver@150 screensaverStop@161.5 wake@161.5" "idle: the same input that goes on does"
+# and so do two or three windows switched by key, each before the one before it has settled (1.5 seconds)
+key=(focus +0.1 input +1 pause)
+assert_eq "$(cycle idle +10 "${key[@]}" +0.3 "${key[@]}" +200)" "$on_time" "idle: two windows switched by key, 1.4 s apart, then nothing, do not count as coming back"
+assert_eq "$(cycle idle +10 "${key[@]}" +0.3 "${key[@]}" +0.3 "${key[@]}" +200)" "$on_time" "idle: nor do three"
+assert_eq "$(cycle idle +10 "${key[@]}" +0.3 "${key[@]}" +1 input +200)" "screensaver@150 screensaverStop@163.5 wake@163.5" "idle: input after them does, once they have settled"
 assert_eq "$(cycle idle +10 input exit:0 +200)" "screensaver@150 screensaverStop@160 wake@160" "idle: a key ends the cycle, and nothing locks"
 assert_eq "$(cycle idle +10 input +200)" "screensaver@150 screensaverStop@160 wake@160" "idle: input the screensaver does not see stops it"
 assert_eq "$(cycle idle +1 input exit:0 +200)" "screensaver@150 wake@151" "idle: a key in the first seconds does too"

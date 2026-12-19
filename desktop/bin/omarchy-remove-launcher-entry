@@ -1,10 +1,62 @@
 #!/bin/bash
 
 # omarchy:summary=Remove or uninstall the selected launcher entry
-# omarchy:args=<desktop-id> <name>
+# omarchy:args=<desktop-id> <name> | --package <package> <name>
 # omarchy:hidden=true
 
 set -e
+
+# Removing a package takes what depends on it along, and what nothing else needs:
+# without GNOME Settings there is no GNOME, and without Files no Tinkero. So dnf
+# says first what would go, which needs no root, and the desktops stay. dnf itself
+# refuses for the packages that it protects.
+uninstall_package() {
+  local package="$1" name="$2" plan rows total kept status=0
+
+  echo "Uninstalling $name..."
+  # It always ends as if the answer had been no.
+  plan="$(LC_ALL=C dnf remove --assumeno "$package" 2>&1 </dev/null)" || true
+  rows="$(awk '/^Transaction Summary:/ { exit } /^ / { print $1 }' <<<"$plan")"
+  total="$(sed -nE 's/^ Removing: +([0-9]+) packages?$/\1/p' <<<"$plan")"
+
+  if [[ -z $total ]] || (( $(wc -l <<<"$rows") != total )) || ! grep -qxF -- "$package" <<<"$rows"; then
+    [[ -z $plan ]] || printf '%s\n\n' "$plan"
+    echo "dnf has no plan for uninstalling $name. Nothing was removed."
+    return 1
+  fi
+
+  kept="$(grep -xE 'tinkero|hyprland-no-session|quickshell|gdm|gnome-shell|gnome-session' <<<"$rows" || true)"
+  if [[ -n $kept ]]; then
+    echo "$name cannot be uninstalled here, because these parts of the desktop would go with it:"
+    sed 's/^/  /' <<<"$kept"
+    echo "Nothing was removed."
+    return 1
+  fi
+
+  # No -y: dnf shows the whole list and asks. An answer of no has the status of
+  # any failure, so its words tell, in English. That and a closed password dialog
+  # (126) end with 130, which the terminal takes for someone who changed their mind.
+  # (pkexec passes LC_ALL on.)
+  errors="$(mktemp)"
+  trap 'rm -f -- "$errors"' EXIT
+  {
+    LC_ALL=C.UTF-8 pkexec dnf remove "$package" 2>&1 >&3 | tee "$errors" >&2
+    status=${PIPESTATUS[0]}
+  } 3>&1
+  if (( status == 126 )) || { (( status != 0 )) && grep -q 'Operation aborted by the user' "$errors"; }; then
+    status=130
+  fi
+  return "$status"
+}
+
+if [[ ${1-} == "--package" ]]; then
+  if [[ -z ${2-} || $2 == -* ]]; then
+    echo "Usage: omarchy-remove-launcher-entry --package <package> <name>" >&2
+    exit 1
+  fi
+  uninstall_package "$2" "${3:-$2}"
+  exit
+fi
 
 desktop_id="${1-}"
 entry_name="${2-}"
@@ -97,7 +149,7 @@ if package_name="$(rpm -qf --qf '%{NAME}\n' -- "$desktop_file" 2>/dev/null)"; th
   display_name="${entry_name:-$desktop_name}"
   quoted_package="$(printf '%q' "$package_name")"
   quoted_display="$(printf '%q' "$display_name")"
-  uninstall_in_terminal "echo Uninstalling $quoted_display...; pkexec dnf remove -y $quoted_package"
+  uninstall_in_terminal "omarchy-remove-launcher-entry --package $quoted_package $quoted_display"
   exit 0
 fi
 

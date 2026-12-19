@@ -142,6 +142,14 @@ for p in $(jq -r '.[].packages[]' "$D/default/input-methods/presets.json"); do
   if grep -q "^$p"$'\tdnf\t' "$ROOT/distro/fedora/pkgmap.tsv"; then ok "setup-input: $p is on the name map"; else not_ok "setup-input: $p is on the name map"; fi
 done
 
+# --- what is not held is not named either
+assert_eq "$(grep -rl 'browser-prewarm' "$D" "$ROOT"/{bin,provision,session,systemd} | paste -sd' ')" "" "nothing stops a hidden browser that nothing starts"
+lacks "$(cat "$D/default/agents/skills/omarchy-make-theme/SKILL.md")" "keyboard" "the theme skill promises no keyboard colours"
+assert_eq "$(find "$D" -name 'keyboard.rgb*')" "" "and no theme or template has any"
+# what leaves the computer without being asked is said where a person reads first
+assert_contains "$(cat "$D/default/agents/pi/lib/web-search.ts")" "https://mcp.exa.ai/mcp" "Pi's web search asks Exa"
+assert_contains "$(tr '\n' ' ' < "$ROOT/README.md")" "Pi sends its web searches to [Exa]" "README: and it says so"
+
 # --- names built at run time
 for f in "$R"/omarchy-agent-usage-*; do [[ ${f##*/} == *-update ]] || readers+="${f##*-} "; done
 assert_eq "$readers" "agy claude codex copilot cursor grok muse opencode qwen " "usage readers: those of the agents offered"
@@ -200,6 +208,17 @@ if [[ -e /usr/share/omarchy-platform ]]; then ok "platform: skipped, the folder 
   out=$(BINDS=$'bindd\n\tmodmask: 64\n\tsubmap: \n\tkey: T\n\tkeycode: 0\n\tcatchall: false\n\tdescription: Terminal here\n\tdispatcher: exec\n\targ: foot\n' omarchy-menu-keybindings --print 2>&1); rc=$?
   assert_eq "$rc" 0 "menu-keybindings, no platform folder: succeeds"; assert_contains "$out" "Terminal here" "menu-keybindings, no platform folder: lists a binding"
 fi
+# an external monitor without ddcutil, which is only recommended: the change says so, once a session, and reading does not
+stub omarchy-notification-send; newhome; rm -rf "$d/run"; mkdir "$d/run"
+omarchy-brightness-display --monitor DP-1 >/dev/null 2>&1; rc=$?; assert_eq "$rc:$(cat "$LOG")" "1:" "brightness, no ddcutil: reading fails and says nothing"
+omarchy-brightness-display --monitor DP-1 +5% >/dev/null 2>&1; rc=$?; assert_eq "$rc" 1 "brightness, no ddcutil: the key changes nothing"
+assert_contains "$(cat "$LOG")" "ddcutil is not installed" "brightness, no ddcutil: and says what is missing"
+omarchy-brightness-display --monitor DP-1 +5% >/dev/null 2>&1; omarchy-brightness-display --no-osd --monitor DP-2 40% >/dev/null 2>&1
+assert_eq "$(grep -c omarchy-notification-send "$LOG")" 1 "brightness, no ddcutil: once"
+stub ddcutil 'exit 1'; newhome; rm -rf "$d/run"; mkdir "$d/run"; omarchy-brightness-display --monitor DP-1 +5% >/dev/null 2>&1
+assert_contains "$(cat "$LOG")" "ddcutil" "brightness, a monitor that does not answer: it was asked"
+lacks "$(cat "$LOG")" "omarchy-notification-send" "brightness, a monitor that does not answer: ddcutil is not missing"
+rm "$d/bin/"{ddcutil,omarchy-notification-send}
 if (($(find "$R" -type f | wc -l) <= 292)); then ok "desktop/bin holds at most 292 commands"; else not_ok "desktop/bin holds at most 292 commands"; fi
 
 # --- the lock screen's fingerprint file (patch 0011)
@@ -230,7 +249,8 @@ printf '[Desktop Entry]\nExec=mine\n' > "$HOME/.local/share/applications/mine.de
 printf '#!/bin/bash\necho "terminal $*" >> "$LOG"\n' > "$d/bin/omarchy-launch-floating-terminal-with-presentation"; chmod +x "$d/bin/omarchy-launch-floating-terminal-with-presentation"
 assert_eq "$(omarchy-remove-launcher-entry owned "An App" 2>&1)" terminal "remove entry: a package's entry goes to a terminal"
 for _ in {1..40}; do grep -q '^terminal' "$LOG" && break; sleep 0.05; done
-assert_contains "$(cat "$LOG")" "pkexec dnf remove -y owned-package" "remove entry: removes the package that owns it, with dnf"
+assert_contains "$(cat "$LOG")" "terminal omarchy-remove-launcher-entry --package owned-package An\\ App" "remove entry: where the package that owns it is looked at first"
+lacks "$(cat "$LOG")" "dnf remove" "remove entry: and nothing is removed before that"
 assert_contains "$(cat "$LOG")" "rpm -qf --qf %{NAME}" "remove entry: asks rpm who owns it"
 out=$(omarchy-remove-launcher-entry stray 2>&1); rc=$?; assert_eq "$rc:$out" "1:Don't know how to uninstall stray.desktop" "remove entry: an entry nobody owns is an error"
 : > "$LOG"; assert_eq "$(FLATPAKS=stray omarchy-remove-launcher-entry stray 2>&1)" terminal "remove entry: a Flatpak's entry goes to a terminal"
@@ -238,6 +258,59 @@ for _ in {1..40}; do grep -q '^terminal' "$LOG" && break; sleep 0.05; done
 assert_eq "$(grep '^terminal' "$LOG")" "terminal flatpak uninstall stray" "remove entry: and flatpak removes it, not dnf"
 omarchy-remove-launcher-entry mine >/dev/null 2>&1; assert_no_path "$HOME/.local/share/applications/mine.desktop" "remove entry: a user's own entry is deleted"
 rm "$d/bin/omarchy-launch-floating-terminal-with-presentation"; unset XDG_DATA_DIRS
+# the terminal's part: dnf says what it would remove (as dnf 5 of Fedora 45 prints it), and only then is it run
+plan() {
+  printf 'Package              Arch   Version         Repository      Size\nRemoving:\n %-19s x86_64 0:51.2-3.fc45   updates     14.1 MiB\n' "$1"; shift
+  [[ $# == 0 ]] || { echo "Removing unused dependencies:"; printf ' %-19s noarch 1:2.2.6-1.fc45  fedora     282.6 KiB\n' "$@"; }
+}
+total() { printf '\nTransaction Summary:\n Removing:           %s package%s\n\nAfter this operation, 17 MiB will be freed (install 0 B, remove 17 MiB).\nOperation aborted by the user.\n' "$1" "$2"; }
+stub dnf '[[ $* != *--assumeno* ]] || { cat "$HOME/plan"; exit "${PLAN_RC:-1}"; }'; stub pkexec
+uninstall() { : > "$LOG"; cat > "$HOME/plan"; out=$(omarchy-remove-launcher-entry --package an-app "An App" 2>&1 </dev/null); rc=$?; }
+ran="dnf remove --assumeno an-app|pkexec dnf remove an-app"
+uninstall < <(plan an-app libportal gdm-themes; total 3 s)
+assert_eq "$rc:$(paste -sd'|' "$LOG")" "0:$ran" "uninstall: the plan is read without root, then dnf shows its list and asks"
+uninstall < <(plan an-app; total 1 ""); assert_eq "$rc:$(paste -sd'|' "$LOG")" "0:$ran" "uninstall: so for a program that takes nothing with it"
+for p in tinkero hyprland-no-session quickshell gdm gnome-shell gnome-session; do
+  uninstall < <(plan an-app libportal "$p"; total 3 s)
+  assert_eq "$rc:$(cat "$LOG")" "1:dnf remove --assumeno an-app" "uninstall: nothing is removed when $p would go too"
+  assert_contains "$out" "  $p" "uninstall: and the terminal names $p"
+  assert_contains "$out" "Nothing was removed" "uninstall: and says that nothing was removed"
+done
+uninstall < <(plan an-app gdm gnome-shell; total 3 s); assert_contains "$out" $'  gdm\n  gnome-shell' "uninstall: all of them are named"
+uninstall < <(plan gnome-shell; total 1 ""); assert_eq "$rc:$(grep -c pkexec "$LOG")" "1:0" "uninstall: nor is one of them removed by itself"
+# no plan to read: dnf refuses, says nothing, finds nothing, or prints something else
+uninstall < <(printf 'Failed to resolve the transaction:\nProblem: The operation would result in removing the following protected packages: systemd\n')
+assert_eq "$rc:$(cat "$LOG")" "1:dnf remove --assumeno an-app" "uninstall: nothing is removed when dnf protects a package"
+assert_contains "$out" "protected packages: systemd" "uninstall: and dnf's reason is shown"; assert_contains "$out" "Nothing was removed" "uninstall: with what came of it"
+for c in "nothing" "only the rows" "only the total" "fewer rows than the total" "another program's rows"; do
+  case $c in
+    nothing) uninstall </dev/null ;;
+    "only the rows") uninstall < <(plan an-app) ;;
+    "only the total") uninstall < <(total 1 "") ;;
+    fewer*) uninstall < <(plan an-app libportal; total 3 s) ;;
+    another*) uninstall < <(plan other; total 1 "") ;;
+  esac
+  assert_eq "$rc:$(cat "$LOG")" "1:dnf remove --assumeno an-app" "uninstall: nothing is removed when the plan holds $c"
+  assert_contains "$out" "Nothing was removed" "uninstall, $c: and the terminal says so"
+done
+lacks "$out" "does not say" "uninstall: dnf's own reason is not contradicted"
+# an answer of no to dnf, or a closed password dialog, is no failure: 130 closes the terminal without "Failed!"
+for c in "1|Is this ok [y/N]: Operation aborted by the user.|130" "126||130" "1|Error: the rpm database is locked|1" "0||0"; do
+  IFS='|' read -r code words want <<<"$c"
+  stub pkexec "echo '$words' >&2; exit $code"; uninstall < <(plan an-app; total 1 "")
+  assert_eq "$rc" "$want" "uninstall: pkexec dnf ends with $code, '$words': $want"; assert_contains "$out" "$words" "uninstall: and its words are shown"; lacks "$out" "line " "uninstall: and no error of the shell's"
+done
+# nothing is left behind, also on Ctrl-C, which the whole group gets
+mkdir "$d/tmp"; plan an-app > "$HOME/plan"; total 1 "" >> "$HOME/plan"; : > "$LOG"
+for c in "exit 1" "exec sleep 5"; do
+  stub pkexec "$c"; TMPDIR=$d/tmp timeout -s INT 1 omarchy-remove-launcher-entry --package an-app "An App" >/dev/null 2>&1 </dev/null
+  assert_eq "$(grep -c '^pkexec' "$LOG"):$(ls -A "$d/tmp")" "1:" "uninstall: no file is left when dnf does '$c'"; : > "$LOG"
+done
+stub pkexec
+PLAN_RC=0 uninstall < <(echo "Nothing to do."); assert_eq "$rc:$(grep -c pkexec "$LOG")" "1:0" "uninstall: nor when dnf has nothing to do"
+for a in "" "-y"; do : > "$LOG"; omarchy-remove-launcher-entry --package "$a" "An App" >/dev/null 2>&1; rc=$?; assert_eq "$rc:$(cat "$LOG")" "1:" "uninstall: '$a' is no package"; done
+assert_eq "$(code "$R/omarchy-remove-launcher-entry" | grep -cE 'dnf .*(-y|--assumeyes)\b')" 0 "uninstall: dnf is never told yes"
+stub dnf
 
 # --- About
 printf 'version=45.0\nrelease=2\n' > "$d/lock"
@@ -360,8 +433,60 @@ assert_contains "$(cat "$LOG")" "gpu-screen-recorder" "screen recording, no reco
 lacks "$(cat "$LOG")" "omarchy-capture-region" "screen recording, no recorder: before a region is picked"
 stub gpu-screen-recorder 'exit 1'; newhome; mkdir -p "$HOME/Videos"; omarchy-capture-screenrecording >/dev/null 2>&1
 assert_contains "$(cat "$LOG")" "omarchy-notification-send -u critical" "screen recording, the recorder ends at once: notifies"
-stub omarchy-capture-region 'exit 1'; newhome; mkdir -p "$HOME/Videos"; omarchy-capture-screenrecording >/dev/null 2>&1
-lacks "$(cat "$LOG")" "omarchy-notification-send" "screen recording, no region picked: says nothing"
+# the portal's picker is the only question: a monitor by name or a region is the helper's, which asks for a password
+record() { newhome; mkdir -p "$HOME/Videos"; omarchy-capture-screenrecording "$@" >/dev/null 2>&1; }
+for a in "" --fullscreen --with-desktop-audio; do
+  record ${a:+"$a"}; assert_contains "$(grep '^gpu-screen-recorder' "$LOG")" "gpu-screen-recorder -w portal " "screen recording ${a:-alone}: through the portal"
+  lacks "$(cat "$LOG")" "omarchy-capture-region" "screen recording ${a:-alone}: no region is asked for first"
+done
+stub gpu-screen-recorder 'exit 60'; record
+assert_contains "$(cat "$LOG")" "gpu-screen-recorder -w portal" "screen recording, the picker is closed: it was asked"
+lacks "$(cat "$LOG")" "omarchy-notification-send" "screen recording, the picker is closed: says nothing"
+# the portal cannot record, as on AMD under Hyprland: the direct way is named and offered, with what was asked for
+stub gpu-screen-recorder 'exit 50'; record --with-desktop-audio --webcam-size=small
+said=$(grep '^omarchy-notification-send' "$LOG")
+assert_contains "$said" "asks for an administrator's password" "screen recording, the portal fails: says what the direct way asks for"
+assert_contains "$said" "--action Record directly omarchy-capture-screenrecording --direct --with --with-desktop-audio --webcam-size=small" "screen recording, the portal fails: and offers it, with the same options"
+assert_eq "$(grep -c '^omarchy-notification-send' "$LOG")" 1 "screen recording, the portal fails: in one notification"
+record --direct; lacks "$(cat "$LOG")" "Record directly" "screen recording, the direct way fails: it is not offered again"
+assert_contains "$(cat "$LOG")" "gpu-screen-recorder -w 5x5+1+1 " "screen recording --direct: does without the portal"
+# wf-recorder, which nothing requires, needs no password: with it the region picker follows a failed portal, and no closed one
+stub wf-recorder 'for f; do :; done; : > "$f"; exec sleep 5'; record
+assert_contains "$(cat "$LOG")" "wf-recorder -g 1,1 5x5" "screen recording, the portal fails: wf-recorder records a region where it is installed"
+lacks "$(cat "$LOG")" "omarchy-notification-send" "screen recording, wf-recorder: nothing has failed"
+kill "$(cat "$d/run/omarchy-screenrecord-pid")"; rm -f "$d/run"/omarchy-screenrecord-*
+stub omarchy-capture-region 'exit 1'; record; lacks "$(cat "$LOG")" "wf-recorder" "screen recording, the portal fails and no region is picked: stops"
+lacks "$(cat "$LOG")" "omarchy-notification-send" "screen recording, the portal fails and no region is picked: says nothing"
+stub omarchy-capture-region 'echo "1,1 5x5"'; stub gpu-screen-recorder 'exit 60'; record; lacks "$(cat "$LOG")" "wf-recorder" "screen recording, the picker is closed: wf-recorder does not start either"
+rm "$d/bin/wf-recorder"
+# the password prompt of the direct way does not count as time to start in; a recorder that hangs without one is ended
+nap=$(type -P sleep); stub sleep "exec $nap 0.01"; export nap
+stub pgrep '[[ $* == "-P "*" -x pkexec" ]] || exit 1; echo >> "$HOME/asked"; (($(wc -l < "$HOME/asked") <= 120)) || { touch "$HOME/typed"; exit 1; }'
+stub gpu-screen-recorder 'until [[ -e $HOME/typed ]]; do "$nap" 0.02; done; while [[ $1 != -o ]]; do shift; done; : > "$2"; exec "$nap" 20'
+OMARCHY_SCREENRECORD_USE_PORTAL=false record; lacks "$(cat "$LOG")" "omarchy-notification-send" "screen recording, a slow password: the recorder is waited for"
+assert_file "$d/run/omarchy-screenrecord-pid" "screen recording, a slow password: and records"
+kill "$(cat "$d/run/omarchy-screenrecord-pid" 2>/dev/null)" 2>/dev/null; rm -f "$d/run"/omarchy-screenrecord-*
+stub pgrep 'exit 1'; stub gpu-screen-recorder 'exec "$nap" 20'; OMARCHY_SCREENRECORD_USE_PORTAL=false record
+assert_contains "$(cat "$LOG")" "The recording did not start" "screen recording, a recorder that hangs without a prompt: is given up"
+# pkexec becomes the helper once the password is given (execv, the same pid), so from then on the time counts
+stub pgrep '[[ $* == "-P "*" -x pkexec" ]] || exit 1; echo >> "$HOME/asked"; (($(wc -l < "$HOME/asked") <= 10))'
+OMARCHY_SCREENRECORD_USE_PORTAL=false record
+assert_contains "$(cat "$LOG")" "The recording did not start" "screen recording, a recorder that hangs after the password: is given up"
+assert_eq "$(wc -l < "$HOME/asked")" 86 "screen recording: the limit counts from the end of the prompt, 10 looks and then 76"
+stub pgrep 'exit 1'
+rm "$d/bin/sleep"
+# what the portal leaves out is said: --fullscreen, and where the webcam is
+stub gpu-screen-recorder 'exit 60'; newhome; mkdir -p "$HOME/Videos"
+out=$(omarchy-capture-screenrecording --fullscreen 2>&1 >/dev/null); assert_eq "$(grep -c -- --fullscreen <<<"$out"):$(wc -l <<<"$out")" "1:1" "screen recording --fullscreen: one line says that the portal's picker decides"
+out=$(omarchy-capture-screenrecording 2>&1 >/dev/null); assert_eq "$out" "" "screen recording alone: says nothing of it"
+stub ffplay; stub v4l2-ctl; stub omarchy-capture-webcam-resize; CLIENTS='[{"title":"WebcamOverlay"}]' record --with-webcam --webcam-device=/dev/video9
+assert_contains "$(grep '^omarchy-notification-send' "$LOG")" "corner of the screen" "screen recording with the webcam: says where it is before the picker opens"
+rm "$d/bin/"{ffplay,v4l2-ctl}
+stub gpu-screen-recorder 'exit 1'; OMARCHY_SCREENRECORD_USE_PORTAL=false record
+assert_contains "$(grep '^gpu-screen-recorder' "$LOG")" "gpu-screen-recorder -w 5x5+1+1 " "screen recording without the portal, for who sets it: a region"
+stub omarchy-capture-region 'exit 1'; OMARCHY_SCREENRECORD_USE_PORTAL=false record
+assert_contains "$(cat "$LOG")" "omarchy-capture-region" "screen recording without the portal, no region picked: it was asked"
+lacks "$(cat "$LOG")" "omarchy-notification-send" "screen recording without the portal, no region picked: says nothing"
 # Fedora's ffmpeg-free has no x264 or x265
 stub file 'case $* in *.png) echo image/png ;; *) echo video/mp4 ;; esac'
 stub ffmpeg '[[ $* == *-encoders* ]] && printf " V....D %s  x\n" $ENCODERS; exit "${FFMPEG_RC:-0}"'

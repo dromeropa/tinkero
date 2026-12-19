@@ -22,6 +22,11 @@ assert_contains "$s" "Version:        45.0" "version is Tinkero's own"
 assert_contains "$s" "Release:        3%{?dist}" "release is the lock's"
 assert_contains "$s" "Requires:       (hyprland >= 0.57.2 with hyprland < 0.58)" "hyprland range is derived from the lock"
 assert_contains "$s" "Requires:       (quickshell = 0.3.2^7.git2b4501a with quickshell >= 0.3.2^7.git2b4501a-1)" "quickshell pin is verbatim and needs Tinkero's patched release"
+# an older build gave its helper a file capability (tests/test-specs.sh), and an upgrade must not keep it
+gsr=$ROOT/distro/fedora/specs/gpu-screen-recorder.spec
+gsr=$(sed -nE 's/^Version:\s+(\S+)$/\1/p' "$gsr")-$(sed -nE 's/^Release:\s+([0-9]+).*/\1/p' "$gsr")
+assert_contains "$s" "Requires:       gpu-screen-recorder >= $gsr" "the recorder is the build without a capability, $gsr"
+if [[ $gsr != 5.14.1-1 ]]; then ok "which is a later one than the first"; else not_ok "which is a later one than the first"; fi
 assert_contains "$s" "Requires:       xdg-utils" "xdg-utils is required: omarchy-launch-browser asks xdg-settings for the browser (issue #51)"
 assert_contains "$s" "tinkero-nerd-fonts" "the Nerd font from the COPR is a hard requirement"
 assert_contains "$s" "ppd-service" "power profiles through the virtual provide, not power-profiles-daemon"

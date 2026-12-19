@@ -61,6 +61,11 @@ for p in gpu-screen-recorder tesseract tesseract-langpack-eng ImageMagick v4l-ut
     libsecret python3 python3-gobject-base hostname; do
   if grep -qxF "$p" <<<"$req"; then ok "tinkero requires $p"; else not_ok "tinkero requires $p"; fi
 done
+# nothing here uses these: the icons are Adwaita's and the glyphs tinkero-nerd-fonts'
+for p in pamixer udiskie yaru-icon-theme fontawesome-fonts-all; do
+  if grep -qxF "$p" <<<"$req"; then not_ok "tinkero does not require $p"; else ok "tinkero does not require $p"; fi
+  assert_eq "$(grep -rliE "\\b(${p%%-*}|${p%-icon-theme})\\b" "$ROOT"/{desktop,bin,provision,session,systemd,branding} | paste -sd' ')" "" "and nothing names $p"
+done
 if grep -qxE 'ffmpeg|ffmpeg-free' <<<"$req"; then not_ok "ffmpeg is required by path, so that RPM Fusion's will do"; else ok "ffmpeg is required by path, so that RPM Fusion's will do"; fi
 if grep -E '^Recommends:' <<<"$t" | tr ' ' '\n' | grep -qx ddcutil; then ok "tinkero recommends ddcutil"; else not_ok "tinkero recommends ddcutil"; fi
 # gnome-keyring takes the secrets service from oo7; tensaku and ttfx are not in the package set
@@ -82,5 +87,17 @@ if grep -q 'bundled(lua)' "$D/hyprland.spec"; then not_ok "hyprland.spec uses Fe
 # a package must start nothing in GNOME: no spec ships a systemd user preset
 hits=$(grep -ln '%{_userpresetdir}' "${specs[@]}" || true)
 if [[ -z $hits ]]; then ok "no spec enables a user unit by preset"; else not_ok "no spec enables a user unit by preset" "$hits"; fi
+# nor does one give a program more rights than its user has: no file capability, no setuid or setgid mode
+raises() { sed '/^%changelog/,$d' "$1" | grep -nE '^[^#]*(\b(setcap|setpriv)\b|%caps|%attr\( *0?[2-7][0-7]{3} *,|\b(chmod|install)\b.*[[:space:]](-[A-Za-z]*m *|--mode[= ])?0?[2-7][0-7]{3}\b|\bchmod +[ugoa]*\+[rwxt]*s)'; }
+for x in 'setcap cap_sys_admin+ep %{_bindir}/x || :' '%caps(cap_sys_admin=ep) /usr/bin/x' '%attr(4755,root,root) /usr/bin/x' '%attr(2755, root, root) /usr/bin/x' 'chmod u+s /usr/bin/x' 'install -Dm4755 x /usr/bin/x' 'install -m 4755 x /usr/bin/x'; do
+  if raises <(echo "$x") >/dev/null; then ok "found in a spec: $x"; else not_ok "found in a spec: $x"; fi
+done
+for x in '%attr(0644,root,root) /etc/x' 'install -Dm0755 x /usr/bin/x' 'install -Dpm 755 x /usr/bin/x' '# setcap is not used'; do
+  if raises <(echo "$x") >/dev/null; then not_ok "allowed in a spec: $x"; else ok "allowed in a spec: $x"; fi
+done
+for s in "${specs[@]}" "$ROOT/tinkero.spec.in"; do
+  hits=$(raises "$s" || true)
+  if [[ -z $hits ]]; then ok "$(basename "$s"): no file capability and no setuid or setgid program"; else not_ok "$(basename "$s"): no file capability and no setuid or setgid program" "$hits"; fi
+done
 if grep -q "omedora-self" "$D/srpm.sh"; then not_ok "srpm.sh still has the self-source mode"; else ok "srpm.sh has no self-source mode"; fi
 finish

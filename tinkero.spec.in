@@ -26,16 +26,18 @@ Conflicts:      nwg-panel
 Requires:       uwsm xdg-desktop-portal-hyprland xdg-desktop-portal-gtk hyprland-guiutils hyprsunset hyprpicker lua
 Requires:       qt6-qtwayland qt6-qtmultimedia qt6-qtimageformats qt6-qtsvg gtk4-layer-shell
 # adw-gtk3-theme: GTK 3 programs in dark themes (omarchy-theme-set-gnome); Fedora has no Adwaita-dark
-Requires:       fontawesome-fonts-all yaru-icon-theme tinkero-nerd-fonts adw-gtk3-theme
-Requires:       polkit pipewire wireplumber pipewire-pulseaudio pamixer brightnessctl
-Requires:       ppd-service bluez bluez-tools NetworkManager udiskie socat inotify-tools jq gum git-core fcitx5 diffutils fastfetch
+Requires:       tinkero-nerd-fonts adw-gtk3-theme
+Requires:       polkit pipewire wireplumber pipewire-pulseaudio brightnessctl
+Requires:       ppd-service bluez bluez-tools NetworkManager socat inotify-tools jq gum git-core fcitx5 diffutils fastfetch
 Requires:       foot xdg-terminal-exec tmux herdr mise
 Requires:       grim slurp wl-clipboard wtype omasnap hyprland-preview-share-picker
 # The screensaver that omarchy-launch-screensaver starts, from distro/fedora/specs/ too.
 Requires:       omarchy-screensaver
 # Screen recording, text recognition, transcoding and the pictures the shell reads. ffmpeg is
 # named by its path: Fedora's ffmpeg-free and RPM Fusion's ffmpeg both have it.
-Requires:       gpu-screen-recorder v4l-utils /usr/bin/ffmpeg tesseract tesseract-langpack-eng ImageMagick vips-tools file
+# The recorder's release floor is the build whose helper has no file capability.
+Requires:       gpu-screen-recorder >= 5.14.1-2
+Requires:       v4l-utils /usr/bin/ffmpeg tesseract tesseract-langpack-eng ImageMagick vips-tools file
 # Programs that the keys, the panels and the commands run. Workstation has most of them today.
 Requires:       nautilus vim-minimal ripgrep pulseaudio-utils pipewire-utils upower iw iproute iputils hostname
 Requires:       dbus-tools libxkbcommon-utils dconf libsecret procps-ng gawk python3 python3-gobject-base

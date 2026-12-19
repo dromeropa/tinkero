@@ -45,7 +45,7 @@
 - Every program an offered feature needs is in the spec's `Requires`.
 - Tinkero's own bash uses `set -euo pipefail` and is ShellCheck clean; imported scripts keep upstream's style. Python standard library only. No em dashes in Tinkero's prose.
 - Tests never touch the network or run a real package manager. The desktop's commands and shell never run on the host: tests with stubs, containers or the VM only.
-- One issue per task, landed in order, each a squash PR with `Closes #N` and green CI. Only Task 6 triggers `copr-build`, and only for `omarchy-screensaver` and `tinkero` on `fedora-45-x86_64`. The Fedora 44 builds are left alone.
+- One issue per task, landed in order, each a squash PR with `Closes #N` and green CI. Only Task 6 triggers `copr-build`, and only for `gpu-screen-recorder`, `omarchy-screensaver` and `tinkero` on `fedora-45-x86_64`. The Fedora 44 builds are left alone.
 - Nothing touches Diego's laptop.
 
 ## Review Focus
@@ -69,6 +69,23 @@
 | `docs/research/tinkero-45-stage-3-vm-check.md` | the results |
 
 ---
+
+### Task 0: What the final review of stage 2 found
+
+Added on 2026-12-20, after the plan's own review. It comes first, because two of the findings must not be published.
+
+**Files:**
+- Modify: `desktop/bin/omarchy-remove-launcher-entry`, `distro/fedora/specs/gpu-screen-recorder.spec`, `tinkero.spec.in`, `desktop/default/agents/skills/omarchy-make-theme/SKILL.md`, `bin/tinkero-update` (a comment), `desktop/bin/omarchy-system`, the brightness command, `README.md`
+- Test: `tests/test-desktop-commands.sh`, `tests/test-specs.sh`, `tests/test-render-spec.sh`, `tests/test-shell-cuts.sh`
+
+**Interfaces:**
+- Produces: `Requires: gpu-screen-recorder >= <version>-<the release without the capability>`; Task 6 publishes that build.
+
+- [ ] **Step 1: Uninstall in the launcher cannot take the desktop away.** For a program that belongs to a package it runs `pkexec dnf remove -y` today, and `dnf remove gnome-control-center` plans 136 removals, `gdm` and `gnome-shell` among them; removing Files removes Tinkero. Test first, with a stub dnf: the plan of the removal is worked out before anything runs (`dnf remove --assumeno`, no root); if it holds `tinkero`, `hyprland-no-session`, `quickshell`, `gdm`, `gnome-shell`, `gnome-session` or any package dnf protects, the terminal says which, and nothing is removed; if the plan cannot be read, the same; otherwise dnf runs without `-y`, shows its list and asks.
+- [ ] **Step 2: The screen recorder without its capability.** The spec's `%post` gives `/usr/bin/gsr-kms-server` `cap_sys_admin`, for any user of the machine. The rule against setuid additions means this too. Drop it, raise the package's release, and make `tinkero` require that release. Test first: no spec in `distro/fedora/specs` or `tinkero.spec.in` names `setcap`, `%caps` or a setuid mode. Find out how recording then works (through the portal, or with a password prompt by polkit), choose the way that asks least without new privilege, and say it in the Deviations.
+- [ ] **Step 3: Leftovers.** `pamixer`, `udiskie`, `yaru-icon-theme` and `fontawesome-fonts-all` leave the `Requires` if nothing uses them (icons and fonts are named in QML, CSS and themes too: look there). The theme skill no longer promises keyboard colours. The comment in `tinkero-update` and the stop of `omarchy-browser-prewarm.service` go. Changing the brightness of an external monitor without `ddcutil` says so, once. The README says that the agent Pi sends web searches to Exa.
+- [ ] **Step 4: A test that states an accepted limit** of the idle service: windows switched by key two or three times, less than 1.5 seconds apart, and then nothing, do not count as coming back.
+- [ ] **Step 5: Run** `./dev check` and `./dev gates`, and build both packages in a `fedora:45` container; `getcap -r /usr` after installing them shows nothing of ours. **Commit.**
 
 ### Task 1: Launchers and default apps belong to the session
 
@@ -187,14 +204,24 @@
 
 ### Task 6: Publish
 
-This task triggers `copr-build` for `omarchy-screensaver` and `tinkero`, Fedora 45 only. It starts only when Task 5 is merged and passed.
+This task triggers `copr-build` for `gpu-screen-recorder` (without its capability, Task 0), `omarchy-screensaver` and `tinkero`, Fedora 45 only. It starts only when Task 5 is merged and passed.
 
 **Files:**
 - Modify: `README.md` (status: can be installed), `docs/guides/workflow.md` (stage 3 done), the design's status line, the results document
 
 - [ ] **Step 1: Before.** `master` is the source Task 5 passed on, `git diff --quiet <tested commit> master -- . ':!docs'` says so, CI is green, the COPR's package list is written down.
-- [ ] **Step 2: Publish.** `gh workflow run copr-build --ref master -f packages="omarchy-screensaver tinkero" -f command=all`. Expected: both builds succeed for `fedora-45-x86_64`; the Fedora 44 packages are what they were. Neither package is in the Fedora 45 repository yet, so a failed build publishes nothing. Then tag the built commit: `git tag v45.0 <commit>` and push that tag.
+- [ ] **Step 2: Publish.** `gh workflow run copr-build --ref master -f packages="gpu-screen-recorder omarchy-screensaver tinkero" -f command=all`. Expected: all three builds succeed for `fedora-45-x86_64`; the Fedora 44 packages are what they were. The last two are not in the Fedora 45 repository yet, so a failed build publishes nothing of them. Then tag the built commit: `git tag v45.0 <commit>` and push that tag.
 - [ ] **Step 3: Install as a stranger would.** From the clean checkpoint: the README's command, word for word, then a login, the lock, a theme, one agent installed, a GNOME login with the comparison, and removal. If it fails, fix it through the same loop, raise `release` in `versions.lock` and publish again. The tag moves only if nobody but this check has used it; otherwise the fix is 45.1.
 - [ ] **Step 4: Documents**, through a PR with `Closes #N`, with the build numbers and the results.
 
 ## Deviations
+
+Task 0:
+
+- Recording goes through the desktop portal. Without the capability the recorder's other way asks for an administrator's password each time; the portal asks only what to record. That way stays for who sets `OMARCHY_SCREENRECORD_USE_PORTAL=false`. The recorder's authors report that portal capture fails on AMD under Hyprland. There is no such machine here, so it is documented and not tested: when the portal fails, the notification offers the direct way, and the password prompt does not count as time to start in. `--fullscreen` has no effect with the portal, and the webcam sits in the corner of the screen, not of a region.
+- Closing the portal's picker says nothing, as closing the region picker did: the recorder's exit status 60 is read for it.
+- The check of an uninstall is the same command with `--package`, run in the terminal, so `desktop/bin` gains no file. dnf refuses for the packages it protects before it prints a plan, so there the terminal shows dnf's own words.
+- A plan whose rows do not add up to dnf's total, or do not hold the program itself, counts as one that cannot be read.
+- `tinkero-update` keeps a comment: only the claim that the menu installs Flatpaks is gone, for it installs none.
+- A region or window that leaves the webcam out is said in a notification before the picker opens, not in the menu row: the menu never shows the description of such a row.
+- dnf speaks English in the uninstall terminal, because its answer to no is told from a failure by its words.
