@@ -17,9 +17,8 @@ unitdir=$dest/usr/lib/systemd/user
 [[ -d $unitdir ]] || { echo "FAIL: no unit directory in the payload: $unitdir"; exit 2; }
 rc=0
 
-# 1. No [Install] anywhere under either copy. Unanchored on the section name (same choice as
-#    build/assemble step 3e's own safety check, and for the same reason) so a header the build's
-#    strip step failed to recognise still fails here rather than shipping unnoticed.
+# 1. No [Install] anywhere under either copy. Unanchored on the section name, so an odd header
+#    still fails here rather than shipping unnoticed.
 leaked=$(grep -rl '\[Install\]' "$unitdir" "$dest/usr/share/omarchy/default/systemd/user" 2>/dev/null | sed "s|^$dest/||" | sort || true)
 if [[ -n $leaked ]]; then
   echo "FAIL: [Install] survives in:"; printf '  %s\n' "${leaked//$'\n'/$'\n'  }"; rc=1

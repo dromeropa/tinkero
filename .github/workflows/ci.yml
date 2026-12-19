@@ -25,11 +25,13 @@ jobs:
       - name: ShellCheck
         run: >
           shellcheck -x -e SC1090,SC1091
-          dev build/assemble build/fetch-upstream build/render-spec build/lib.sh
-          ci/gate-arch-leak ci/gate-dropped-refs ci/gate-single-copy ci/gate-name-map ci/gate-branding ci/gate-session-units ci/gate-origin ci/gate-missing-refs ci/check-rpm ci/lib-gate.sh
+          dev build/install-desktop build/render-spec build/lib.sh
+          ci/gate-arch-leak ci/gate-single-copy ci/gate-name-map ci/gate-branding ci/gate-session-units ci/gate-origin ci/gate-missing-refs ci/check-rpm ci/lib-gate.sh
           branding/render-wallpapers branding/inventory-images branding/contact-sheet
-          tests/run tests/lib.sh tests/test-*.sh tests/fixtures/make-tree.sh install.sh tests/fixtures/make-payload.sh
-          distro/fedora/replacements/* distro/fedora/lib/pkg.sh
+          tests/run tests/lib.sh tests/test-*.sh tests/fixtures/make-root.sh install.sh tests/fixtures/make-payload.sh
+          desktop/bin/omarchy-pkg-add desktop/bin/omarchy-pkg-drop desktop/bin/omarchy-pkg-missing desktop/bin/omarchy-pkg-present
+          desktop/bin/omarchy-setup-security-fingerprint desktop/bin/omarchy-remove-security-fingerprint
+          distro/fedora/lib/pkg.sh
           distro/fedora/specs/srpm.sh build/tinkero-copr bin/tinkero-* distro/fedora/bin/*
       - name: Unit tests
         # TINKERO_PAM_REAL=1: tests/test_pam_real.py must run (the job is root in a container);
@@ -37,7 +39,7 @@ jobs:
         env:
           TINKERO_PAM_REAL: "1"
         run: ./dev check
-      - name: Gates on the real upstream tree
+      - name: Gates on the real payload
         run: ./dev gates
       - name: Spec renders, parses and lints
         run: |
