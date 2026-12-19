@@ -4,15 +4,15 @@
 
 **Goal:** Tinkero's repository holds its own trimmed, Fedora-ready, Tinkero-branded desktop from Omarchy v4.6.1, and the `tinkero` 45.0 package builds from it.
 
-**Architecture:** 852 chosen files are imported byte for byte into `desktop/`. The build switches to that folder straight away and the old patch machinery goes, so every later edit is an ordinary commit checked by one set of gates. The Fedora edits, menu and branding follow, and a VM check of the built package closes the stage.
+**Architecture:** 854 chosen files are imported byte for byte into `desktop/`. The build switches to that folder straight away and the old patch machinery goes, so every later edit is an ordinary commit checked by one set of gates. The Fedora edits, menu and branding follow, and a VM check of the built package closes the stage.
 
 **Tech Stack:** bash, Python standard library, QML and JavaScript (Quickshell), Lua (Hyprland), RPM, ImageMagick, podman, QEMU.
 
 **Spec:** `docs/superpowers/specs/2026-12-18-tinkero-45-keep-list-design.md` (sections 3, 4, 5 and 7), with `docs/research/tinkero-45-stage-0-findings.md`.
 
-## For Diego: choices made here
+## Choices made here
 
-Say so if any of these is wrong. Everything else follows the approved design.
+Diego approved the plan on 2026-12-19 with one change, the screensaver (item 4). Everything else follows the approved design.
 
 1. **Trimmed beyond the design**, because the design calls its count a ceiling. Each can come back later as a feature:
    - menu rows for Git setup, host name, time zone, Wi-Fi QR code and reading a QR code from the screen;
@@ -20,15 +20,15 @@ Say so if any of these is wrong. Everything else follows the approved design.
    - theme colours for Hermes, T3 Code, Obsidian, and Asus, Framework and Razer keyboards.
 2. **Agents offered**, thirteen, all of which mise can install: Pi, Oh My Pi, OpenCode, Claude Code, Codex, Crush, Grok, Antigravity, Copilot, Muse, Cursor, Qwen, Amp.
 3. **The Install menu holds only those agents.** Choosing a default browser, editor or terminal lists the ones already installed. Programs come from GNOME Software, `dnf`, or asking the agent.
-4. **No screensaver.** In v4.6.1 it is a separate compiled program that Tinkero does not package; stage 0 missed this. An idle screen still locks and turns off. It can come back as a feature.
+4. **The screensaver is in** (Diego, 2026-12-19). In v4.6.1 it is a separate program, `omarchy-screensaver` (Rust, MIT), which stage 0 missed. Task 7 packages it, drawing Tinkero's logo.
 5. **Wallpapers need your eyes once.** Upstream re-encoded its pictures, so the design's checksum rule carries over only 11 of the 58 approved pictures it still ships. The other 47 look the same when compared as images. There are also 20 new ones. Task 6 makes one contact sheet of these 67 and stops until you answer. Until then, a theme with no approved picture shows a Tinkero wordmark.
-6. **Nothing is published in this stage.** Version 45.0 goes to COPR in stage 3, when a fresh install can also be set up properly.
+6. **Nothing is published in this stage.** Version 45.0 and the screensaver go to COPR in stage 3, when a fresh install can also be set up properly.
 
 ## Global Constraints
 
 - Source: Omarchy v4.6.1, commit `9cf54d3968224fa84cb3e8e8c326b62a0f6f4a6c`, archive SHA-256 `cc9150d902ff763d5b6fd2a6ce145732867087fc4eed35a7fdcacf41cc6da370`.
 - Names stay: commands `omarchy-*`, tree `/usr/share/omarchy`, plugin ids. Nothing on screen says Omarchy. Its MIT licence and attribution ship.
-- At most 292 commands in `desktop/bin` (279 imported plus Tinkero's own eight make 287).
+- At most 292 commands in `desktop/bin` (281 imported plus Tinkero's own eight make 289).
 - A call to something left out is removed or replaced in the file that makes it, never satisfied by importing more.
 - No SELinux policy, sudoers, polkit or setuid additions. No unit ships an `[Install]` section. Nothing outside the Tinkero session changes GNOME. Omarchy's passwordless "curated" installs are not used.
 - Allowlists restart from the new set in Task 2 and then only shrink.
@@ -86,14 +86,14 @@ Say so if any of these is wrong. Everything else follows the approved design.
 - Modify: `dev`, `.github/workflows/ci.yml` (ShellCheck list), `tests/test-gates.sh`
 
 **Interfaces:**
-- Consumes: `docs/superpowers/plans/2026-12-19-tinkero-45-stage-2-import.txt` (852 paths, sorted).
+- Consumes: `docs/superpowers/plans/2026-12-19-tinkero-45-stage-2-import.txt` (854 paths, sorted).
 - Produces: `build/import-desktop ARCHIVE TAG LIST [DESKTOP]` and `ci/gate-origin DESKTOP`. Both exit 0 on success, 1 on a finding, 2 on bad usage.
 
 - [ ] **Step 1: Write the failing tests.** `tests/test-import.sh`, on a small fixture archive: files arrive identical with their mode; each row holds the four columns with the right SHA-256; a listed path the archive lacks, an absolute path, a path with `..`, a symlink and an existing target each exit 1 and leave `DESKTOP` untouched; a second import adds its rows and keeps the file sorted. `tests/test-gates.sh`: `gate-origin` passes on a good folder, names a row whose file is gone, names a duplicate row, and accepts a file with no row.
 - [ ] **Step 2: Run** `bash tests/test-import.sh; bash tests/test-gates.sh`. Expected: the new assertions fail, the old ones pass.
 - [ ] **Step 3: Implement both tools.** Read the archive with Python's `tarfile`, one member at a time, never extracting it whole. `./dev gates` also runs `ci/gate-origin desktop`.
 - [ ] **Step 4: Import**, after checking the archive against its SHA-256. Write `ci/upstream-commands.txt` from the archive's `bin/`.
-- [ ] **Step 5: Verify.** `tail -n +2 desktop/origin.tsv | wc -l` and `find desktop -type f ! -name origin.tsv | wc -l` both print 852; `wc -l < ci/upstream-commands.txt` prints 689; every file still matches its row's SHA-256. `./dev check && ./dev gates` pass.
+- [ ] **Step 5: Verify.** `tail -n +2 desktop/origin.tsv | wc -l` and `find desktop -type f ! -name origin.tsv | wc -l` both print 854; `wc -l < ci/upstream-commands.txt` prints 689; every file still matches its row's SHA-256. `./dev check && ./dev gates` pass.
 - [ ] **Step 6: Commit.** The PR changes nothing inside an imported file, so `git diff` against its squash commit shows every later edit.
 
 ### Task 2: Build from `desktop/`, and remove the old machinery
@@ -139,10 +139,10 @@ Say so if any of these is wrong. Everything else follows the approved design.
 | `omarchy-brightness-display`, `wide-gamut.lua` | remove Apple hardware |
 | `omarchy-hyprland-window-minimize`, `hypr/apps/omarchy-shell.lua` | remove dock and Wi-Fi QR references |
 | `omarchy-hyprland-workspace-layout-*` | tiling and scrolling only |
-| `omarchy-system-lock`, `-toggle-idle`, `default/hypr/workspace-modes.lua` | remove the screensaver and the titlebars plugin, both separate compiled programs |
+| `default/hypr/workspace-modes.lua` | remove the titlebars plugin, a separate compiled program that belongs to the floating layout |
 | `omarchy-remove-launcher-entry`, `-launch-about`, `-apply-lock`, `fastfetch/config.jsonc` | patches 0004, 0008, 0011 and 0014; remove upstream's channel, branch and package-count lines |
 
-- [ ] **Step 1: Write the failing tests** with stub commands on `PATH`. `test-agent-install.sh`: each of the thirteen runs `mise use -g` with a name on a checked-in list taken from `mise registry` in the container; npm-backed ones first add `node` when it is absent; `--check` ignores the account dispatcher; when mise fails, the exit is non-zero, one line says what failed, and the default agent is unchanged. `test-desktop-commands.sh`: `omarchy-theme-set nord` in a scratch home exits 0 and prints no "not applied" warning; names built at run time for usage readers, dictation and plugins each have a held command, checked over the values the code can use; no held file outside the fingerprint pair and `omarchy-apply-lock` writes under `/etc`; every absolute path under `/usr/lib/omarchy-*` is gone, and a command that reads `/usr/share/omarchy-platform` works when that folder does not exist; `desktop/bin` has at most 292 files. Move patch 0004's and 0011's old assertions to the files they now test.
+- [ ] **Step 1: Write the failing tests** with stub commands on `PATH`. `test-agent-install.sh`: each of the thirteen runs `mise use -g` with a name on a checked-in list taken from `mise registry` in the container; npm-backed ones first add `node` when it is absent; `--check` ignores the account dispatcher; when mise fails, the exit is non-zero, one line says what failed, and the default agent is unchanged. `test-desktop-commands.sh`: `omarchy-theme-set nord` in a scratch home exits 0 and prints no "not applied" warning; names built at run time for usage readers, dictation and plugins each have a held command, checked over the values the code can use; no held file outside the fingerprint pair and `omarchy-apply-lock` writes under `/etc`; the only path under `/usr/lib/omarchy-*` that a held file names is the screensaver's, and a command that reads `/usr/share/omarchy-platform` works when that folder does not exist; `desktop/bin` has at most 292 files. Move patch 0004's and 0011's old assertions to the files they now test.
 - [ ] **Step 2: Run both.** Expected: fail.
 - [ ] **Step 3: Implement** the table. Remove `pkgmap.tsv` rows that nothing passes any more.
 - [ ] **Step 4: Verify.** Both files pass, then `./dev check` and `./dev gates`. The missing-refs and Arch allowlists name nothing under `desktop/bin`, `default/hypr`, `default/uwsm`, `etc` or `install`.
@@ -152,19 +152,18 @@ Say so if any of these is wrong. Everything else follows the approved design.
 
 **Files:**
 - Create: `tests/test-shell-cuts.sh`
-- Modify: `desktop/shell/shell.qml`, `desktop/shell/plugins/panels/network/**`, `desktop/shell/plugins/panels/clock/BarWidget.qml`, `desktop/shell/plugins/agents/**`, `desktop/shell/plugins/menu/{Menu.qml,MenuModel.js}`, `desktop/shell/plugins/bar/**`, `desktop/shell/plugins/image-picker/ImagePicker.qml`, `desktop/shell/plugins/clipboard/capture.sh`, `desktop/shell/plugins/services/idle/**`, `desktop/shell/services/{AppLibrary,BackgroundIntro}.qml`, `desktop/config/omarchy/shell.json`, `tests/test-menu-guards.sh`, `ci/allow/*`
+- Modify: `desktop/shell/shell.qml`, `desktop/shell/plugins/panels/network/**`, `desktop/shell/plugins/panels/clock/BarWidget.qml`, `desktop/shell/plugins/agents/**`, `desktop/shell/plugins/menu/{Menu.qml,MenuModel.js}`, `desktop/shell/plugins/bar/**`, `desktop/shell/plugins/image-picker/ImagePicker.qml`, `desktop/shell/plugins/clipboard/capture.sh`, `desktop/shell/services/{AppLibrary,BackgroundIntro}.qml`, `desktop/config/omarchy/shell.json`, `tests/test-menu-guards.sh`, `ci/allow/*`
 
 **Interfaces:**
 - Consumes: `omarchy-install-ai-cli` from Task 3.
 - Produces: a shell whose every import resolves and which calls nothing left out.
 
-- [ ] **Step 1: Write the failing tests.** `test-shell-cuts.sh`: every relative QML and JavaScript import, and every file a plugin manifest names, exists in `desktop/`; every plugin in `shell.json` has a folder; `shell.json` has no `dock`, elsewhen, weather, system-update, camera or mv7plus; no `OmarchyLoadPatch`; the network panel contains none of `omarchy-dns`, `omarchy-region` or `speedtest`; with the shipped `shell.json`, `IdleModel.js` gives lock and display-off times and no screensaver. Extend `test-menu-guards.sh` to the new `MenuModel.js`: with stub `rpm` and `flatpak`, the guard batch answers as `omarchy-pkg-present` does, and `pacman` is never called.
+- [ ] **Step 1: Write the failing tests.** `test-shell-cuts.sh`: every relative QML and JavaScript import, and every file a plugin manifest names, exists in `desktop/`; every plugin in `shell.json` has a folder; `shell.json` has no `dock`, elsewhen, weather, system-update, camera or mv7plus; no `OmarchyLoadPatch`; the network panel contains none of `omarchy-dns`, `omarchy-region` or `speedtest`. Extend `test-menu-guards.sh` to the new `MenuModel.js`: with stub `rpm` and `flatpak`, the guard batch answers as `omarchy-pkg-present` does, and `pacman` is never called.
 - [ ] **Step 2: Run both.** Expected: fail.
 - [ ] **Step 3: Implement.**
   - Network: remove the DNS switcher whole (state, model, rows, its stop in keyboard movement, about 25 places), the speed test and the region check. Up, Down and Tab must step from the last network row to the next control with nothing in between.
   - Agents: remove local-model entries and the Tailscale icon; copy Elsewhen's list-reordering helpers into the plugin; take the roster from Task 3, with no OpenClaw or Hermes.
   - Menu: patch 0010, and remove the boot, kernel, snapshot, language, DNS, dock, region and channel readers.
-  - Idle: remove the screensaver step and its settings; locking and display-off keep their times.
   - Rest: remove the theme intro, version lookup, time-zone action, update widget and the two passwordless indicators, with their manifest entries.
 - [ ] **Step 4: Check it loads.** In a `fedora:45` container with the COPR's Quickshell, run upstream's `.qmllint.ini` settings over the edited files. Expected: no unresolved import or type that the import commit did not already report.
 - [ ] **Step 5: Verify** `./dev check && ./dev gates`. The missing-refs and Arch allowlists name nothing under `desktop/shell` or `desktop/config`.
@@ -186,7 +185,6 @@ Rows, beyond those whose command is already left out:
 |---|---|
 | `apps` | keeps its provider, loses the dock action |
 | `appearance.dock*`, `appearance.branding*`, `appearance.workspace-layout.floating` | removed |
-| `system.screensaver`, `trigger.toggle.screensaver*` | removed |
 | `trigger.tests*`, `trigger.hardware.touchpad-haptics*`, `trigger.share.receive` (needs LocalSend) | removed |
 | `setup.default.dictation*`, `setup.region*`, `setup.network*`, `remove.icons`, `remove.factory-reset`, `update.channel*`, `update.config.dock` | removed |
 | `setup.default.{browser,terminal,editor}.*` | shown only when that program is installed |
@@ -219,14 +217,32 @@ Rows, beyond those whose command is already left out:
 - [ ] **Step 6: Verify** `./dev check && ./dev gates`, and the RPM rebuild in the container. `branding.allow` holds only attribution and identifiers.
 - [ ] **Step 7: Commit.**
 
-### Task 7: Documents, and a check in the VM
+### Task 7: The screensaver package
+
+**Files:**
+- Create: `distro/fedora/specs/omarchy-screensaver.spec`, `distro/fedora/specs/omarchy-screensaver.spec.sources`
+- Modify: `distro/fedora/specs/build-order.txt` (before `herdr`), `distro/fedora/specs/README.md`, `tests/test-specs.sh`, `tests/test-copr.sh` (counts become 24), `tests/test-desktop-commands.sh`, `tinkero.spec.in` (Requires)
+
+**Interfaces:**
+- Consumes: `desktop/bin/omarchy-launch-screensaver`, which runs `/usr/lib/omarchy-screensaver/omarchy-screensaver`; `branding/logo.txt`.
+- Produces: package `omarchy-screensaver` 1.3.1, holding that program and its licences.
+
+Source: `https://github.com/omacom/omarchy-screensaver`, v1.3.1, commit `b3026b63999908bf424eae62194aa95df5e4d24c`, archive SHA-256 `0f54171b922c4e77e4b3de26c4b652bbd39e2c0d4f81ce2d621457219f85be67`. Its effects library `ttfx` comes from git, pinned by `Cargo.lock` to `14ed2742596f0056b13e25d14a83ea851adc2294`, and `cargo vendor` collects it.
+
+- [ ] **Step 1: Write the failing tests.** `test-specs.sh`: 24 packages and 24 spec files, `omarchy-screensaver` among them; the tinkero template requires it. `test-desktop-commands.sh`: the path the launcher runs is the one the spec installs; `omarchy-toggle-screensaver` sets and clears the toggle the program reads, `~/.local/state/omarchy/toggles/screensaver-off`.
+- [ ] **Step 2: Run them.** Expected: fail.
+- [ ] **Step 3: Write the spec** on the pattern of `hyprland-preview-share-picker.spec`: vendored and offline, dependency licences recorded, `BuildRequires: pkgconfig(xkbcommon)`, `Requires: fontconfig`. `%prep` replaces `assets/screensaver.txt`, the fallback drawing that says "omarchy", with a copy of `branding/logo.txt` kept beside the spec; a test asserts the two are identical. `%check` runs the project's tests offline, and renders 60 frames with `--headless`.
+- [ ] **Step 4: Verify.** In a `fedora:45` container the SRPM is made as COPR makes it, then builds without network; `rpmlint` adds no error; installing it puts the program at the launcher's path. `./dev check` passes.
+- [ ] **Step 5: Commit.** Not published: `copr-build` runs in stage 3.
+
+### Task 8: Documents, and a check in the VM
 
 **Files:**
 - Create: `docs/research/tinkero-45-stage-2-vm-check.md`
-- Modify: `CLAUDE.md`, `README.md`, `docs/guides/workflow.md`, `docs/superpowers/specs/2026-12-18-tinkero-45-keep-list-design.md` (the wallpaper rule, the screensaver and final counts), `docs/research/tinkero-45-stage-0-findings.md` ("nothing published" is out of date), `distro/fedora/specs/build-order.txt` and `tests/test-specs.sh` (their comments: `tinkero` returns in stage 3), this plan's `## Deviations`
+- Modify: `CLAUDE.md`, `README.md`, `docs/guides/workflow.md`, `docs/superpowers/specs/2026-12-18-tinkero-45-keep-list-design.md` (the wallpaper rule, the screensaver package and final counts), `docs/research/tinkero-45-stage-0-findings.md` ("nothing published" is out of date), `distro/fedora/specs/build-order.txt` and `tests/test-specs.sh` (their comments: `tinkero` returns in stage 3), this plan's `## Deviations`
 
 - [ ] **Step 1: Rewrite the documents** wherever they describe the pinned tag, patches, drop list, replacements or string tables. `CLAUDE.md` points to the keep-list design as the binding one, and says how to add a feature (design, section 6). The README says that Fedora 45 cannot be installed until stage 3.
-- [ ] **Step 2: Install the CI-built RPM** in the Fedora 45 VM: `dnf install` with the rest from the COPR, then `tinkero-provision` and a login from GDM. Provisioning is reworked in stage 3; if it blocks the session, note it and place the files by hand as stage 0 did.
+- [ ] **Step 2: Install the CI-built RPM** in the Fedora 45 VM: `dnf install` with a locally built `omarchy-screensaver` and the rest from the COPR, then `tinkero-provision` and a login from GDM. Provisioning is reworked in stage 3; if it blocks the session, note it and place the files by hand as stage 0 did.
 - [ ] **Step 3: Check, with SELinux enforcing**, and record the result of each line:
   - the session starts, and the shell's log has no error about a missing file, type or command;
   - bar, network, display, audio, Bluetooth, power and agents panels open and close, and the network panel works by keyboard alone;
@@ -235,6 +251,7 @@ Rows, beyond those whose command is already left out:
   - change theme three times, with no warning;
   - take a screenshot and a recording; `omarchy agent look plugin` draws a widget;
   - the lock takes the right password and refuses a wrong one, also after idling and after suspend;
+  - the screensaver starts from the menu and after idling, shows Tinkero's logo, ends on a key press, and gives way to the lock; its toggle turns it off;
   - the dictation bubble floats over a window;
   - install one agent through the menu, and once with the network off;
   - a password saved in GNOME reads back in Tinkero, and the other way round;

@@ -164,6 +164,7 @@ bin/omarchy-launch-editor
 bin/omarchy-launch-floating-terminal-with-presentation
 bin/omarchy-launch-or-focus
 bin/omarchy-launch-or-focus-tui
+bin/omarchy-launch-screensaver
 bin/omarchy-launch-shell
 bin/omarchy-launch-terminal
 bin/omarchy-launch-terminal-herdr
@@ -280,6 +281,7 @@ bin/omarchy-toggle-idle
 bin/omarchy-toggle-input-device
 bin/omarchy-toggle-nightlight
 bin/omarchy-toggle-notification-silencing
+bin/omarchy-toggle-screensaver
 bin/omarchy-transcode
 bin/omarchy-tray-context-menu
 bin/omarchy-tui-remove
