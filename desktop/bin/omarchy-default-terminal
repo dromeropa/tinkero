@@ -14,20 +14,21 @@ terminal_binary_for_desktop_id() {
   esac
 }
 
-# Fast-path reading Omarchy's xdg-terminals.list directly in bash when called
+# Fast-path reading the first terminal list directly in bash when called
 # without args (the menu guard hot path), avoiding xdg-terminal-exec's ~15ms
 # shell scan for the standard config.
 fast_default_terminal() {
   [[ -z ${XTE_EXECARG_COMPAT:-}${XTE_DEBUG:-}${XTE_CACHE_ENABLED:-} ]] || return 1
 
-  local config_dir="${XDG_CONFIG_HOME:-$HOME/.config}"
-  local list="$config_dir/xdg-terminals.list"
-  local desktop line binary=""
-  local -a desktops
+  local dir candidate list="" line binary=""
+  local -a config_dirs data_dirs
 
-  IFS=: read -ra desktops <<<"${XDG_CURRENT_DESKTOP:-}"
-  for desktop in "${desktops[@]}"; do
-    [[ -n $desktop && -e $config_dir/${desktop,,}-xdg-terminals.list ]] && return 1
+  IFS=: read -ra config_dirs <<<"${XDG_CONFIG_HOME:-$HOME/.config}:${XDG_CONFIG_DIRS:-/etc/xdg}"
+  IFS=: read -ra data_dirs <<<"${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+  for dir in "${config_dirs[@]}" "${data_dirs[@]/%//xdg-terminal-exec}"; do
+    for candidate in "$dir/hyprland-xdg-terminals.list" "$dir/xdg-terminals.list"; do
+      [[ -e $candidate ]] && list=$candidate && break 2
+    done
   done
 
   [[ -r $list ]] || return 1
@@ -51,7 +52,7 @@ if (($# == 0)); then
   if fast_default_terminal; then
     exit 0
   fi
-  desktop_id=$(xdg-terminal-exec --print-id 2>/dev/null || true)
+  desktop_id=$(XDG_CURRENT_DESKTOP=Hyprland xdg-terminal-exec --print-id 2>/dev/null || true)
   desktop_id=${desktop_id%%:*}
   if terminal_binary_for_desktop_id "$desktop_id"; then
     echo "$TERMINAL_BINARY"
@@ -77,10 +78,17 @@ if omarchy-cmd-missing "$terminal"; then
   exit 1
 fi
 
-cat >~/.config/xdg-terminals.list <<EOF
-# Terminal emulator preference order for xdg-terminal-exec
-# The first found and valid terminal will be used
-$desktop_id
-EOF
+# The list that only Hyprland reads: GNOME keeps its own terminal. The choice goes
+# first, and whatever else the list holds stays below it.
+list="${XDG_CONFIG_HOME:-$HOME/.config}/hyprland-xdg-terminals.list"
+header="# Terminal emulator preference order for xdg-terminal-exec
+# The first found and valid terminal will be used"
+rest=""
+if [[ -e $list ]]; then
+  rest=$(<"$list") || exit 1
+  rest=$(grep -vxF -e "$header" -e "$desktop_id" <<<"$rest")
+fi
+mkdir -p "${list%/*}" || exit 1
+printf '%s\n' "$header" "$desktop_id" ${rest:+"$rest"} >"$list" || exit 1
 
 omarchy-notification-send -g $glyph "$(omarchy-i18n default.terminalSet "$name")"

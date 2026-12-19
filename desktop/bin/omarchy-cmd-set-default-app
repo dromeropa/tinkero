@@ -1,0 +1,63 @@
+#!/bin/bash
+
+# omarchy:summary=Open file types with an app, in the Tinkero session only
+# omarchy:args=<app>.desktop <type>...
+# omarchy:examples=omarchy cmd set-default-app org.gnome.Papers.desktop application/pdf
+# omarchy:hidden=true
+
+set -euo pipefail
+
+# Programs read hyprland-mimeapps.list before mimeapps.list, and only while
+# XDG_CURRENT_DESKTOP is Hyprland. xdg-mime default and xdg-settings write to
+# mimeapps.list, which GNOME follows too.
+
+usage() {
+  echo "Usage: omarchy-cmd-set-default-app <app>.desktop <type>..." >&2
+  exit 1
+}
+
+(($# >= 2)) || usage
+app=$1
+shift
+[[ $app =~ ^[^/=\;[:space:]][^/=\;[:cntrl:]]*\.desktop$ ]] || usage
+for type in "$@"; do
+  [[ $type =~ ^[A-Za-z0-9.+_-]+/[A-Za-z0-9.+_-]+$ ]] || usage
+done
+
+# A linked list (a dotfiles folder) stays a link: the file it points at is replaced.
+list=$(realpath -m -- "${XDG_CONFIG_HOME:-$HOME/.config}/hyprland-mimeapps.list")
+if [[ -e $list && ! -f $list ]]; then
+  echo "omarchy-cmd-set-default-app: $list is not a file" >&2
+  exit 1
+fi
+mkdir -p -- "$(dirname -- "$list")"
+
+new=$(mktemp -- "$list.XXXXXX")
+trap 'rm -f -- "$new"' EXIT
+current=/dev/null
+if [[ -f $list ]]; then
+  current=$list
+  chmod --reference="$list" -- "$new"
+else
+  chmod 644 -- "$new"
+fi
+
+# The new lines go right under the header, the old ones for the same types go,
+# and everything else stays. The last line of a type counts for GLib, the first
+# for xdg-mime, so only one may be left.
+awk -v app="$app" -v types="$*" '
+  function trim(s) { gsub(/^[ \t]+|[ \t\r]+$/, "", s); return s }
+  function add(   i) { for (i = 1; i <= n; i++) print list[i] "=" app; added = 1 }
+  BEGIN { n = split(types, list, " "); for (i = 1; i <= n; i++) wanted[list[i]] = 1 }
+  trim($0) ~ /^\[/ {
+    defaults = trim($0) == "[Default Applications]"
+    print
+    if (defaults && !added) add()
+    next
+  }
+  defaults && /=/ { type = $0; sub(/=.*/, "", type); if (trim(type) in wanted) next }
+  { print }
+  END { if (!added) { if (NR) print ""; print "[Default Applications]"; add() } }
+' "$current" >"$new"
+
+mv -f -- "$new" "$list"

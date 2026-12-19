@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# omarchy:summary=Launch the default browser as determined by xdg-settings.
+# omarchy:summary=Launch the default browser chosen in Setup > Defaults.
 # omarchy:args=[url]
 
 default_browser=$(omarchy-cmd-default-browser)

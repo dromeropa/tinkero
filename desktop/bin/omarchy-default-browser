@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# omarchy:summary=Set the default browser for Tinkero and XDG handlers
+# omarchy:summary=Set the default browser of the Tinkero session
 # omarchy:args=[chromium|chrome|brave|brave-origin|edge|firefox|zen|ladybird]
 # omarchy:examples=omarchy default browser firefox | omarchy default browser brave
 
@@ -40,9 +40,7 @@ if omarchy-cmd-missing "$command"; then
   exit 1
 fi
 
-# xdg-settings checks what it set by reading the handler back, which the
-# desktop-specific list would answer with omarchy-browser.desktop, so it must
-# only see mimeapps.list, where the browser itself is kept.
-env -u BROWSER XDG_CURRENT_DESKTOP= xdg-settings set default-web-browser "$desktop_id" || exit 1
+# For this session only. xdg-settings would set it for GNOME too.
+omarchy-cmd-set-default-app "$desktop_id" x-scheme-handler/http x-scheme-handler/https text/html || exit 1
 
 omarchy-notification-send -g $glyph "$(omarchy-i18n default.browserSet "$name")"

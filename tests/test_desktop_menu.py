@@ -22,7 +22,7 @@ HELD = set(COMMANDS) | set(os.listdir(os.path.join(ROOT, "bin")))
 # The programs that the desktop runs: what tinkero.spec.in requires for each.
 REQUIRED = {p: package for package, programs in {
     "hyprpicker": "hyprpicker", "uwsm": "uwsm-app uwsm", "foot": "foot", "grim": "grim", "slurp": "slurp", "omasnap": "omasnap",
-    "wl-clipboard": "wl-copy wl-paste", "xdg-utils": "xdg-open xdg-settings", "herdr": "herdr", "tmux": "tmux", "nautilus": "nautilus",
+    "wl-clipboard": "wl-copy wl-paste", "xdg-utils": "xdg-open", "herdr": "herdr", "tmux": "tmux", "nautilus": "nautilus",
     "gpu-screen-recorder": "gpu-screen-recorder", "/usr/bin/ffmpeg": "ffmpeg ffplay ffprobe", "v4l-utils": "v4l2-ctl",
     "tesseract": "tesseract", "ImageMagick": "magick", "file": "file", "ripgrep": "rg", "hyprsunset": "hyprsunset",
     "pulseaudio-utils": "pactl", "pipewire-utils": "pw-link pw-dump", "upower": "upower", "iw": "iw", "iproute": "ip",

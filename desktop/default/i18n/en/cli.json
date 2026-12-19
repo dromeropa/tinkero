@@ -125,6 +125,7 @@
   "keybindings.herdrTitle": "Herdr keybindings",
   "keybindings.title": "Keybindings",
   "keybindings.tmuxTitle": "Tmux keybindings",
+  "launcher.partOfDesktop": "%1 belongs to the desktop and stays",
   "layout.defaultScrolling": "Default layout set to scrolling",
   "layout.defaultTiling": "Default layout set to tiling",
   "layout.needsReload": "Workspace layout needs a Hyprland reload",

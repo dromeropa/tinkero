@@ -22,6 +22,22 @@ if [[ $terminal == "true" || -z ${WAYLAND_DISPLAY:-} ]] && [[ " $terminal_editor
   editor="vi"
 fi
 
+# vi in a window means that no editor is chosen and Neovim is absent. The
+# program GNOME would open a text file with comes before it. It is looked up as
+# GNOME does, without the session's folder, where text files are this command's.
+# A program that waits for its editor (--inline) gets vi: a window that was open
+# already would answer at once.
+if [[ $editor == "vi" && $inline == "false" && -n ${WAYLAND_DISPLAY:-} ]]; then
+  data_dirs=":${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:"
+  data_dirs=${data_dirs//:\/usr\/share\/tinkero\/session:/:}
+  data_dirs=${data_dirs#:}
+  entry=$(LC_ALL=C XDG_CURRENT_DESKTOP=GNOME XDG_DATA_DIRS=${data_dirs%:} gio mime text/plain 2>/dev/null |
+    sed -n '1s/^Default application for .*: //p')
+  if [[ $entry == *.desktop && $entry != "omarchy-launch-editor.desktop" ]]; then
+    exec setsid uwsm-app -- "$entry" "$@"
+  fi
+fi
+
 case "${editor##*/}" in
 nvim | vim | vi | nano | micro | hx | helix | fresh)
   if [[ $inline == "true" ]]; then
