@@ -2,6 +2,7 @@
 // the commands it starts run for real. Usage: node lock-begin.js Service.qml STEP...
 //   lock      the lock is asked for over IPC: the key, the menu, idling, and the monitor before sleep
 //   stranded  the shell finds the session locked with nobody to unlock it, and takes the lock over
+//   secure    the compositor says that the lock covers every screen
 //   unlock    the user is back
 //   no-pam    from here on the password file is missing
 //   no-spawn  from here on no command can be started
@@ -37,16 +38,18 @@ const logged = scope.logEvent
 scope.logEvent = event => { out.push(event.replace(/:.*/, "")); logged(event) }
 scope.runWake = () => {}
 const ipc = inScope("function" + qml.match(/^    function lock(\(\)): string (\{[^]*?\n    \})$/m).slice(1).join(" "))
+const secured = inScope("function(secure) {" + qml.match(/^    onSecureStateChanged: \{\n([^]*?)\n    \}$/m)[1] + "}")
 
 for (const step of steps) {
   const start = Date.now()
   if (step === "lock") out.push(ipc())
   else if (step === "stranded") { scope.strandedLock = true; scope.recoverStrandedLock() }
-  else if (step === "unlock") scope.finishUnlock()
+  else if (step === "secure") { scope.sessionLock.locked = scope.sessionLock.secure = true; secured(true) }
+  else if (step === "unlock") { scope.finishUnlock(); scope.sessionLock.secure = false; secured(false) }
   else if (step === "no-pam") scope.passwordPamConfigured = false
   else if (step === "no-spawn") spawns = false
   else throw new Error("unknown step " + step)
   if (Date.now() - start > 250) out.push("slow")
 }
-out.push(scope.lockRequested && scope.sessionLockStabilizeTimer.running ? "coming" : "open")
+out.push(scope.sessionLock.secure ? "locked" : scope.lockRequested && scope.sessionLockStabilizeTimer.running ? "coming" : "open")
 console.log(out.join(" "))

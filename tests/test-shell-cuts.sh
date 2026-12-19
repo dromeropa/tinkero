@@ -167,17 +167,21 @@ voxtype() { printf '#!/bin/bash\necho "voxtype $*" >> "$LOG"\n%s\n' "$1" > "$l/b
 cancel="run:timeout -k 1 3 omarchy-dictation cancel"
 once="lock-requested lock-pending $cancel"
 voxtype ""
+covered="secure=true $cancel"
 locks "$once ok coming" "lock: the lock is on its way before the dictation is cancelled" lock
 assert_eq "$(calls 1)" "1 voxtype record cancel" "lock: voxtype is told to drop it"
-locks "$once ok ok coming" "lock: asked for again while locked, as before sleep, cancels no second time" lock lock
-locks "$once ok unlocked $once ok coming" "lock: the next lock cancels again" lock unlock lock
-assert_eq "$(calls 2)" "2 voxtype record cancel" "lock: once for each"
-locks "lock-stranded $once coming" "lock: a lock taken over cancels too" stranded
+# one that starts after the request and before the lock shows is not dropped by the first cancel
+locks "$once ok $covered locked" "lock: cancels again once the screen is covered" lock secure
+assert_eq "$(calls 2)" "2 voxtype record cancel" "lock: and voxtype is told both times"
+locks "$once ok $covered ok locked" "lock: asked for again while locked, as before sleep, cancels no more" lock secure lock
+locks "$once ok $covered unlocked secure=false $once ok $covered locked" "lock: the next lock cancels again, the unlocking does not" lock secure unlock lock secure
+assert_eq "$(calls 4)" "4 voxtype record cancel" "lock: twice for each"
+locks "lock-stranded $once $covered locked" "lock: a lock taken over cancels too" stranded secure
 locks "missing-pam open" "lock: one that is refused leaves the dictation alone" no-pam lock
-locks "lock-requested lock-pending warned ok coming" "lock: comes when no command can be started at all" no-spawn lock
-voxtype "exit 1"; locks "$once ok coming" "lock: comes when voxtype fails" lock
-voxtype "trap '' TERM; sleep 60"; locks "$once ok coming" "lock: and does not wait for one that hangs" lock
-rm "$l/bin/voxtype"; locks "$once ok coming" "lock: comes without voxtype" lock
+locks "lock-requested lock-pending warned ok secure=true warned locked" "lock: comes when no command can be started at all" no-spawn lock secure
+voxtype "exit 1"; locks "$once ok $covered locked" "lock: comes when voxtype fails" lock secure
+voxtype "trap '' TERM; sleep 60"; locks "$once ok $covered locked" "lock: and does not wait for one that hangs" lock secure
+rm "$l/bin/voxtype"; locks "$once ok $covered locked" "lock: comes without voxtype" lock secure
 
 # --- idle: the lock comes on time whatever the screensaver does
 cycle() { node "$ROOT/tests/fixtures/idle-cycle.js" "$S/plugins/services/idle/Service.qml" "$@"; }

@@ -500,6 +500,9 @@ Item {
         sessionLockStabilizeTimer.stop()
         pendingSessionLockTimer.stop()
         root.startFingerprint()
+        // The screen takes half a second to be covered, and a dictation that
+        // started in that time is later than the first cancel.
+        root.cancelDictation()
       }
     }
 
