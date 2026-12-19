@@ -4,13 +4,6 @@ usr/bin/omarchy-apply-lock:usr/share/omarchy/default/systemd/system-sleep/fprint
 usr/bin/omarchy-apply-lock:usr/share/omarchy/default/systemd/system/fprintd.service.d/10-stop-timeout.conf
 usr/bin/omarchy-brightness-display:omarchy-brightness-display-apple
 usr/bin/omarchy-brightness-display:omarchy-hyprland-monitor-focused-apple
-usr/bin/omarchy-default-browser:omarchy-install-browser
-usr/bin/omarchy-default-browser:omarchy-install-browser-extensions
-usr/bin/omarchy-default-editor:omarchy-install-editor-emacs
-usr/bin/omarchy-default-editor:omarchy-install-editor-helix
-usr/bin/omarchy-default-editor:omarchy-install-editor-vscode
-usr/bin/omarchy-default-editor:omarchy-install-editor-zed
-usr/bin/omarchy-default-terminal:omarchy-install-terminal
 usr/bin/omarchy-hyprland-corners:omarchy-theme-set-t3code
 usr/bin/omarchy-hyprland-window-minimize:omarchy-dock
 usr/bin/omarchy-launch-shell:omarchy-provision-owner

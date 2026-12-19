@@ -31,6 +31,11 @@ dingtalk-bin	none	-
 dropbox	none	-
 dropbox-cli	none	-
 epic-games-launcher-bin	none	-
+fcitx5-chewing	dnf	fcitx5-chewing
+fcitx5-chinese-addons	dnf	fcitx5-chinese-addons
+fcitx5-hangul	dnf	fcitx5-hangul
+fcitx5-mozc	dnf	fcitx5-mozc
+fcitx5-table-extra	dnf	fcitx5-table-extra
 firefox	dnf	firefox
 foot	dnf	foot
 fprintd	dnf	fprintd
@@ -72,7 +77,6 @@ minimax-code	none	-
 moonlight-qt	dnf	moonlight-qt
 muse-code	none	-
 nautilus-dropbox	none	-
-neovim	dnf	neovim
 nordvpn-bin	none	-
 notion-desktop	none	-
 oh-my-pi	none	-
@@ -94,7 +98,6 @@ pam-u2f	dnf	pam-u2f
 perplexity	none	-
 php	dnf	php
 php-sqlite	dnf	php-pdo
-plain	none	-
 python-gpgme	dnf	python3-gpg
 qwen-code	none	-
 retroarch	dnf	retroarch
