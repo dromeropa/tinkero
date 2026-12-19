@@ -276,7 +276,8 @@ run_step() {
   if ( "$@" ) >> "$log" 2>&1; then say "step $name: ok"
   else FAILED+=("$name"); say "step $name: failed (see $log)"; fi
 }
-# step_skills: every skill directory is linked for each agent that reads its own folder, so a skill a later tag adds is linked by the next run.
+# step_skills: every skill directory is linked for each agent that reads its own folder, so a
+# skill a later tag adds is linked by the next run.
 step_skills() {
   local skill name
   mkdir -p ~/.agents/skills ~/.claude/skills ~/.codex/skills ~/.pi/agent/skills || return 1

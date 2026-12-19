@@ -6,7 +6,6 @@
 # reach a wrapper only through a shell variable (the Ollama trio in the menu) are listed by hand.
 # Keep the rows sorted by name. Tab-separated.
 1password	none	-
-1password-cli	none	-
 alacritty	dnf	alacritty
 amp-cli	none	-
 amp-desktop-bin	none	-
@@ -29,7 +28,6 @@ deepseek-dsh	none	-
 devin-cli	none	-
 dingtalk-bin	none	-
 dropbox	none	-
-dropbox-cli	none	-
 epic-games-launcher-bin	none	-
 fcitx5-chewing	dnf	fcitx5-chewing
 fcitx5-chinese-addons	dnf	fcitx5-chinese-addons
@@ -41,7 +39,6 @@ foot	dnf	foot
 fprintd	dnf	fprintd
 fprintd-pam	dnf	fprintd-pam
 freebuff	none	-
-fwupd	dnf	fwupd
 gamemode	dnf	gamemode
 gamescope	dnf	gamescope
 ghostty	none	-
@@ -62,10 +59,7 @@ kitty	dnf	kitty
 ladybird-bin	none	-
 lib32-gamemode	none	-
 lib32-mangohud	none	-
-libappindicator-gtk3	dnf	libappindicator-gtk3
 libfprint	dnf	libfprint
-libfprint-git	dnf	libfprint
-libyaml	dnf	libyaml
 lmstudio-bin	none	-
 lutris	dnf	lutris
 mangohud	dnf	mangohud
@@ -76,7 +70,6 @@ minecraft-launcher	none	-
 minimax-code	none	-
 moonlight-qt	dnf	moonlight-qt
 muse-code	none	-
-nautilus-dropbox	none	-
 nordvpn-bin	none	-
 notion-desktop	none	-
 oh-my-pi	none	-
@@ -85,7 +78,6 @@ ollama-cuda	none	-
 ollama-rocm	none	-
 omarchy-boot-secure	none	-
 omarchy-emacs	none	-
-omazed	none	-
 once-bin	none	-
 openai-codex	none	-
 openai-codex-desktop	none	-
@@ -93,15 +85,11 @@ openclaw	none	-
 opencode	none	-
 opencode-desktop	none	-
 openrouter-ori	none	-
-openssh	dnf	openssh-server
 pam-u2f	dnf	pam-u2f
 perplexity	none	-
 php	dnf	php
-php-sqlite	dnf	php-pdo
-python-gpgme	dnf	python3-gpg
 qwen-code	none	-
 retroarch	dnf	retroarch
-rlwrap	dnf	rlwrap
 signal-desktop	flatpak	org.signal.Signal
 slack-desktop	none	-
 spotify	flatpak	com.spotify.Client
@@ -124,7 +112,6 @@ visual-studio-code-bin	flatpak	com.visualstudio.code
 voxtype-bin	dnf	voxtype
 wechat-bin	none	-
 wtype	dnf	wtype
-xdebug	dnf	php-pecl-xdebug3
 xpadneo	none	-
 xpadneo-dkms	none	-
 ydotool	dnf	ydotool

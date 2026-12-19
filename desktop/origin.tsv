@@ -105,7 +105,6 @@ bin/omarchy-hw-display	bin/omarchy-hw-display	v4.6.1	15f303a2f274eb765c72074448c
 bin/omarchy-hw-external-monitors	bin/omarchy-hw-external-monitors	v4.6.1	fd0b29d786a77c7b5913375d781c27ca3bd496d0c5e5d139de7831ec3fb6008f
 bin/omarchy-hw-fingerprint	bin/omarchy-hw-fingerprint	v4.6.1	a987402bc7f5e11355a4ec8dc395a9d27bbfae3ea60ad6987c0829d0875b582f
 bin/omarchy-hw-hybrid-gpu	bin/omarchy-hw-hybrid-gpu	v4.6.1	46008a99f2b088e8570affcd78416049be87c57300e3846ee55b63584e5880ff
-bin/omarchy-hw-intel	bin/omarchy-hw-intel	v4.6.1	b9a9de41dcfcd3b69ad6f2c0b9effa8301b007e017cd6656a5a9a512d56e3fdd
 bin/omarchy-hw-laptop	bin/omarchy-hw-laptop	v4.6.1	44a66001326d14bdc2cd3929b84c5270547d923ddf42652d635e6cf68fcf5602
 bin/omarchy-hw-laptop-closed	bin/omarchy-hw-laptop-closed	v4.6.1	e6dab3c5b435c84e764dfa2e7e5cbbb5beee5949da418e50f8bafc7e91757e3c
 bin/omarchy-hw-match	bin/omarchy-hw-match	v4.6.1	60e1696b6e0fec73090b92545c7e7ec8fbb01006f635941100e26ff350681516
@@ -113,7 +112,6 @@ bin/omarchy-hw-nvidia	bin/omarchy-hw-nvidia	v4.6.1	ba31a52afa37149fced22fd7db7cf
 bin/omarchy-hw-nvidia-display	bin/omarchy-hw-nvidia-display	v4.6.1	5364c9e88e5c964da3fb1c23a97ef5f44b73c220eab1ef6084d9c9641258d62e
 bin/omarchy-hw-nvidia-gsp	bin/omarchy-hw-nvidia-gsp	v4.6.1	afcc8facc11e3a628b054071dae4647f5d73f044f5c231501ffa36c3075b0847
 bin/omarchy-hw-nvidia-without-gsp	bin/omarchy-hw-nvidia-without-gsp	v4.6.1	6b863b07420aa4aedf15cdfba056b6a702c628ba132bc37ce7bc0b5ce937479a
-bin/omarchy-hw-platform	bin/omarchy-hw-platform	v4.6.1	5f947205442e8be9f9d163d10767990694c09f0e74e4fc9fcbc41daed25ed1d2
 bin/omarchy-hw-recover-internal-monitor	bin/omarchy-hw-recover-internal-monitor	v4.6.1	7ca3abc6091e60387d8cc049311398022ebb96c14c12af66823bb847b54db4e8
 bin/omarchy-hw-software-rendering	bin/omarchy-hw-software-rendering	v4.6.1	1a90b165b40d31f77ed880c3f04a466f6e7f0721171a13a7dfb9553fddda90c6
 bin/omarchy-hw-touchpad	bin/omarchy-hw-touchpad	v4.6.1	aebdbd8192772a5ad99b21dd71b3d7febc6f9de55172fa8ea30070e9ab439d11
@@ -149,7 +147,6 @@ bin/omarchy-hyprland-window-gaps-toggle	bin/omarchy-hyprland-window-gaps-toggle	
 bin/omarchy-hyprland-window-minimize	bin/omarchy-hyprland-window-minimize	v4.6.1	04003db49edd3fd0300285e800c09151456b68511e3c45efd25e68de25695a20
 bin/omarchy-hyprland-window-pop	bin/omarchy-hyprland-window-pop	v4.6.1	3fd7c8b2483b0f725dd0cd0f76b9a06998fca6ccdb0bdb31960290bc0976c346
 bin/omarchy-hyprland-window-single-square-aspect-toggle	bin/omarchy-hyprland-window-single-square-aspect-toggle	v4.6.1	34df622cc3fa3c79d80eb2a5d72565b7a7d73596ec0b4accc03b3ba4c310f5f3
-bin/omarchy-hyprland-window-tile	bin/omarchy-hyprland-window-tile	v4.6.1	a5956635f3ce237157538be3c5a7cf25a440f1e9332213f520a5a0bf9171aaa7
 bin/omarchy-hyprland-window-tiled-fullscreen-toggle	bin/omarchy-hyprland-window-tiled-fullscreen-toggle	v4.6.1	b5bf5e5eab1e220b58b7c5aae0c246141b2d80837d28fdadbd47899f909285d2
 bin/omarchy-hyprland-window-transparency	bin/omarchy-hyprland-window-transparency	v4.6.1	ad9a41e735df33c2e4debcbc175dca6958cfc2264f265fdaced6a5bdb91ce986
 bin/omarchy-hyprland-window-transparency-toggle	bin/omarchy-hyprland-window-transparency-toggle	v4.6.1	17cfc229ef2a38fff0360ed5a7c12ce844252899e88682039c010bcc90e8e5e3
@@ -229,7 +226,6 @@ bin/omarchy-restart-terminal	bin/omarchy-restart-terminal	v4.6.1	06042c7982a1882
 bin/omarchy-restart-tmux	bin/omarchy-restart-tmux	v4.6.1	fce7ae138a2faf1578690e220d72c1ee171e724124445abe3ebd1218fbc6f8f9
 bin/omarchy-restart-wifi	bin/omarchy-restart-wifi	v4.6.1	8b6b23afba9ffc6a012065aedb5c03c7b8be9a37ae665f923a7c1c16c74f373d
 bin/omarchy-restart-xcompose	bin/omarchy-restart-xcompose	v4.6.1	198ad3ca97cf3decdf299609406f77f18e20bdd22aafc029f74612c2e690a489
-bin/omarchy-runs-browser	bin/omarchy-runs-browser	v4.6.1	f0e0f74e4047b6faa9c9530b44215713d03eccd7355371c74f6331433fb072a5
 bin/omarchy-runs-hyprsunset	bin/omarchy-runs-hyprsunset	v4.6.1	f427f692e0b4d00dfe17e5fa51feb86978d4e2e93e8aa681d3544f7d59ce2889
 bin/omarchy-setup-input	bin/omarchy-setup-input	v4.6.1	287c81ae4a45ac93f8411db1d9e9d3a1f02e1349b8c6062977e8c3cd3ab24844
 bin/omarchy-setup-keyboard	bin/omarchy-setup-keyboard	v4.6.1	4eaac292c7b08931311c5ec6e958017c71708f0c6b6af6f9f240e7324fab181f
