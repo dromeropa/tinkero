@@ -450,7 +450,6 @@ default/i18n/plural.jq	default/i18n/plural.jq	v4.6.1	5d1c0c18b04d4d067835a902c61
 default/i18n/regions.json	default/i18n/regions.json	v4.6.1	a5a3075ce22b87d1c9cca6fdb4bc9a6c9479d36b234890f63705f3b8be4e0cac
 default/input-methods/configure.py	default/input-methods/configure.py	v4.6.1	e038880b93ddbb96c51a93781bbb3c7a50696f5941ea2d7b129181b79fdab764
 default/input-methods/indicator.py	default/input-methods/indicator.py	v4.6.1	5ca710dd923e5443ada9ddd50e2a68624be07877b20fe824bfbc87b74e54f97e
-default/input-methods/org.fcitx.Fcitx5.service	default/input-methods/org.fcitx.Fcitx5.service	v4.6.1	e6637b32a7d7f182479f390a9702b99c18a7fc0c5d4d173f83a2db05c062822b
 default/input-methods/presets.json	default/input-methods/presets.json	v4.6.1	298cbe9d4bf94e0ee7ee62ecb633f61d6fa169d6e543a2ea1daa6a75bb3751d3
 default/input-methods/typing_setup.py	default/input-methods/typing_setup.py	v4.6.1	c70aac0fd9b7905b08cd53adc28e65cf1c283e5358435129540cbf1f431812e5
 default/omarchy/launcher.hides	default/omarchy/launcher.hides	v4.6.1	d87a68704cab35d16ef3e8c12c7957f832a5ea3d59a61fef5e4d5a75fd1e8cc3

@@ -42,14 +42,32 @@ remove_block() {
 
   local added_newline=false
   grep -qxF "$open omarchy-glass begin after a line without a newline$close" "$file" && added_newline=true
+  sed --follow-symlinks -i "/^$begin/,/^$end\$/d" "$file" || return 1
+  if [[ $added_newline == "true" && -s $file && -z $(tail -c 1 "$file") ]]; then
+    truncate -s -1 "$file" || return 1
+  fi
+}
+
+# The user's gtk.css, unlike the theme files, may have been edited around and in
+# the block. So only the lines that are Tinkero's go, wherever they stand.
+gtk_lines='^/\* omarchy-glass [^*]*\*/[[:space:]]*$|^@import url\("file://[^"]*/(tinkero|default/gtk)/glass\.css"\);[[:space:]]*$'
+clear_gtk() {
+  local file="$1" real new was_empty=false added_newline=false
+  grep -qsE "$gtk_lines" "$file" || return 0
+  grep -qxF "/* omarchy-glass begin in an empty file */" "$file" && was_empty=true
+  # The newline goes back only while nothing has been added below.
+  if grep -qxF "/* omarchy-glass begin after a line without a newline */" "$file" &&
+    tail -n 1 "$file" | grep -qE "$gtk_lines"; then
+    added_newline=true
+  fi
 
   # In one move: the end of a session may be cut short by a shutdown.
-  local real new
   real=$(readlink -f "$file") && new=$(mktemp "$real.XXXXXX") || return 1
-  if cp -p "$real" "$new" && sed "/^$begin/,/^$end\$/d" "$real" >"$new" &&
+  if cp -p "$real" "$new" && { grep -vE "$gtk_lines" "$real" >"$new" || (( $? == 1 )); } &&
     { [[ $added_newline != "true" || ! -s $new || -n $(tail -c 1 "$new") ]] || truncate -s -1 "$new"; } &&
     mv -f "$new" "$real"; then
-    return 0
+    [[ -s $file || -L $file || $was_empty == "true" ]] || rm -f "$file"
+    return
   fi
   rm -f "$new"
   return 1
@@ -59,6 +77,8 @@ append_block() {
   local file="$1" open="$2" close="$3" lines="$4"
   if [[ -s $file && -n $(tail -c 1 "$file") ]]; then
     printf '\n%s\n%s\n%s\n' "$open omarchy-glass begin after a line without a newline$close" "$lines" "$open omarchy-glass end$close" >>"$file"
+  elif [[ -f $file && ! -s $file ]]; then
+    printf '%s\n%s\n%s\n' "$open omarchy-glass begin in an empty file$close" "$lines" "$open omarchy-glass end$close" >>"$file"
   else
     printf '%s\n%s\n%s\n' "$open omarchy-glass begin$close" "$lines" "$open omarchy-glass end$close" >>"$file"
   fi
@@ -141,10 +161,7 @@ fi
 if (( $# == 0 )); then
   gtk_css="${XDG_CONFIG_HOME:-$HOME/.config}/gtk-4.0/gtk.css"
   run_dir="${XDG_RUNTIME_DIR:-/run/user/$UID}/tinkero"
-  if grep -qsF "/* omarchy-glass begin" "$gtk_css"; then
-    remove_block "$gtk_css" "/*" " */" || status=1
-    [[ -s $gtk_css || -L $gtk_css ]] || rm -f "$gtk_css" || status=1
-  fi
+  clear_gtk "$gtk_css" || status=1
   if [[ $GLASSY == "true" && $GTK_ONLY != "--clear-gtk" ]]; then
     # A session started before an update has no such folder yet.
     [[ -e $run_dir ]] || ln -sfn /usr/share/tinkero/session "$run_dir" || status=1

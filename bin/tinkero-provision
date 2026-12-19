@@ -454,6 +454,9 @@ remove_choices() {
   for f in hyprland-mimeapps.list hyprland-xdg-terminals.list; do
     omarchy-cmd-own-list undo "$config_home/$f" || say "could not take Tinkero's lines out of $f"
   done
+  if old_font_conf; then rm -f -- "$config_home/fontconfig/fonts.conf"; fi
+  # herdr says itself what it could not take out of an agent's settings.
+  omarchy-agent-integrate-herdr --remove || true
   for f in "$OMARCHY_PATH"/default/applications/omarchy-agent-*.desktop; do
     app=$data_home/applications/${f##*/}
     if cmp -s -- "$f" "$app"; then rm -f -- "$app"; fi
@@ -531,17 +534,48 @@ do_remove() {
   for p in Work .local/state/omarchy .config/omarchy/themes .cache/omarchy; do
     if [[ -e $HOME/$p ]]; then say "kept (yours to delete): $p"; fi
   done
-  rm -rf -- "$state"
+  # What could not be taken back keeps its notes.
+  find "$state" -mindepth 1 -maxdepth 1 ! -name lists ! -name herdr-integrations -exec rm -rf -- {} + 2>/dev/null || true
+  rmdir -- "$state/lists" 2>/dev/null || true
+  if ! rmdir -- "$state" 2>/dev/null && [[ -d $state ]]; then
+    say "not finished, see above; mend that and run 'tinkero-provision --remove' again before you remove the package"
+    return 1
+  fi
   say "then: sudo dnf remove tinkero && sudo dnf copr remove dromero/tinkero"
 }
 
 # --- modes -----------------------------------------------------------------------------------
+# old_font_conf: ~/.config/fontconfig/fonts.conf is exactly what the font menu of an older build
+# wrote, where GNOME reads it too.
+old_font_conf() {
+  [[ -f $config_home/fontconfig/fonts.conf && ! -L $config_home/fontconfig/fonts.conf ]] || return 1
+  cmp -s -- "$config_home/fontconfig/fonts.conf" <(cat <<EOF
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+<fontconfig>
+  <match target="pattern">
+    <test name="family" qual="any">
+      <string>monospace</string>
+    </test>
+    <edit name="family" mode="prepend_first" binding="strong">
+$(sed -n '9s|^      <string>[^<>]*</string>$|&|p' "$config_home/fontconfig/fonts.conf")
+    </edit>
+  </match>
+</fontconfig>
+EOF
+)
+}
 provision() {   # CONSENT (yes|ask|skip)
   FAILED=()
   mkdir -p "$state/done" || die "cannot create $state"
   : >> "$log" || die "cannot write $log"
   load_rows; collect_sources; compute_plan
   apply_plan; save_rows || die "cannot write $seeded"; report
+  if old_font_conf; then
+    mkdir -p "$config_home/omarchy/fontconfig"
+    if mv -n -- "$config_home/fontconfig/fonts.conf" "$config_home/omarchy/fontconfig/60-font.conf"; then rm -f -- "$config_home/fontconfig/fonts.conf"
+    else say "could not move ~/.config/fontconfig/fonts.conf out of GNOME's sight"; fi
+  fi
   seed_bashrc "$1"
   run_steps
   show_notes

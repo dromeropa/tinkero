@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # omarchy:summary=Install herdr's status and session-restore integration for coding agents
-# omarchy:args=<agent...>
+# omarchy:args=<agent...> | --remove
 # omarchy:hidden=true
 
 # omarchy-install-ai-cli runs this once it has installed an agent's package.
@@ -9,7 +9,40 @@
 # agent makes it on its first run, after this, so it is created here. A failure
 # only warns: the agent should still start.
 
+#
+# herdr's hooks land in the agents' own settings, so each one that was not there
+# before is noted, and --remove takes exactly those out with herdr's uninstall.
+
 config=${XDG_CONFIG_HOME:-$HOME/.config}
+notes=${XDG_STATE_HOME:-$HOME/.local/state}/tinkero/herdr-integrations
+
+if [[ ${1:-} == "--remove" ]]; then
+  [[ -f $notes ]] || exit 0
+  left=""
+  while IFS=$'\t' read -r target dir; do
+    # Only a folder other than the usual one was named by a variable.
+    folder=()
+    case $target in
+    claude) [[ $dir == "$HOME/.claude" ]] || folder=(CLAUDE_CONFIG_DIR="$dir") ;;
+    codex) [[ $dir == "$HOME/.codex" ]] || folder=(CODEX_HOME="$dir") ;;
+    grok) [[ $dir == "$HOME/.grok" ]] || folder=(GROK_HOME="$dir") ;;
+    esac
+    if ! env -u CLAUDE_CONFIG_DIR -u CODEX_HOME -u GROK_HOME "${folder[@]}" herdr integration uninstall "$target" >/dev/null </dev/null; then
+      echo "Could not take the herdr integration out of $target; it is in $dir" >&2
+      left+="$target"$'\t'"$dir"$'\n'
+    elif [[ $target == "codex" ]] && grep -qsE '^[[:space:]]*hooks[[:space:]]*=[[:space:]]*true' "$dir/config.toml"; then
+      echo "Codex keeps its hooks switched on, which herdr does not undo: $dir/config.toml"
+    fi
+  done <"$notes"
+  if [[ -n $left ]]; then
+    printf '%s' "$left" >"$notes"
+    exit 1
+  fi
+  rm -f "$notes"
+  exit
+fi
+
+before=$(herdr integration status 2>/dev/null)
 
 for agent in "$@"; do
   case $agent in
@@ -19,7 +52,6 @@ for agent in "$@"; do
   codex) target=codex dir=${CODEX_HOME:-$HOME/.codex} ;;
   grok) target=grok dir=${GROK_HOME:-$HOME/.grok} ;;
   copilot) target=copilot dir=$HOME/.copilot ;;
-  qwen) target=qwen dir=$HOME/.qwen ;;
   opencode) target=opencode dir=$config/opencode ;;
   agy) target=antigravity-cli dir=$HOME/.gemini/config ;;
   cursor-agent) target=cursor dir=$HOME/.cursor ;;
@@ -28,6 +60,12 @@ for agent in "$@"; do
   kimi) target=kimi dir=$HOME/.kimi-code ;;
   *) continue ;;
   esac
+
+  # Noted first: an install that stops halfway has written something too.
+  if ! grep "^$target: " <<<"$before" | grep -qv "^$target: not installed" &&
+    ! grep -qsxF "$target"$'\t'"$dir" "$notes"; then
+    mkdir -p "${notes%/*}" && printf '%s\t%s\n' "$target" "$dir" >>"$notes"
+  fi
 
   # herdr reports to stdout, which would land on the agent's first screen.
   if ! mkdir -p "$dir" || ! herdr integration install "$target" >/dev/null; then
