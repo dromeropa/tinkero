@@ -4,3 +4,5 @@
 -foot.desktop
 -footclient.desktop
 -foot-server.desktop
+# And Fedora's own terminal comes before another one that is installed later, for Tinkero.
+org.gnome.Ptyxis.desktop

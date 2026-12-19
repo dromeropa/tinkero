@@ -83,7 +83,7 @@ assert_no_path "$d/dest3" "before the first byte is written"
 # the real desktop/
 D=$ROOT/desktop
 assert_eq "$(grep -vE '^(#|$)' "$D/default/xdg-terminal-exec/hyprland-xdg-terminals.list")" foot.desktop "the session's terminal is foot"
-assert_eq "$(grep -vE '^(#|$)' "$ROOT/distro/fedora/xdg-terminal-exec/gnome-xdg-terminals.list" 2>&1)" $'-foot.desktop\n-footclient.desktop\n-foot-server.desktop' "and not GNOME's"
+assert_eq "$(grep -vE '^(#|$)' "$ROOT/distro/fedora/xdg-terminal-exec/gnome-xdg-terminals.list" 2>&1)" $'-foot.desktop\n-footclient.desktop\n-foot-server.desktop\norg.gnome.Ptyxis.desktop' "and not GNOME's, which stays Ptyxis, also when another one is installed"
 for f in "$D"/default/applications/omarchy-agent-*.desktop; do
   assert_eq "$(grep '^OnlyShowIn=' "$f")" "OnlyShowIn=Hyprland;" "$(basename "$f"), which goes to the home folder, stays out of GNOME"
 done

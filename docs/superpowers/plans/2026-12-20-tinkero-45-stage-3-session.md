@@ -21,7 +21,7 @@
    | Tinkero's launchers in `~/.local/share/applications`, seen in GNOME's app list | a folder that only the session's `XDG_DATA_DIRS` names; nothing is written to the home folder |
    | A launcher for each installed agent | stays in the home folder, with `OnlyShowIn=Hyprland;` |
    | `~/.config/xdg-terminals.list` | not seeded. The session's data folder names foot as its terminal; a choice made in the menu goes to `~/.config/hyprland-xdg-terminals.list`, which only Hyprland reads |
-   | Installing `foot` and `xdg-terminal-exec` makes foot GNOME's terminal, with no setting changed at all | the package ships `/usr/share/xdg-terminal-exec/gnome-xdg-terminals.list`, which takes foot out of GNOME's choice, so GNOME keeps the terminal it had. A user's own list still wins |
+   | Installing `foot` and `xdg-terminal-exec` makes foot GNOME's terminal, with no setting changed at all | the package ships `/usr/share/xdg-terminal-exec/gnome-xdg-terminals.list`, which takes foot out of GNOME's choice and puts Ptyxis first, so GNOME keeps the terminal it had. A user's own list still wins |
    | Default browser and editor in `~/.config/mimeapps.list` | `~/.config/hyprland-mimeapps.list`, the same way |
    | The glassy look in `~/.config/gtk-4.0/gtk.css` | the block is there only while a Tinkero session runs, and it imports a file in `$XDG_RUNTIME_DIR` that exists only then, so a power cut leaves no look behind |
    | `~/.config/git/config` (aliases, rebase on pull) | not shipped |
@@ -62,7 +62,7 @@
 |---|---|
 | `/usr/share/tinkero/session/applications` (in the package) | a real folder with copies of the desktop's launchers and its own `mimeinfo.cache`, found through the session's `XDG_DATA_DIRS`. A link will not do: `desktop-entries.sh` scans with `find -type f` |
 | `/usr/share/tinkero/session/xdg-terminal-exec/hyprland-xdg-terminals.list` | the session's terminal, foot |
-| `/usr/share/xdg-terminal-exec/gnome-xdg-terminals.list` | `-foot.desktop`, `-footclient.desktop`, `-foot-server.desktop` |
+| `/usr/share/xdg-terminal-exec/gnome-xdg-terminals.list` | `-foot.desktop`, `-footclient.desktop`, `-foot-server.desktop`, then `org.gnome.Ptyxis.desktop` |
 | `session/uwsm-env.d/20-tinkero` | the session's own variables: `DCONF_PROFILE`, `XDG_DATA_DIRS`, perhaps `XCOMPOSEFILE` |
 | `desktop/bin/omarchy-cmd-set-default-app` | new, Tinkero's own: writes one default into `hyprland-mimeapps.list` |
 | `bin/tinkero-session-end` | also takes the glassy look out of `gtk.css` |
@@ -229,6 +229,7 @@ Task 0:
 Task 1:
 
 - The list that keeps foot out of GNOME's choice is in `distro/fedora/xdg-terminal-exec/`; the session's own is the one upstream already had in `desktop/default/xdg-terminal-exec/`. `config/` holds nothing now, so `build/install-desktop` does without it.
+- GNOME's list also names Ptyxis. Without it, kitty installed for Tinkero became GNOME's terminal; where Ptyxis is not installed, another one is still found.
 - `xdg-mime`, `xdg-settings` and `xdg-open` do read `hyprland-mimeapps.list`. The review's check had test launchers with `Exec=true`, a shell builtin, which `xdg-mime` takes for a program that is not installed. They write to GNOME's `mimeapps.list`, though, so no command of ours sets anything with them, and the skill names `omarchy cmd set default app` instead.
 - Tinkero's commands read the Hyprland lists by name, not through `XDG_CURRENT_DESKTOP`, so they answer the same over SSH.
 - `omarchy-default-terminal` puts the choice first in `hyprland-xdg-terminals.list` and keeps the other lines, for a user who had such a list.
