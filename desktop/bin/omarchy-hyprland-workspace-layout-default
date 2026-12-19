@@ -45,13 +45,15 @@ mkdir -p "$MODES_DIR"
 # Without a list of workspaces nothing can tell busy from empty, so nothing is
 # changed rather than every saved layout taken for an empty workspace's.
 busy_workspace_ids() {
-  hyprctl workspaces -j | jq -r '
+  local workspaces
+  workspaces=$(hyprctl workspaces -j) || return 1
+  jq -r '
     if type == "array" then
       .[] | select(.id >= 1 and (.windows // 0) > 0) | .id
     else
       error("not a workspace list")
     end
-  '
+  ' <<<"$workspaces"
 }
 
 if ! busy=$(busy_workspace_ids); then

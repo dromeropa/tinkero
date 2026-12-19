@@ -231,7 +231,15 @@ for c in toggle default; do
   newhome; omarchy-hyprland-workspace-layout-$c floating >/dev/null 2>&1; rc=$?
   assert_eq "$rc" 1 "layout $c: floating is refused"; assert_eq "$(cat "$LOG")" "" "layout $c: and changes nothing"
 done
-rm "$d/bin/omarchy-notification-send"
+cp "$d/bin/hyprctl" "$d/hyprctl"; saved=.local/state/omarchy/workspace-layouts
+newhome; mkdir -p "$HOME/$saved"; echo two > "$HOME/$saved/2.lua"; echo five > "$HOME/$saved/5.lua"
+stub hyprctl 'case "$*" in *workspaces*) echo "[{\"id\":2,\"windows\":1,\"tiledLayout\":\"dwindle\"},{\"id\":5,\"windows\":0}]" ;; esac'
+omarchy-hyprland-workspace-layout-default scrolling >/dev/null 2>&1
+assert_eq "$(cd "$HOME/$saved" && echo *)" "2.lua default.lua" "layout default: a busy workspace keeps its own layout, an empty one follows the default"
+newhome; mkdir -p "$HOME/$saved"; echo two > "$HOME/$saved/2.lua"; stub hyprctl 'exit 1'
+omarchy-hyprland-workspace-layout-default scrolling >/dev/null 2>&1; rc=$?
+assert_eq "$rc:$(cd "$HOME/$saved" && echo *)" "1:2.lua" "layout default: without Hyprland's answer nothing changes"
+mv "$d/hyprctl" "$d/bin/hyprctl"; rm "$d/bin/omarchy-notification-send"
 assert_eq "$(grep -rliE 'special:minimized|window-minimize|Minimize window|shift_caps_compose' "$D" --exclude-dir=shell | paste -sd' ')" "" "nothing names the minimize command, its workspace or upstream's own XKB option"
 assert_contains "$(code "$D/default/hypr/input.lua")" 'local kb_options = "compose:caps"' "input: Caps Lock is the compose key, which stock XKB knows"
 
