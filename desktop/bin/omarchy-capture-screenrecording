@@ -23,9 +23,10 @@
 # Backend: gpu-screen-recorder. Where it is not installed, or it exits before
 # the recording starts (it knows only NVIDIA, AMD, Intel and Broadcom GPUs, and
 # aborts on others such as Apple Silicon's), wf-recorder records instead when
-# it is installed. wf-recorder encodes on the CPU and captures one audio
-# device, so desktop and microphone audio together go through a temporary null
-# sink. Portal capture and --resolution are gpu-screen-recorder only.
+# it is installed and the portal is not used. wf-recorder encodes on the CPU and
+# captures one audio device, so desktop and microphone audio together go through
+# a temporary null sink. Portal capture and --resolution are gpu-screen-recorder
+# only.
 
 DESKTOP_AUDIO="false"
 MICROPHONE_AUDIO="false"
