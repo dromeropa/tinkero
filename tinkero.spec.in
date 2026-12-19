@@ -26,9 +26,9 @@ Conflicts:      nwg-panel
 Requires:       uwsm xdg-desktop-portal-hyprland xdg-desktop-portal-gtk hyprland-guiutils hyprsunset hyprpicker lua
 Requires:       qt6-qtwayland qt6-qtmultimedia qt6-qtimageformats qt6-qtsvg gtk4-layer-shell
 # adw-gtk3-theme: GTK 3 programs in dark themes (omarchy-theme-set-gnome); Fedora has no Adwaita-dark
-Requires:       fontawesome-fonts-all yaru-icon-theme tinkero-nerd-fonts adw-gtk3-theme
-Requires:       polkit pipewire wireplumber pipewire-pulseaudio pamixer brightnessctl
-Requires:       ppd-service bluez bluez-tools NetworkManager udiskie socat inotify-tools jq gum git-core fcitx5 diffutils fastfetch
+Requires:       tinkero-nerd-fonts adw-gtk3-theme
+Requires:       polkit pipewire wireplumber pipewire-pulseaudio brightnessctl
+Requires:       ppd-service bluez bluez-tools NetworkManager socat inotify-tools jq gum git-core fcitx5 diffutils fastfetch
 Requires:       foot xdg-terminal-exec tmux herdr mise
 Requires:       grim slurp wl-clipboard wtype omasnap hyprland-preview-share-picker
 # The screensaver that omarchy-launch-screensaver starts, from distro/fedora/specs/ too.

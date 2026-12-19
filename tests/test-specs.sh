@@ -61,6 +61,11 @@ for p in gpu-screen-recorder tesseract tesseract-langpack-eng ImageMagick v4l-ut
     libsecret python3 python3-gobject-base hostname; do
   if grep -qxF "$p" <<<"$req"; then ok "tinkero requires $p"; else not_ok "tinkero requires $p"; fi
 done
+# nothing here uses these: the icons are Adwaita's and the glyphs tinkero-nerd-fonts'
+for p in pamixer udiskie yaru-icon-theme fontawesome-fonts-all; do
+  if grep -qxF "$p" <<<"$req"; then not_ok "tinkero does not require $p"; else ok "tinkero does not require $p"; fi
+  assert_eq "$(grep -rliE "\\b(${p%%-*}|${p%-icon-theme})\\b" "$ROOT"/{desktop,bin,provision,session,systemd,branding} | paste -sd' ')" "" "and nothing names $p"
+done
 if grep -qxE 'ffmpeg|ffmpeg-free' <<<"$req"; then not_ok "ffmpeg is required by path, so that RPM Fusion's will do"; else ok "ffmpeg is required by path, so that RPM Fusion's will do"; fi
 if grep -E '^Recommends:' <<<"$t" | tr ' ' '\n' | grep -qx ddcutil; then ok "tinkero recommends ddcutil"; else not_ok "tinkero recommends ddcutil"; fi
 # gnome-keyring takes the secrets service from oo7; tensaku and ttfx are not in the package set
