@@ -218,8 +218,10 @@ This task triggers `copr-build` for `gpu-screen-recorder` (without its capabilit
 
 Task 0:
 
-- Recording goes through the desktop portal. Without the capability the recorder's other way asks for an administrator's password each time; the portal asks only what to record. That way stays for who sets `OMARCHY_SCREENRECORD_USE_PORTAL=false`. `--fullscreen` has no effect with the portal, and the webcam sits in the corner of the screen, not of a region.
+- Recording goes through the desktop portal. Without the capability the recorder's other way asks for an administrator's password each time; the portal asks only what to record. That way stays for who sets `OMARCHY_SCREENRECORD_USE_PORTAL=false`. The recorder's authors report that portal capture fails on AMD under Hyprland. There is no such machine here, so it is documented and not tested: when the portal fails, the notification offers the direct way, and the password prompt does not count as time to start in. `--fullscreen` has no effect with the portal, and the webcam sits in the corner of the screen, not of a region.
 - Closing the portal's picker says nothing, as closing the region picker did: the recorder's exit status 60 is read for it.
 - The check of an uninstall is the same command with `--package`, run in the terminal, so `desktop/bin` gains no file. dnf refuses for the packages it protects before it prints a plan, so there the terminal shows dnf's own words.
 - A plan whose rows do not add up to dnf's total, or do not hold the program itself, counts as one that cannot be read.
 - `tinkero-update` keeps a comment: only the claim that the menu installs Flatpaks is gone, for it installs none.
+- A region or window that leaves the webcam out is said in a notification before the picker opens, not in the menu row: the menu never shows the description of such a row.
+- dnf speaks English in the uninstall terminal, because its answer to no is told from a failure by its words.

@@ -293,6 +293,14 @@ for c in "nothing" "only the rows" "only the total" "fewer rows than the total" 
   assert_eq "$rc:$(cat "$LOG")" "1:dnf remove --assumeno an-app" "uninstall: nothing is removed when the plan holds $c"
   assert_contains "$out" "Nothing was removed" "uninstall, $c: and the terminal says so"
 done
+lacks "$out" "does not say" "uninstall: dnf's own reason is not contradicted"
+# an answer of no to dnf, or a closed password dialog, is no failure: 130 closes the terminal without "Failed!"
+for c in "1|Is this ok [y/N]: Operation aborted by the user.|130" "126||130" "1|Error: the rpm database is locked|1" "0||0"; do
+  IFS='|' read -r code words want <<<"$c"
+  stub pkexec "echo '$words' >&2; exit $code"; uninstall < <(plan an-app; total 1 "")
+  assert_eq "$rc" "$want" "uninstall: pkexec dnf ends with $code, '$words': $want"; assert_contains "$out" "$words" "uninstall: and its words are shown"; lacks "$out" "line " "uninstall: and no error of the shell's"
+done
+stub pkexec
 PLAN_RC=0 uninstall < <(echo "Nothing to do."); assert_eq "$rc:$(grep -c pkexec "$LOG")" "1:0" "uninstall: nor when dnf has nothing to do"
 for a in "" "-y"; do : > "$LOG"; omarchy-remove-launcher-entry --package "$a" "An App" >/dev/null 2>&1; rc=$?; assert_eq "$rc:$(cat "$LOG")" "1:" "uninstall: '$a' is no package"; done
 assert_eq "$(code "$R/omarchy-remove-launcher-entry" | grep -cE 'dnf .*(-y|--assumeyes)\b')" 0 "uninstall: dnf is never told yes"
@@ -428,6 +436,39 @@ done
 stub gpu-screen-recorder 'exit 60'; record
 assert_contains "$(cat "$LOG")" "gpu-screen-recorder -w portal" "screen recording, the picker is closed: it was asked"
 lacks "$(cat "$LOG")" "omarchy-notification-send" "screen recording, the picker is closed: says nothing"
+# the portal cannot record, as on AMD under Hyprland: the direct way is named and offered, with what was asked for
+stub gpu-screen-recorder 'exit 50'; record --with-desktop-audio --webcam-size=small
+said=$(grep '^omarchy-notification-send' "$LOG")
+assert_contains "$said" "asks for an administrator's password" "screen recording, the portal fails: says what the direct way asks for"
+assert_contains "$said" "--action Record directly env OMARCHY_SCREENRECORD_USE_PORTAL=false omarchy-capture-screenrecording --with --with-desktop-audio --webcam-size=small" "screen recording, the portal fails: and offers it, with the same options"
+assert_eq "$(grep -c '^omarchy-notification-send' "$LOG")" 1 "screen recording, the portal fails: in one notification"
+OMARCHY_SCREENRECORD_USE_PORTAL=false record; lacks "$(cat "$LOG")" "Record directly" "screen recording, the direct way fails: it is not offered again"
+# wf-recorder, which nothing requires, needs no password: with it the region picker follows a failed portal, and no closed one
+stub wf-recorder 'for f; do :; done; : > "$f"; exec sleep 5'; record
+assert_contains "$(cat "$LOG")" "wf-recorder -g 1,1 5x5" "screen recording, the portal fails: wf-recorder records a region where it is installed"
+lacks "$(cat "$LOG")" "omarchy-notification-send" "screen recording, wf-recorder: nothing has failed"
+kill "$(cat "$d/run/omarchy-screenrecord-pid")"; rm -f "$d/run"/omarchy-screenrecord-*
+stub omarchy-capture-region 'exit 1'; record; lacks "$(cat "$LOG")" "wf-recorder" "screen recording, the portal fails and no region is picked: stops"
+lacks "$(cat "$LOG")" "omarchy-notification-send" "screen recording, the portal fails and no region is picked: says nothing"
+stub omarchy-capture-region 'echo "1,1 5x5"'; stub gpu-screen-recorder 'exit 60'; record; lacks "$(cat "$LOG")" "wf-recorder" "screen recording, the picker is closed: wf-recorder does not start either"
+rm "$d/bin/wf-recorder"
+# the password prompt of the direct way does not count as time to start in; a recorder that hangs without one is ended
+nap=$(type -P sleep); stub sleep "exec $nap 0.01"; export nap
+stub pgrep '[[ $* == "-P "*" -x pkexec" ]] || exit 1; echo >> "$HOME/asked"; (($(wc -l < "$HOME/asked") <= 120)) || { touch "$HOME/typed"; exit 1; }'
+stub gpu-screen-recorder 'until [[ -e $HOME/typed ]]; do "$nap" 0.02; done; while [[ $1 != -o ]]; do shift; done; : > "$2"; exec "$nap" 20'
+OMARCHY_SCREENRECORD_USE_PORTAL=false record; lacks "$(cat "$LOG")" "omarchy-notification-send" "screen recording, a slow password: the recorder is waited for"
+assert_file "$d/run/omarchy-screenrecord-pid" "screen recording, a slow password: and records"
+kill "$(cat "$d/run/omarchy-screenrecord-pid" 2>/dev/null)" 2>/dev/null; rm -f "$d/run"/omarchy-screenrecord-*
+stub pgrep 'exit 1'; stub gpu-screen-recorder 'exec "$nap" 20'; OMARCHY_SCREENRECORD_USE_PORTAL=false record
+assert_contains "$(cat "$LOG")" "The recording did not start" "screen recording, a recorder that hangs without a prompt: is given up"
+rm "$d/bin/sleep"
+# what the portal leaves out is said: --fullscreen, and where the webcam is
+stub gpu-screen-recorder 'exit 60'; newhome; mkdir -p "$HOME/Videos"
+out=$(omarchy-capture-screenrecording --fullscreen 2>&1 >/dev/null); assert_eq "$(grep -c -- --fullscreen <<<"$out"):$(wc -l <<<"$out")" "1:1" "screen recording --fullscreen: one line says that the portal's picker decides"
+out=$(omarchy-capture-screenrecording 2>&1 >/dev/null); assert_eq "$out" "" "screen recording alone: says nothing of it"
+stub ffplay; stub v4l2-ctl; stub omarchy-capture-webcam-resize; CLIENTS='[{"title":"WebcamOverlay"}]' record --with-webcam --webcam-device=/dev/video9
+assert_contains "$(grep '^omarchy-notification-send' "$LOG")" "corner of the screen" "screen recording with the webcam: says where it is before the picker opens"
+rm "$d/bin/"{ffplay,v4l2-ctl}
 stub gpu-screen-recorder 'exit 1'; OMARCHY_SCREENRECORD_USE_PORTAL=false record
 assert_contains "$(grep '^gpu-screen-recorder' "$LOG")" "gpu-screen-recorder -w 5x5+1+1 " "screen recording without the portal, for who sets it: a region"
 stub omarchy-capture-region 'exit 1'; OMARCHY_SCREENRECORD_USE_PORTAL=false record

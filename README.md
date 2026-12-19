@@ -23,6 +23,10 @@ On a machine with Tinkero 4.0.4: `tinkero-provision --remove`, then `sudo dnf re
 - Hold what was chosen and own it. A new Omarchy release creates no work.
 - The default agent is part of the desktop: it customizes it and builds plugins for it.
 
+## Screen recording
+
+The desktop portal asks what to record, and nothing else. The recorder's authors report that this fails with AMD graphics under Hyprland, and it has not been tried on such a machine here. When the portal fails, the notification offers to record directly, which asks for an administrator's password each time. To record directly always, put `hl.env("OMARCHY_SCREENRECORD_USE_PORTAL", "false")` in `~/.config/hypr/hyprland.lua`.
+
 ## Web searches of Pi
 
 Tinkero gives the agent Pi, if you install it, a web search. Pi sends its web searches to [Exa](https://exa.ai), without an account, unless `SEARXNG_URL`, `TAVILY_API_KEY`, `BRAVE_API_KEY` or `EXA_API_KEY` names another service.

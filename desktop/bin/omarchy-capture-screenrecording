@@ -12,9 +12,9 @@
 # Env: OMARCHY_SCREENRECORD_USE_PORTAL=false uses the built-in slurp picker, or
 # the focused monitor with --fullscreen, and the recorder's own kms backend,
 # which reads the screen as root: polkit asks for an administrator's password
-# each time, and the recording has to start within 15 seconds. It is there for
-# graphics cards on which the portal's pictures cannot be imported (EGL DMA-BUF
-# modifiers), and for who gives gsr-kms-server its capability themselves.
+# each time. It is there for graphics cards on which the portal's pictures cannot
+# be imported, which the recorder's authors report of AMD under Hyprland. When
+# the portal fails, the notification offers this way.
 #
 # Env: OMARCHY_SCREENRECORD_DEBUG=true appends the recorder's stderr (and the
 # picker target it was launched with) to $XDG_RUNTIME_DIR/omarchy-screenrecord.log
@@ -23,10 +23,10 @@
 # Backend: gpu-screen-recorder. Where it is not installed, or it exits before
 # the recording starts (it knows only NVIDIA, AMD, Intel and Broadcom GPUs, and
 # aborts on others such as Apple Silicon's), wf-recorder records instead when
-# it is installed and the portal is not used. wf-recorder encodes on the CPU and
-# captures one audio device, so desktop and microphone audio together go through
-# a temporary null sink. Portal capture and --resolution are gpu-screen-recorder
-# only.
+# it is installed, after the region picker if the portal was to ask. wf-recorder
+# encodes on the CPU and captures one audio device, so desktop and microphone
+# audio together go through a temporary null sink. Portal capture and
+# --resolution are gpu-screen-recorder only.
 
 DESKTOP_AUDIO="false"
 MICROPHONE_AUDIO="false"
@@ -59,6 +59,8 @@ CANCEL_FILE="$RUNTIME_DIR/omarchy-screenrecord-cancel"
 # How long a recorder may take to create its file, except through the portal,
 # whose picker waits on the user.
 READY_TIMEOUT_TICKS=75
+# For the notification that offers to start again without the portal.
+ARGS=("$@")
 LOG_FILE=$([[ ${OMARCHY_SCREENRECORD_DEBUG:-false} == "true" ]] && echo "$RUNTIME_DIR/omarchy-screenrecord.log" || echo "/dev/null")
 
 for arg in "$@"; do
@@ -363,21 +365,29 @@ end_launched_recorder() {
   wait "$pid" 2>/dev/null
 }
 
+# What to record when the portal does not ask: the focused monitor with
+# --fullscreen, else what is picked.
+direct_target() {
+  if [[ $FULLSCREEN == "true" ]]; then
+    echo "monitor:$(omarchy-hyprland-monitor-focused)"
+  else
+    select_capture_target
+  fi
+}
+
 start_screenrecording() {
   # A pid left by a recording that ended without a stop would otherwise hide
   # this one from the toggle until it has started and saved its own.
   rm -f "$REC_PID_FILE"
   local capture_args=()
-  local target
+  local target portal_failed=false
 
   if [[ ${OMARCHY_SCREENRECORD_USE_PORTAL:-true} == "true" ]]; then
     target="portal"
     capture_args=(-w portal -s "${RESOLUTION:-$(default_resolution)}")
-  elif [[ $FULLSCREEN == "true" ]]; then
-    target="monitor:$(omarchy-hyprland-monitor-focused)"
-    capture_args=(-w "${target#monitor:}" -s "${RESOLUTION:-$(default_resolution "${target#monitor:}")}")
+    [[ $FULLSCREEN == "true" ]] && echo "--fullscreen has no effect here: the desktop portal's picker asks what to record." >&2
   else
-    target=$(select_capture_target) || return 1
+    target=$(direct_target) || return 1
     start_cancelled && return 1
 
     case $target in
@@ -393,14 +403,19 @@ start_screenrecording() {
     esac
   fi
 
-  [[ $WEBCAM == "true" ]] && start_webcam_overlay "$target"
+  if [[ $WEBCAM == "true" ]] && start_webcam_overlay "$target" && [[ $target == "portal" ]]; then
+    omarchy-notification-send --transient -t 6000 "$(omarchy-i18n capture.webcamPlaceTitle)" "$(omarchy-i18n capture.webcamPlace)"
+  fi
   start_cancelled && return 1
 
   local filename="$OUTPUT_DIR/screenrecording-$(date +'%Y-%m-%d_%H-%M-%S').mp4"
   local backend pid=""
 
   for backend in $(recorder_backends); do
-    [[ $backend == "wf-recorder" && $target == "portal" ]] && continue
+    if [[ $backend == "wf-recorder" && $target == "portal" ]]; then
+      target=$(direct_target) || return 1
+      start_cancelled && return 1
+    fi
     echo "===== $(date '+%F %T') args: $* backend: $backend target: $target =====" >>"$LOG_FILE"
 
     if [[ $backend == "wf-recorder" ]]; then
@@ -432,7 +447,8 @@ start_screenrecording() {
     local ticks=0
     while kill -0 $pid 2>/dev/null && [[ ! -f $filename ]]; do
       start_cancelled && break
-      if [[ $target != "portal" ]] && (( ++ticks > READY_TIMEOUT_TICKS )); then
+      # Someone typing the password for the kms backend is not a recorder that hangs.
+      if [[ $target != "portal" ]] && ! pgrep -P "$pid" -x pkexec >/dev/null && (( ++ticks > READY_TIMEOUT_TICKS )); then
         end_launched_recorder "$pid"
         wf_audio_cleanup
         rm -f "$filename"
@@ -459,10 +475,19 @@ start_screenrecording() {
     local status=$?
     wf_audio_cleanup
     rm -f "$filename"
-    # gpu-screen-recorder's status for a portal picker that was closed.
-    [[ $target == "portal" && $status == 60 ]] && return 1
+    if [[ $target == "portal" ]]; then
+      # gpu-screen-recorder's status for a portal picker that was closed.
+      (( status == 60 )) && return 1
+      portal_failed=true
+    fi
   done
 
+  if [[ $portal_failed == "true" ]]; then
+    local again=(--action "$(omarchy-i18n capture.recordingDirectly)" env OMARCHY_SCREENRECORD_USE_PORTAL=false omarchy-capture-screenrecording)
+    (( ${#ARGS[@]} )) && again+=(--with "${ARGS[@]}")
+    omarchy-notification-send -u critical "$(omarchy-i18n capture.recordingError)" "$(omarchy-i18n capture.recordingPortalFailed)" "${again[@]}"
+    return 1
+  fi
   omarchy-notification-send -u critical "$(omarchy-i18n capture.recordingError)" "$(omarchy-i18n capture.recordingNotStarted)"
   return 1
 }
