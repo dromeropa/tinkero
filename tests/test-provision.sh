@@ -480,18 +480,22 @@ real "$T" --remove > "$d/out"; assert_eq "$(listing | diff "$d/before" -)" "" "s
 for n in 33 34; do
   used $n; real "$T" --yes >/dev/null; glass
   real omarchy-theme-set-glass; real omarchy-default-browser chromium >/dev/null; real omarchy-default-terminal foot >/dev/null
-  real omarchy-agent-launcher claude; real omarchy-powerprofiles-set ac performance >/dev/null
+  real omarchy-agent-launcher claude; real omarchy-agent-instructions claude pi >/dev/null; real omarchy-powerprofiles-set ac performance >/dev/null
   mkdir -p "$HOME/.config/systemd/user/graphical-session.target.wants"; echo x > "$HOME/.config/systemd/user/omarchy-agent-resume.service"
   ln -s ../omarchy-agent-resume.service "$HOME/.config/systemd/user/graphical-session.target.wants/"
   assert_eq "$(sed -n '/^text.html/p' "$HOME/.config/hyprland-mimeapps.list")|$(grep -v '^#' "$HOME/.config/hyprland-xdg-terminals.list" | head -1)|$(cat "$POWER")" "text/html=chromium-browser.desktop|foot.desktop|performance" "used home $n: the choices are in place"
-  if [[ $n == 34 ]]; then echo 'video/mp4=own.desktop' >> "$HOME/.config/hyprland-mimeapps.list"; echo '# later' >> "$HOME/.config/hyprland-xdg-terminals.list"; echo 'b { color: red }' >> "$HOME/.config/gtk-4.0/gtk.css"; fi
+  if [[ $n == 34 ]]; then echo 'video/mp4=own.desktop' >> "$HOME/.config/hyprland-mimeapps.list"; echo '# later' >> "$HOME/.config/hyprland-xdg-terminals.list"; echo 'be brief' >> "$HOME/.agents/AGENTS.md"; echo 'b { color: red }' >> "$HOME/.config/gtk-4.0/gtk.css"; fi
   real "$T" --remove > "$d/out"; rm -rf "$HOME/.local/state/omarchy"
   if [[ $n == 33 ]]; then assert_eq "$(listing | diff "$d/before" -)" "" "used and removed: only what was there before is left, byte for byte"; fi
   assert_eq "$(cat "$POWER")" balanced "used and removed: the power profile is the one from before"
 done
 assert_eq "$(cat "$HOME/.config/hyprland-mimeapps.list")" $'[Added Associations]\na/b=x.desktop\n\n[Default Applications]\ntext/html=own.desktop\nimage/png=eog.desktop\nvideo/mp4=own.desktop' "removed after the user's own edits: the list of apps has their lines, old and new"
 assert_eq "$(cat "$HOME/.config/hyprland-xdg-terminals.list")" $'# mine\nkitty.desktop\nfoot.desktop\n# later' "and the list of terminals"
+assert_contains "$(cat "$HOME/.claude/CLAUDE.md" 2>&1)" "be brief" "and their instructions for agents, still linked"
 assert_contains "$(cat "$HOME/.config/gtk-4.0/gtk.css")" "b { color: red }" "and gtk.css"; if grep -q omarchy-glass "$HOME/.config/gtk-4.0/gtk.css"; then not_ok "without our block"; else ok "without our block"; fi
+n=40; for b in 'a\n\n' 'a' '\n' ''; do n=$((n + 1)); newhome $n; printf '%b' "$b" > "$HOME/.bashrc"; listing > "$d/before"; real "$T" --yes >/dev/null; real "$T" --remove >/dev/null
+  assert_eq "$(listing | diff "$d/before" -)" "" "seeded and removed: a .bashrc of '$b' is as it was"; done
+newhome 45; real "$T" --yes >/dev/null; real "$T" --remove >/dev/null; assert_no_path "$HOME/.bashrc" "seeded and removed: where there was no .bashrc, there is none"
 newhome 35; real "$T" --yes >/dev/null; echo '# mine' >> "$HOME/.config/foot/foot.ini"; mkdir -p "$HOME/.local/state/omarchy/current/theme"; : > "$HOME/.local/state/omarchy/current/theme/foot.ini"
 real "$T" --remove >/dev/null; assert_file "$HOME/.local/state/omarchy/current/theme/foot.ini" "remove: a terminal setting that is kept keeps the theme file it names"
 newhome 36; mkdir -p "$HOME/.agents/skills/omarchy"; echo own > "$HOME/.agents/skills/omarchy/SKILL.md"; real "$T" --yes >/dev/null
