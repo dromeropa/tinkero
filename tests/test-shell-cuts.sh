@@ -75,6 +75,26 @@ for gate in missing-refs arch-leak; do
   lacks "$(cat "$ROOT/ci/allow/$gate.allow")" '^usr/share/omarchy/(shell|config)/' "$gate.allow: nothing allowed in the shell or its configuration"
 done
 
+# --- agents panel: what it offers is what the commands take
+P=$S/plugins/agents/Panel.qml; R=$D/bin
+tiles=$(grep -E '^ *\{ providerId: "' "$P")
+# the sign-in commands and the installer call Cursor by two names
+harness() { if [[ $1 == cursor ]]; then echo cursor-agent; else echo "$1"; fi; }
+roster=$(sed -nE 's/^agy \| (.*)\) tool=.*/agy \1/p; s/^(amp \| qwen|omp)\) tool=.*/\1/p' "$R/omarchy-install-ai-cli" | tr -d '|' | xargs -n1 | sort | paste -sd' ')
+offered=$(sed -nE 's/.*providerId: "([a-z-]+)".*/\1/p' <<<"$tiles" | while read -r p; do harness "$p"; done | sort | paste -sd' ')
+assert_eq "$(wc -w <<<"$roster")" 13 "agents: the installer's agents are read"
+assert_eq "$offered" "$roster" "agents: the panel offers the agents that can be installed, and no other"
+signin=$(grep -v terminalLogin <<<"$tiles" | sed -nE 's/.*providerId: "([a-z-]+)".*/\1/p' | sort | paste -sd' ')
+assert_eq "$signin" "$(sed -nE 's/.*\[--reauth <account>\] \[([a-z|]+)\].*/\1/p' "$R/omarchy-agent-account-add" | head -1 | tr '|' '\n' | sort | paste -sd' ')" "agents: the panel signs in to those omarchy-agent-account-add knows; the rest open in a terminal"
+assert_eq "$(sed -nE 's/.*property var signOutProviders: \[(.*)\].*/\1/p' "$P" | tr -d '",' | xargs -n1 | sort | paste -sd' ')" "$signin" "agents: and signs the same ones out"
+map=$(sed -n '/property var harnesses: ({/,/})/p' "$P" | sed -nE 's/^ *([a-z]+): "([a-z-]+)".*/\1 \2/p')
+assert_eq "$(cut -d' ' -f1 <<<"$map" | sort | paste -sd' ')" "$(cd "$R" && printf '%s\n' omarchy-agent-usage-* | sed 's/omarchy-agent-usage-//' | grep -v '^update$' | sort | paste -sd' ')" "agents: a terminal button for each agent whose usage is read"
+while read -r p h; do if [[ " $roster " == *" $h "* ]]; then ok "agents: $p opens $h, which can be installed"; else not_ok "agents: $p opens $h, which can be installed"; fi; done <<<"$map"
+assert_eq "$(jq -r '.barWidget.defaults.providers | keys | join(" ")' "$S/plugins/agents/manifest.json")" "$(cut -d' ' -f1 <<<"$map" | sort | paste -sd' ')" "agents: the settings name those agents"
+lacks "$(cat "$P" "$S/plugins/agents/Main.qml")" '[lL]ocalModel|[tT]ailscale|--provider|/etc/omarchy/region' "agents: no local models, Tailscale or region"
+kinds=$(sed -nE 's/.*label: .*kind: "([a-z]+)".*/\1/p' "$P"); assert_contains "$kinds" theme "agents: the starters are read"
+for k in $kinds; do if grep -qE "^$k\) prompt=" "$R/omarchy-agent-make"; then ok "agents: omarchy-agent-make knows '$k'"; else not_ok "agents: omarchy-agent-make knows '$k'"; fi; done
+
 # --- a session's first shell, and the ones after it
 # the launcher covers the startup until the shell has marked the session; both name one file
 assert_eq "$(grep -ohE 'omarchy/background-intro\.session-id' "$D/bin/omarchy-launch-shell" "$S/services/BackgroundIntro.qml" | sort | uniq -c | xargs)" \
@@ -88,6 +108,12 @@ assert_eq "$(covers HYPRLAND_INSTANCE_SIGNATURE=one)" 0 "startup: a restart in t
 assert_eq "$(covers HYPRLAND_INSTANCE_SIGNATURE=two)" 1 "startup: the next session is covered again"
 
 if ! command -v node >/dev/null; then ok "skipped: node is not installed"; rm -rf "$d"; finish; exit; fi
+
+# --- agents panel: dragging a line
+reorder() { node -p "const r = require(process.argv[1]); $1" "$S/plugins/agents/Reorder.js"; }
+assert_eq "$(reorder '[r.dragTargetFor(1, 0, 10, 1, 4), r.dragTargetFor(1, 5, 10, 1, 4), r.dragTargetFor(1, 11, 10, 1, 4), r.dragTargetFor(1, 99, 10, 1, 4), r.dragTargetFor(1, -99, 10, 1, 4)].join(" ")')" "1 1 2 3 0" "agents: a drag moves its line once it has passed most of the next, and stops at the ends"
+assert_eq "$(reorder '[r.dragTargetFor(0, 25, 10, 0, 3, [10, 30, 10]), r.dragTargetFor(0, 12, 10, 0, 3, [10, 30, 10]), r.dropOffset(0, 2, 10, [10, 30, 10]), r.dropOffset(2, 0, 10, [10, 30, 10])].join(" ")')" "1 0 40 -40" "agents: lines of different heights are measured by their own"
+assert_eq "$(reorder '[0, 1, 2, 3].map(i => r.rowShift(i, 1, 3, 7, 10)).join(" ") + "|" + [0, 1, 2].map(i => r.rowShift(i, 2, 0, -7, 10)).join(" ") + "|" + r.rowShift(1, -1, 2, 7, 10)')" "0 7 -10 -10|10 10 -7|0" "agents: the lines passed step aside"
 
 # --- network panel: the keyboard walk
 # walk ROWS... -- START KEYS: the rows visited, U and D being Up and Down

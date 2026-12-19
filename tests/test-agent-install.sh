@@ -147,5 +147,9 @@ for kind in game app; do
   : > "$LOG"; omarchy-agent-make "$kind" >/dev/null 2>&1; rc=$?
   assert_eq "$rc" 1 "make $kind: refused, its skill is not held"; assert_eq "$(cat "$LOG")" "" "make $kind: nothing started"
 done
+for c in "omarchy-agent --provider openrouter" "omarchy-agent-make --provider openrouter theme"; do
+  : > "$LOG"; $c >/dev/null 2>&1; rc=$?
+  assert_eq "$rc:$(cat "$LOG")" "1:" "${c%% *}: names an agent, not a provider"
+done
 
 rm -rf "$d"; finish
