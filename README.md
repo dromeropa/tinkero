@@ -8,17 +8,65 @@ It is pronounced tin-KEH-ro. It is deliberately not an "omakase" project: Omarch
 
 ## Status
 
-**Fedora 45 cannot be installed yet.** The packages build and the desktop runs in a virtual machine ([what was checked](docs/research/tinkero-45-stage-2-vm-check.md)), but the installer, the first setup and the published package come with the next stage. `install.sh` still accepts only Fedora 44, for the older Tinkero 4.0.4.
+**Tinkero 45 is not published yet.** The packages build, and the desktop runs in a virtual machine ([what was checked](docs/research/tinkero-45-stage-2-vm-check.md)). Until the `tinkero` package for Fedora 45 is in the [COPR](https://copr.fedorainfracloud.org/coprs/dromero/tinkero/), Fedora's service for packages made by its users, the command under Install does not work: the tag `v45.0` does not exist, and the script stops before it changes anything.
+
+Tinkero 4.0.4, for Fedora 44, is no longer developed. Remove it as described under Remove, then delete `/etc/tmpfiles.d/tinkero-lockout-USER.conf`, where USER is your login name.
 
 The [design](docs/superpowers/specs/2026-12-18-tinkero-45-keep-list-design.md) says what is in, what is out, and the stages. [How work lands](docs/guides/workflow.md) is the contribution loop.
 
+## Install
+
+You need Fedora 45 Workstation on an x86_64 computer, with its own login screen (GDM), and an account that may use `sudo`. In a terminal, as yourself and not as root:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/dromeropa/tinkero/v45.0/install.sh
+bash install.sh
+```
+
+The script first checks the computer and changes nothing. Then it shows what it will do and asks, twice: before it adds the repository and the packages, and before it writes settings into your home folder. `sudo` asks for your password, and `dnf` shows its own list and asks too. A settings file you already have is never overwritten.
+
+If it stops halfway, it says what failed. Run it again: it goes on from there. On a finished installation it changes nothing.
+
+## First steps
+
+1. Log out. At the login screen choose your name, then **Tinkero** with the gear in the corner, and log in. The same gear brings you back to GNOME.
+2. Press `Super` + `K` for the list of all keys. `Super` is the key with the Windows logo, or Command on a Mac keyboard.
+3. These are enough to begin:
+
+| Keys | What |
+|---|---|
+| `Super` + `Space` | Tinkero's menu: settings, themes, installing programs, logging out |
+| `Super` + `Alt` + `Space` | your programs |
+| `Super` + `Return` | a terminal |
+| `Super` + `Shift` + `Return` | the browser |
+| `Super` + `W` | close the window |
+| `Super` + `Ctrl` + `T` | change the theme |
+| `Super` + `Ctrl` + `L` | lock the screen |
+| `Super` + `Escape` | lock, log out, restart, shut down |
+
+A coding agent is installed from the menu, under Install > AI > CLI. The default browser, terminal and editor are under Setup > Defaults, and count in Tinkero only. Your own keys go into `~/.config/hypr/bindings.lua`.
+
+If something goes wrong, log into GNOME: it is as you left it. After a crash, Hyprland starts once in a safe mode without your settings; `Super` + `M` leaves it.
+
+## Update
+
+Run `tinkero-update` in a terminal, or choose Update > Packages in the menu. It updates Fedora's packages with Tinkero's among them, the tools that mise installed, and your Flatpaks. Then log out and in: the first login after an update brings your settings up to date. A file you changed is kept; `tinkero-provision` in a terminal names those whose default has changed.
+
 ## More than one user
 
-Every user sets up their own Tinkero. For each one besides the user who installed it, run `sudo tinkero-pam-sync --tally USER` once. Without it the lock screen does not count that user's wrong passwords, so it never makes anyone wait after ten of them.
+Everybody with an account on the computer can choose Tinkero at the login screen. Their first Tinkero login sets up their settings by itself and keeps the files they already have. Two things are left to do once for each person besides the one who ran `install.sh`:
+
+- **An administrator** runs `sudo tinkero-pam-sync --tally USER`, where USER is the other person's login name. Without it the lock screen does not count that person's wrong passwords, so it never makes anyone wait after ten of them.
+- **That person** runs `tinkero-provision` in a terminal and answers yes. This adds one line to their `~/.bashrc`, which gives bash Tinkero's setup in a Tinkero session. Everything else works without it.
 
 ## Remove
 
-On a machine with Tinkero 4.0.4: `tinkero-provision --remove`, then `sudo dnf remove tinkero` and `sudo dnf copr remove dromero/tinkero`. Files you changed are listed and kept. Your GNOME session was never touched; logging into it is always a way back.
+Log into GNOME first. Then, in this order:
+
+1. Every person who used Tinkero runs `tinkero-provision --remove`. It comes first because the command goes away with the package.
+2. An administrator runs `sudo dnf remove tinkero` and `sudo dnf copr remove dromero/tinkero`.
+
+What stays in a home folder: settings files you changed, which the command lists, `~/Work`, themes you added, and the agents and other tools that mise installed, with their commands in `~/.local/bin`. Programs you installed from the menu stay too. They are yours to delete.
 
 ## What Tinkero shares with GNOME
 

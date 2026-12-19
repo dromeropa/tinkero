@@ -55,6 +55,8 @@ unchanged() { assert_eq "$(grep -cE '^(sudo|tinkero-)' "$LOG")" 0 "$1: nothing w
 assert_eq "$(sed -n 's/^TINKERO_FEDORA=\([0-9]*\)$/\1/p' "$I")" "$(sed -n 's/^fedora=//p' "$ROOT/versions.lock")" "install.sh carries the lock's fedora release"
 assert_eq "$(sed -n 's/^TINKERO_REF=//p' "$I")" "v$(sed -n 's/^version=//p' "$ROOT/versions.lock")" "install.sh names the tag of the lock's version"
 
+assert_contains "$(cat "$ROOT/README.md")" "https://raw.githubusercontent.com/dromeropa/tinkero/$(sed -n 's/^TINKERO_REF=//p' "$I")/install.sh" "the README fetches the script from its own tag"
+
 # the happy path
 run --yes
 assert_eq "$rc" 0 "install: exit 0"

@@ -40,6 +40,16 @@ you talk about the desktop; use the real command names when you give instruction
 - NVIDIA: the driver comes from RPM Fusion's `akmod-nvidia`; Tinkero does not enable RPM
   Fusion, the user does.
 
+## Default apps
+
+- What opens a file or a link in this session is in `~/.config/hyprland-mimeapps.list`, and its
+  terminal in `~/.config/hyprland-xdg-terminals.list`. GNOME does not read either.
+- Change them with `omarchy default browser|editor|terminal <name>` and, for any other type,
+  `omarchy cmd set default app <app>.desktop <type>`. Never use `xdg-mime default`,
+  `xdg-settings set` or `gio mime <type> <app>` for it: they write to
+  `~/.config/mimeapps.list`, which changes GNOME.
+- A type that is not in the session's list follows GNOME's choice.
+
 ## Set in GNOME, used here
 
 - Passwords are kept by `oo7`, the password store that GNOME uses. A password saved in one desktop
