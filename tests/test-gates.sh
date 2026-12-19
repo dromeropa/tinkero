@@ -324,6 +324,19 @@ out=$("$ROOT/ci/gate-origin" "$o" 2>&1) && rc=0 || rc=$?
 assert_eq "$rc" 1 "origin: fails on a duplicate row"
 assert_contains "$out" "duplicate" "origin: says duplicate"
 assert_contains "$out" "bin/one" "origin: names the duplicate"
+sed -i '$d' "$o/origin.tsv"   # back to a good file: drop the duplicate row
+for bad in '../outside' '/etc/hostname' 'bin/../bin/one' 'bin//one'; do
+  cp "$o/origin.tsv" "$o/origin.keep"
+  printf '%s\t%s\tv1\t00\n' "$bad" "$bad" >> "$o/origin.tsv"
+  out=$("$ROOT/ci/gate-origin" "$o" 2>&1) && rc=0 || rc=$?
+  assert_eq "$rc" 1 "origin: fails on the row path $bad"
+  assert_contains "$out" "$bad" "origin: names the row path $bad"
+  mv "$o/origin.keep" "$o/origin.tsv"
+done
+ln -s one "$o/bin/link"; printf 'bin/link\tbin/link\tv1\t00\n' >> "$o/origin.tsv"
+out=$("$ROOT/ci/gate-origin" "$o" 2>&1) && rc=0 || rc=$?
+assert_eq "$rc" 1 "origin: fails on a row naming a symlink"
+assert_contains "$out" "symlink: bin/link" "origin: names the symlink"
 out=$("$ROOT/ci/gate-origin" "$d/no-such-folder" 2>&1) && rc=0 || rc=$?
 assert_eq "$rc" 2 "origin: a folder with no origin.tsv exits 2"
 "$ROOT/ci/gate-origin" >/dev/null 2>&1; assert_eq "$?" 2 "origin: no argument exits 2"

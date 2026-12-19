@@ -20,6 +20,9 @@ HEADER = ("# path\tupstream path\ttag\tsha256 at import "
           "(tab-separated, sorted by path; written by build/import-desktop)\n")
 
 
+OWN_NAMES = ("origin.tsv", "origin.tsv.tmp")
+
+
 class Finding(Exception):
     pass
 
@@ -51,7 +54,19 @@ def check_path(p, seen):
         raise Finding("path with an empty, . or .. part: %r" % p)
     if p in seen:
         raise Finding("listed twice: %s" % p)
+    if p in OWN_NAMES:
+        raise Finding("a name this tool keeps for itself: %s" % p)
     seen.add(p)
+
+
+def check_prefixes(paths):
+    """A listed path may not be a folder another listed path lives in."""
+    s = set(paths)
+    for p in paths:
+        parts = p.split("/")
+        for i in range(1, len(parts)):
+            if "/".join(parts[:i]) in s:
+                raise Finding("listed as a file and as a folder: %s" % "/".join(parts[:i]))
 
 
 def read_archive(archive, paths):
@@ -170,13 +185,14 @@ def main(argv):
         seen = set()
         for p in paths:
             check_path(p, seen)
+        check_prefixes(paths)
         files = read_archive(archive, paths)
         rows = read_origin(desktop)
         check_targets(desktop, paths, rows)
-    except Finding as e:
+        write_all(desktop, tag, paths, files, rows)
+    except (Finding, OSError, UnicodeError, tarfile.TarError, EOFError) as e:
         print("FAIL: " + str(e), file=sys.stderr)
         return 1
-    write_all(desktop, tag, paths, files, rows)
     print("imported %d file(s) into %s" % (len(paths), desktop))
     return 0
 
