@@ -61,7 +61,8 @@ executable_present() {
   fi
 }
 
-# Resolve the default terminal directly from xdg-terminals.list for plain
+# Resolve the default terminal directly from the xdg-terminals.list files (the
+# session's own, hyprland-xdg-terminals.list, before the general one) for plain
 # launches (Super+Return) and simple --app-id / command launches (TUIs, Herdr)
 # to avoid xdg-terminal-exec's shell scan (~10-15ms saved).
 # Other xdg-terminal-exec options or non-simple desktop entries fall through

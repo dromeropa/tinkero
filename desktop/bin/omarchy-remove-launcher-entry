@@ -116,6 +116,15 @@ if [[ -z $desktop_file ]]; then
   exit 1
 fi
 
+# Tinkero's own launchers come with the desktop. The launcher shows none of this
+# command's output, so a notification says it too.
+if [[ ${desktop_file%/*} == "${TINKERO_SHARE:-/usr/share/tinkero}/session/applications" ]]; then
+  message="$(omarchy-i18n launcher.partOfDesktop "${entry_name:-${desktop_file_name%.desktop}}")"
+  echo "$message" >&2
+  omarchy-notification-send -g 󰀻 "$message" &>/dev/null || true
+  exit 1
+fi
+
 is_user_desktop_file() {
   local dir desktop_dir
 
@@ -139,7 +148,7 @@ fi
 if is_user_desktop_file; then
   display_name="${entry_name:-$desktop_name}"
   rm -f -- "$desktop_file"
-  update-desktop-database -- "${desktop_file%/*}" &>/dev/null || true
+  [[ ! -f ${desktop_file%/*}/mimeinfo.cache ]] || update-desktop-database -- "${desktop_file%/*}" &>/dev/null || true
   exit 0
 fi
 

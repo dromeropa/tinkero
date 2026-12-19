@@ -1,3 +1,10 @@
 # Tinkero: the session reads and writes its own dconf database, ~/.config/dconf/tinkero,
 # never GNOME's ~/.config/dconf/user (spec 4.9). /etc/dconf/profile/tinkero names it.
 export DCONF_PROFILE=tinkero
+
+# Tinkero: its launchers, and foot as the terminal, are in a folder that only the session looks in.
+# The rest stays as it is, Flatpak's folders among it.
+case ":${XDG_DATA_DIRS:-}:" in
+  *:/usr/share/tinkero/session:*) ;;
+  *) export XDG_DATA_DIRS="/usr/share/tinkero/session:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" ;;
+esac

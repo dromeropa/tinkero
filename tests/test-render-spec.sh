@@ -27,7 +27,7 @@ gsr=$ROOT/distro/fedora/specs/gpu-screen-recorder.spec
 gsr=$(sed -nE 's/^Version:\s+(\S+)$/\1/p' "$gsr")-$(sed -nE 's/^Release:\s+([0-9]+).*/\1/p' "$gsr")
 assert_contains "$s" "Requires:       gpu-screen-recorder >= $gsr" "the recorder is the build without a capability, $gsr"
 if [[ $gsr != 5.14.1-1 ]]; then ok "which is a later one than the first"; else not_ok "which is a later one than the first"; fi
-assert_contains "$s" "Requires:       xdg-utils" "xdg-utils is required: omarchy-launch-browser asks xdg-settings for the browser (issue #51)"
+assert_contains "$s" "Requires:       xdg-utils" "xdg-utils is required: links and files are opened with xdg-open"
 assert_contains "$s" "tinkero-nerd-fonts" "the Nerd font from the COPR is a hard requirement"
 assert_contains "$s" "ppd-service" "power profiles through the virtual provide, not power-profiles-daemon"
 if [[ $s != *power-profiles-daemon* ]]; then ok "power-profiles-daemon is not required by name"; else not_ok "power-profiles-daemon is not required by name"; fi

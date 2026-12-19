@@ -5,7 +5,9 @@ export TERMINAL=xdg-terminal-exec
 
 # BROWSER is intentionally not exported here: session-wide, it makes xdg-settings
 # refuse to change the default browser, which breaks the browsers' own "Set as
-# default" buttons. Interactive shells get BROWSER from default/bash/envs instead.
+# default" buttons. Such a button writes ~/.config/mimeapps.list, which is GNOME's
+# list too; Setup > Defaults > Browser sets the browser for this session only.
+# Interactive shells get BROWSER from default/bash/envs instead.
 
 # Used by terminal programs to open files with the selected Omarchy default editor
 export EDITOR="omarchy-launch-editor --inline"

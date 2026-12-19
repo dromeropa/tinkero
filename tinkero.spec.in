@@ -10,7 +10,7 @@ URL:            https://github.com/dromeropa/tinkero
 Source0:        https://github.com/omacom/omarchy-themes-backgrounds/archive/@WALLPAPERS_COMMIT@.tar.gz#/omarchy-themes-backgrounds-@WALLPAPERS_COMMIT@.tar.gz
 Source1:        tinkero-src.tar.gz
 BuildArch:      noarch
-BuildRequires:  python3 python3-fonttools ImageMagick
+BuildRequires:  python3 python3-fonttools ImageMagick desktop-file-utils
 
 # The pin (design spec 4.2): tree and compositor move in one transaction.
 Requires:       (hyprland >= @HYPRLAND@ with hyprland < @HYPRLAND_NEXT@)
@@ -43,9 +43,9 @@ Requires:       nautilus vim-minimal ripgrep pulseaudio-utils pipewire-utils upo
 Requires:       dbus-tools libxkbcommon-utils dconf libsecret procps-ng gawk python3 python3-gobject-base
 # The brightness of an external display; without it only that does nothing.
 Recommends:     ddcutil
-# xdg-utils: omarchy-launch-browser resolves the default browser with xdg-settings (issue #51);
-# Workstation does not pull it in.
-Requires:       xdg-utils
+# xdg-utils: programs open links and files with xdg-open; Workstation does not pull it in.
+# glib2: gio says which program GNOME opens a text file with.
+Requires:       xdg-utils glib2
 # libatomic: the Node that mise installs for the npm coding agents (amp, qwen) does not start without it.
 Requires:       libatomic
 # the clipboard history (shell/plugins/clipboard/capture.sh); Fedora packages Perl's modules apart
@@ -82,6 +82,7 @@ TINKERO_ROOT=$PWD TINKERO_LOCK=$PWD/versions.lock TINKERO_WALLPAPERS=%{SOURCE0} 
 %{_datadir}/uwsm/env.d/10-omarchy
 %{_datadir}/uwsm/env.d/20-tinkero
 %{_datadir}/wayland-sessions/tinkero.desktop
+%{_datadir}/xdg-terminal-exec/gnome-xdg-terminals.list
 %{_datadir}/fonts/omarchy
 %{_datadir}/fontconfig/conf.avail/50-omarchy.conf
 %{_prefix}/lib/systemd/user/*

@@ -6,7 +6,7 @@
 source "$(dirname "$0")/lib.sh"
 d=$(mktmp); D=$ROOT/desktop; R=$D/bin; export LOG=$d/log
 mkdir -p "$d/bin" "$d/tools" "$d/run"
-for t in awk base64 basename bash cat chmod cksum cmp comm cp curl cut date dirname env find flock grep head id ionice jq ln ls md5sum mkdir mktemp mv nproc paste ps python3 readlink realpath rm rmdir sed seq sha256sum sleep sort stat stty tail tee timeout touch tr uname uniq wc xargs; do
+for t in awk base64 basename bash cat chmod cksum cmp comm cp curl cut date dirname env find flock grep head id install ionice jq ln ls md5sum mkdir mktemp mv nproc paste ps python3 readlink realpath rm rmdir sed seq sha256sum sleep sort stat stty tail tee timeout touch tr uname uniq wc xargs; do
   if p=$(type -P "$t"); then ln -s "$p" "$d/tools/$t"; fi
 done
 rm -f "$d/tools/curl"   # a stub below
@@ -23,7 +23,7 @@ stub() { printf '#!/bin/bash\necho "%s $*" >> "$LOG"\n%s\n' "$1" "${2:-}" > "$d/
   stub systemd-cat 'shift 3; exec "$@"'
   stub systemd-run; stub xkbcli
 }
-for s in curl sudo pkexec dnf gsettings dconf busctl gdbus systemctl notify-send magick ssh logger update-desktop-database xdg-settings brightnessctl dbus-update-activation-environment; do stub "$s"; done
+for s in curl sudo pkexec dnf gsettings dconf busctl gdbus systemctl notify-send magick ssh logger update-desktop-database xdg-settings brightnessctl dbus-update-activation-environment xdg-mime; do stub "$s"; done
 export TINKERO_PKG_LIB=$ROOT/distro/fedora/lib/pkg.sh TINKERO_PKGMAP=$ROOT/distro/fedora/pkgmap.tsv
 export PATH=$d/bin:$R:$d/tools OMARCHY_PATH=$D XDG_RUNTIME_DIR=$d/run PYTHONDONTWRITEBYTECODE=1
 unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_DATA_DIRS XDG_STATE_HOME XDG_CACHE_HOME WAYLAND_DISPLAY DISPLAY DBUS_SESSION_BUS_ADDRESS HYPRLAND_INSTANCE_SIGNATURE NO_COLOR
@@ -98,17 +98,147 @@ for c in "browser firefox" "browser chromium" "terminal kitty" "editor helix" "d
   assert_eq "$(find "$HOME" -type f)" "" "default $kind $name: writes nothing"
 done
 mkdir "$d/apps"; for c in firefox chromium-browser kitty hx voxtype; do printf '#!/bin/bash\n' > "$d/apps/$c"; chmod +x "$d/apps/$c"; done
-newhome; PATH=$PATH:$d/apps omarchy-default-browser firefox >/dev/null 2>&1
-assert_contains "$(cat "$LOG")" "xdg-settings set default-web-browser org.mozilla.firefox.desktop" "default browser firefox: Fedora's desktop file"
-newhome; PATH=$PATH:$d/apps omarchy-default-browser chromium >/dev/null 2>&1
-assert_contains "$(cat "$LOG")" "xdg-settings set default-web-browser chromium-browser.desktop" "default browser chromium: Fedora's desktop file"
-newhome; PATH=$PATH:$d/apps omarchy-default-terminal kitty >/dev/null 2>&1
-assert_contains "$(cat "$HOME/.config/xdg-terminals.list")" "kitty.desktop" "default terminal kitty: recorded"
-newhome; PATH=$PATH:$d/apps omarchy-default-editor helix >/dev/null 2>&1
-assert_eq "$(PATH=$PATH:$d/apps omarchy-default-editor)" hx "default editor helix: Fedora's command"
+# A choice made here is the session's alone: it goes to the lists that only Hyprland reads, and GNOME's stay.
+# defaults FILE: its [Default Applications], sorted
+defaults() { sed -n '/^\[Default Applications\]/,/^\[[^D]/p' "$1" | grep "=" | sort; }
+own=$'[Added Associations]\ntext/html=mine.desktop;\n\n[Default Applications]\nimage/png=mine.desktop\ntext/html=mine.desktop'
+newhome; cfg=$HOME/.config; printf '%s\n' "$own" > "$cfg/mimeapps.list"; cp "$cfg/mimeapps.list" "$d/gnome.list"
+gnome_kept() { if cmp -s "$cfg/mimeapps.list" "$d/gnome.list"; then ok "$1: GNOME's mimeapps.list is as it was"; else not_ok "$1: GNOME's mimeapps.list is as it was" "$(cat "$cfg/mimeapps.list")"; fi; }
+mkdir -p "$d/share2/applications"; printf '[Desktop Entry]\nExec=firefox %%u\n' > "$d/share2/applications/org.mozilla.firefox.desktop"
+PATH=$PATH:$d/apps omarchy-default-browser firefox >/dev/null 2>&1; rc=$?
+assert_eq "$rc" 0 "default browser firefox: succeeds"
+assert_eq "$(defaults "$cfg/hyprland-mimeapps.list" 2>&1)" $'text/html=org.mozilla.firefox.desktop\nx-scheme-handler/http=org.mozilla.firefox.desktop\nx-scheme-handler/https=org.mozilla.firefox.desktop' "default browser firefox: links and pages, in the session's own list"
+gnome_kept "default browser"
+lacks "$(cat "$LOG")" "xdg-settings" "default browser: xdg-settings, which writes GNOME's list, is not asked"
+for x in Hyprland "" GNOME; do
+  assert_eq "$(PATH=$PATH:$d/apps XDG_DATA_DIRS=$d/share2 XDG_CURRENT_DESKTOP=$x omarchy-default-browser 2>&1)" firefox "default browser: and is firefox then (desktop '$x')"
+done
+PATH=$PATH:$d/apps omarchy-default-browser chromium >/dev/null 2>&1
+assert_eq "$(grep -c 'chromium-browser.desktop$' "$cfg/hyprland-mimeapps.list"):$(grep -c firefox "$cfg/hyprland-mimeapps.list")" "3:0" "default browser chromium: takes its place"
+PATH=$PATH:$d/apps omarchy-default-editor helix >/dev/null 2>&1; rc=$?
+assert_eq "$rc:$(PATH=$PATH:$d/apps omarchy-default-editor)" "0:hx" "default editor helix: Fedora's command"
+types=$(sed -n 's/^MimeType=//p' "$D/applications/omarchy-launch-editor.desktop" | tr ';' '\n' | sed '/^$/d' | sort)
+assert_eq "$(sed -n 's/=omarchy-launch-editor.desktop$//p' "$cfg/hyprland-mimeapps.list" | sort)" "$types" "default editor helix: every text type, in the session's own list"
+gnome_kept "default editor"
+assert_eq "$(grep -c 'chromium-browser.desktop$' "$cfg/hyprland-mimeapps.list")" 3 "default editor: the browser stays"
+assert_eq "$(find "$HOME/.local/share/applications" -type f)" "" "default editor: no launcher is written to the home folder"
+# an agent's launcher does go there, but makes no cache of file types where there was none
+newhome; apps=$HOME/.local/share/applications; omarchy-agent-launcher claude
+assert_eq "$(ls "$apps"):$(cat "$LOG")" "omarchy-agent-claude.desktop:" "agent launcher: written, and no cache with it"
+: > "$apps/mimeinfo.cache"; omarchy-agent-launcher claude
+assert_eq "$(cat "$LOG")" "update-desktop-database $apps" "agent launcher: a cache that is there is kept right"
+# a browser chosen in GNOME is the session's too, until one is chosen here
+newhome; printf '[Default Applications]\nx-scheme-handler/http=org.mozilla.firefox.desktop\n' > "$HOME/.config/mimeapps.list"
+assert_eq "$(PATH=$PATH:$d/apps XDG_DATA_DIRS=$d/share2 omarchy-default-browser 2>&1)" firefox "default browser: GNOME's, when none is chosen here"
+# and without any list, the first that the caches name, but not the launcher that only asks this command again
+newhome; printf '[MIME Cache]\nx-scheme-handler/https=omarchy-browser.desktop;org.mozilla.firefox.desktop;\n' > "$d/share2/applications/mimeinfo.cache"
+assert_eq "$(PATH=$PATH:$d/apps XDG_DATA_DIRS=$d/share2 omarchy-default-browser 2>&1)" firefox "default browser: the first installed one, when no list names any"
+assert_eq "$(grep -c '^xdg-' "$LOG")" 0 "default browser: found without xdg-settings or xdg-mime"
+
+# the list itself: every other line and a link to a dotfiles folder survive
+newhome; cfg=$HOME/.config; mkdir "$HOME/dots"; ln -s ../dots/apps.list "$cfg/hyprland-mimeapps.list"
+printf '# mine\n%s\nx-scheme-handler/http=a.desktop;b.desktop;\nx-scheme-handler/httpx=c.desktop\nx-scheme-handler/http = d.desktop\n\n[Removed Associations]\nx-scheme-handler/http=e.desktop;' "$own" > "$HOME/dots/apps.list"
+chmod 600 "$HOME/dots/apps.list"
+omarchy-cmd-set-default-app new.desktop x-scheme-handler/http text/html 2>/dev/null; rc=$?
+assert_eq "$rc" 0 "set-default-app: succeeds"
+assert_symlink "$cfg/hyprland-mimeapps.list" ../dots/apps.list "set-default-app: a linked list stays a link"
+assert_eq "$(cat "$HOME/dots/apps.list")" $'# mine\n[Added Associations]\ntext/html=mine.desktop;\n\n[Default Applications]\nx-scheme-handler/http=new.desktop\ntext/html=new.desktop\nimage/png=mine.desktop\nx-scheme-handler/httpx=c.desktop\n\n[Removed Associations]\nx-scheme-handler/http=e.desktop;' "set-default-app: every other line survives"
+assert_eq "$(stat -c %a "$HOME/dots/apps.list")" 600 "set-default-app: and the file's mode"
+cp "$HOME/dots/apps.list" "$d/before"; omarchy-cmd-set-default-app new.desktop x-scheme-handler/http text/html
+assert_eq "$(cat "$HOME/dots/apps.list")" "$(cat "$d/before")" "set-default-app: a second time changes nothing"
+newhome; printf '[Added Associations]\na/b=c.desktop;\n' > "$HOME/.config/hyprland-mimeapps.list"; omarchy-cmd-set-default-app new.desktop text/plain
+assert_eq "$(cat "$HOME/.config/hyprland-mimeapps.list")" $'[Added Associations]\na/b=c.desktop;\n\n[Default Applications]\ntext/plain=new.desktop' "set-default-app: a list without defaults gets them at its end"
+printf '\r\n[Default Applications]\r\ntext/plain=old.desktop\r\nimage/png=mine.desktop\r\n' > "$HOME/.config/hyprland-mimeapps.list"; omarchy-cmd-set-default-app new.desktop text/plain
+assert_eq "$(tr -d '\r' < "$HOME/.config/hyprland-mimeapps.list")" $'\n[Default Applications]\ntext/plain=new.desktop\nimage/png=mine.desktop' "set-default-app: a list with CRLF endings is read too"
+XDG_CONFIG_HOME=$HOME/other omarchy-cmd-set-default-app new.desktop text/plain; assert_file "$HOME/other/hyprland-mimeapps.list" "set-default-app: XDG_CONFIG_HOME, also when it is not there yet"
+newhome; list=$HOME/.config/hyprland-mimeapps.list
+for c in "" "a.desktop" "a text/plain" "a.desktop text" "a.desktop text/plain=b" "x/a.desktop text/plain"; do
+  # shellcheck disable=SC2086  # words on purpose
+  omarchy-cmd-set-default-app $c >/dev/null 2>&1; rc=$?; assert_eq "$rc:$(find "$HOME" -type f)" "1:" "set-default-app: '$c' is refused"
+done
+# a list that cannot be written: root may write anything, so the obstacle is a folder in its place, and one it would sit in
+mkdir "$list"; out=$(PATH=$PATH:$d/apps omarchy-default-browser firefox 2>&1); rc=$?
+assert_eq "$rc:$(find "$HOME" -type f)" "1:" "default browser: fails when the list cannot be written, and leaves nothing behind"
+lacks "$(cat "$LOG")" "now the default" "default browser: and does not say it is set"
+told() { assert_contains "$(cat "$LOG")" "$1 could not be made the default" "default $2: and a notification says so, for the menu shows no output"; assert_contains "$(cat "$LOG")" "$3" "default $2: with the reason"; lacks "$(cat "$LOG")" "now the default" "default $2: and nothing says it is set"; }
+told Firefox browser "$list is not a file"; : > "$LOG"
+out=$(PATH=$PATH:$d/apps omarchy-default-editor helix 2>&1); rc=$?
+assert_eq "$rc:$(find "$HOME" -type f)" "1:" "default editor: the same"
+told Helix editor "$list is not a file"
+rmdir "$list"; mkdir -p "$HOME/.local/state/omarchy/defaults/editor"; : > "$LOG"; PATH=$PATH:$d/apps omarchy-default-editor helix >/dev/null 2>&1; rc=$?
+assert_eq "$rc" 1 "default editor: fails when the choice cannot be recorded"; told Helix editor "defaults/editor"
+# a list that may not be changed is left alone, and the message names it, not a temporary file
+printf '[Default Applications]\ntext/plain=old.desktop\n' > "$list"; cp "$list" "$d/before"
+stub mktemp 'echo "mktemp: failed to create file via template ${*: -1}: Read-only file system" >&2; exit 1'
+out=$(omarchy-cmd-set-default-app a.desktop text/plain 2>&1); rc=$?; rm "$d/bin/mktemp"
+assert_eq "$rc:$out" "1:omarchy-cmd-set-default-app: cannot write $list" "set-default-app: a folder that is read-only"
+assert_eq "$(cat "$list")" "$(cat "$d/before")" "set-default-app: and the list is as it was"
+if ((EUID)); then
+  chmod 444 "$list"; out=$(omarchy-cmd-set-default-app a.desktop text/plain 2>&1); rc=$?
+  assert_eq "$rc:$out:$(cat "$list")" "1:omarchy-cmd-set-default-app: cannot write $list:$(cat "$d/before")" "set-default-app: a read-only list"
+else ok "set-default-app: a read-only list: skipped, root may write it"; fi
+rm -rf "$list" "$HOME/.local/state"; rm -r "$HOME/.config"; : > "$HOME/.config"; omarchy-cmd-set-default-app a.desktop text/plain 2>/dev/null; rc=$?
+assert_eq "$rc:$(find "$HOME" -type f)" "1:$HOME/.config" "set-default-app: fails when there can be no folder for the list"
+
+newhome; cfg=$HOME/.config; PATH=$PATH:$d/apps omarchy-default-terminal kitty >/dev/null 2>&1
+assert_eq "$(grep -v '^#' "$cfg/hyprland-xdg-terminals.list" 2>&1)" "kitty.desktop" "default terminal kitty: recorded for the session"
+assert_eq "$(ls "$cfg")" hyprland-xdg-terminals.list "default terminal kitty: and nowhere else"
+assert_eq "$(PATH=$PATH:$d/apps omarchy-default-terminal)" kitty "default terminal kitty: and read back"
+printf '# mine\nghostty-mine.desktop\n/execarg_default:x.desktop:-x\n' > "$cfg/hyprland-xdg-terminals.list"
+PATH=$PATH:$d/apps omarchy-default-terminal kitty >/dev/null 2>&1; cp "$cfg/hyprland-xdg-terminals.list" "$d/before"
+assert_eq "$(tail -n 4 "$cfg/hyprland-xdg-terminals.list")" $'kitty.desktop\n# mine\nghostty-mine.desktop\n/execarg_default:x.desktop:-x' "default terminal: a user's own lines stay, after the choice"
+PATH=$PATH:$d/apps omarchy-default-terminal kitty >/dev/null 2>&1; assert_eq "$(cat "$cfg/hyprland-xdg-terminals.list")" "$(cat "$d/before")" "default terminal: a second time changes nothing"
+rm "$cfg/hyprland-xdg-terminals.list"; mkdir "$cfg/hyprland-xdg-terminals.list"; : > "$LOG"
+PATH=$PATH:$d/apps omarchy-default-terminal kitty >/dev/null 2>&1; rc=$?; assert_eq "$rc" 1 "default terminal: fails when the list cannot be written"
+told Kitty terminal "$cfg/hyprland-xdg-terminals.list is not a file"
+# a full disk, here a limit on the size of a file: the lines that were there survive, behind a link too
+rmdir "$cfg/hyprland-xdg-terminals.list"; mkdir "$HOME/dots"; ln -s ../dots/terminals "$cfg/hyprland-xdg-terminals.list"
+for i in {1..200}; do echo "terminal-$i.desktop"; done > "$HOME/dots/terminals"; cp "$HOME/dots/terminals" "$d/before"; : > "$LOG"
+(trap '' XFSZ; ulimit -f 1; PATH=$PATH:$d/apps omarchy-default-terminal kitty >/dev/null 2>&1); rc=$?
+assert_eq "$rc" 1 "default terminal: fails when the disk is full"
+if cmp -s "$HOME/dots/terminals" "$d/before"; then ok "default terminal: and the old list is whole"; else not_ok "default terminal: and the old list is whole" "$(wc -l < "$HOME/dots/terminals") lines of 200"; fi
+assert_eq "$(ls "$HOME/dots")" terminals "default terminal: and no temporary file is left"; told Kitty terminal "terminals"
+chmod 600 "$HOME/dots/terminals"; PATH=$PATH:$d/apps omarchy-default-terminal kitty >/dev/null 2>&1
+assert_symlink "$cfg/hyprland-xdg-terminals.list" ../dots/terminals "default terminal: a linked list stays a link"
+assert_eq "$(stat -c %a "$HOME/dots/terminals"):$(grep -c '^terminal-' "$HOME/dots/terminals"):$(sed -n 3p "$HOME/dots/terminals")" "600:200:kitty.desktop" "default terminal: with its mode and its lines, the choice first"
+if ((EUID)); then
+  cp "$HOME/dots/terminals" "$d/before"; chmod 444 "$HOME/dots/terminals"; : > "$LOG"; PATH=$PATH:$d/apps omarchy-default-terminal foot >/dev/null 2>&1
+  PATH=$PATH:$d/apps omarchy-default-terminal kitty >/dev/null 2>&1; rc=$?; assert_eq "$rc:$(cmp "$HOME/dots/terminals" "$d/before")" "1:" "default terminal: a read-only list is left alone"
+else ok "default terminal: a read-only list: skipped, root may write it"; fi
+# what opens: the user's xdg-terminals.list, unless one was chosen for the session, and foot by the session's own list
+tdir=$d/tsession; mkdir -p "$tdir/applications" "$tdir/xdg-terminal-exec"; cp "$D/applications/foot.desktop" "$tdir/applications/"
+cp "$D/default/xdg-terminal-exec/hyprland-xdg-terminals.list" "$tdir/xdg-terminal-exec/"
+printf '[Desktop Entry]\nExec=kitty\nX-TerminalArgExec=--\nX-TerminalArgAppId=--class=\nX-TerminalArgDir=--directory=\n' > "$tdir/applications/kitty.desktop"
+printf '#!/bin/bash\n' > "$d/apps/foot"; chmod +x "$d/apps/foot"
+opens() { : > "$LOG"; PATH=$PATH:$d/apps XDG_DATA_DIRS=$tdir XDG_CURRENT_DESKTOP=Hyprland omarchy-launch-terminal --dir=/ >/dev/null 2>&1; grep -oE -- '-- [a-z-]+' "$LOG" | head -1; PATH=$PATH:$d/apps XDG_DATA_DIRS=$tdir XDG_CURRENT_DESKTOP=Hyprland omarchy-default-terminal; }
+newhome; assert_eq "$(opens)" $'-- foot\nfoot' "terminal: foot when nothing is chosen"
+echo kitty.desktop > "$HOME/.config/xdg-terminals.list"; assert_eq "$(opens)" $'-- kitty\nkitty' "terminal: the user's xdg-terminals.list wins over the session's default"
+PATH=$PATH:$d/apps omarchy-default-terminal foot >/dev/null 2>&1; assert_eq "$(opens)" $'-- foot\nfoot' "terminal: and the choice made here over that"
+assert_eq "$(cat "$HOME/.config/xdg-terminals.list")" kitty.desktop "terminal: which is left as it was"
+rm "$d/apps/foot"
 printf '#!/bin/bash\necho "vi $*" >> "$LOG"\n' > "$d/apps/vi"; chmod +x "$d/apps/vi"
 newhome; PATH=$PATH:$d/apps omarchy-launch-editor --inline note.txt >/dev/null 2>&1
 assert_eq "$(cat "$LOG")" "vi -- note.txt" "editor: vi, which Fedora always has, when nothing is chosen and Neovim is absent"
+# With no editor chosen and no Neovim, a window's editor is the one GNOME would open the file with.
+S=/usr/share/tinkero/session
+stub gio 'echo "gio: desktop=$XDG_CURRENT_DESKTOP dirs=$XDG_DATA_DIRS" >> "$LOG"; [[ -z ${GIO:-} ]] && echo "No default applications for “text/plain”" || echo "Default application for “text/plain”: $GIO"'
+printf '#!/bin/bash\necho "tui $*" >> "$LOG"\n' > "$d/bin/omarchy-launch-tui"; chmod +x "$d/bin/omarchy-launch-tui"
+edit() { : > "$LOG"; PATH=$PATH:$d/apps XDG_CURRENT_DESKTOP=Hyprland XDG_DATA_DIRS=$S:/a:/b omarchy-launch-editor "$@" >/dev/null 2>&1; grep -v '^gio' "$LOG"; }
+export WAYLAND_DISPLAY=wayland-1
+newhome; assert_eq "$(GIO=org.gnome.TextEditor.desktop edit "/x/my note.txt")" "$(printf 'setsid uwsm-app -- org.gnome.TextEditor.desktop /x/my note.txt\nuwsm-app -- org.gnome.TextEditor.desktop /x/my note.txt')" "editor: GNOME's, when nothing is chosen and Neovim is absent"
+assert_eq "$(grep '^gio' "$LOG")" $'gio mime text/plain\ngio: desktop=GNOME dirs=/a:/b' "editor: asked as GNOME, without the session's folder"
+assert_eq "$(GIO=org.gnome.TextEditor.desktop edit "my note.txt" | tail -1)" "uwsm-app -- org.gnome.TextEditor.desktop $PWD/my note.txt" "editor: GNOME's gets the whole path, for uwsm makes a wrong address of a relative one"
+assert_eq "$(GIO=org.gnome.TextEditor.desktop edit | tail -1)" "uwsm-app -- org.gnome.TextEditor.desktop" "editor: GNOME's, without a file"
+assert_eq "$(GIO=omarchy-launch-editor.desktop edit n.txt)" "tui vi -- n.txt" "editor: vi when that is this command itself, which is not started again"
+assert_eq "$(GIO='' edit n.txt)" "tui vi -- n.txt" "editor: vi when GNOME has none"
+assert_eq "$(GIO=org.gnome.TextEditor.desktop edit --terminal n.txt)" "vi -- n.txt" "editor: vi in a terminal"
+assert_eq "$(GIO=org.gnome.TextEditor.desktop edit --inline n.txt)" "vi -- n.txt" "editor: vi for a program that waits for it (\$EDITOR)"
+assert_eq "$(GIO=org.gnome.TextEditor.desktop WAYLAND_DISPLAY='' edit n.txt)" "tui vi -- n.txt" "editor: vi without a display"
+PATH=$PATH:$d/apps omarchy-default-editor helix >/dev/null 2>&1
+assert_eq "$(GIO=org.gnome.TextEditor.desktop edit n.txt)" "tui hx -- n.txt" "editor: the chosen one"
+mv "$d/apps/hx" "$d/hx"; assert_eq "$(GIO=org.gnome.TextEditor.desktop edit n.txt | tail -1)" "uwsm-app -- org.gnome.TextEditor.desktop $PWD/n.txt" "editor: GNOME's again when the chosen one was uninstalled"
+assert_eq "$(GIO=omarchy-launch-editor.desktop edit n.txt)" "tui vi -- n.txt" "editor: or vi"; mv "$d/hx" "$d/apps/hx"
+unset WAYLAND_DISPLAY; rm "$d/bin/omarchy-launch-tui"
 newhome; PATH=$PATH:$d/apps omarchy-default-dictation voxtype >/dev/null 2>&1
 assert_eq "$(omarchy-default-dictation)" voxtype "default dictation: recorded"
 for b in hex superwhisper 'x/y'; do
@@ -257,6 +387,20 @@ out=$(omarchy-remove-launcher-entry stray 2>&1); rc=$?; assert_eq "$rc:$out" "1:
 for _ in {1..40}; do grep -q '^terminal' "$LOG" && break; sleep 0.05; done
 assert_eq "$(grep '^terminal' "$LOG")" "terminal flatpak uninstall stray" "remove entry: and flatpak removes it, not dnf"
 omarchy-remove-launcher-entry mine >/dev/null 2>&1; assert_no_path "$HOME/.local/share/applications/mine.desktop" "remove entry: a user's own entry is deleted"
+if [[ -e $HOME/.local/share/applications/mimeinfo.cache ]] || grep -q '^update-desktop-database' "$LOG"; then not_ok "remove entry: and no cache is made where there was none"; else ok "remove entry: and no cache is made where there was none"; fi
+# Tinkero's own launchers are part of the desktop
+export TINKERO_SHARE=$d/tinkero; mkdir -p "$TINKERO_SHARE/session/applications"; XDG_DATA_DIRS=$TINKERO_SHARE/session:$share
+for id in omarchy-terminal mine-tui; do printf '[Desktop Entry]\nExec=xdg-terminal-exec --app-id=x -e y\n' > "$TINKERO_SHARE/session/applications/$id.desktop"; done
+find "$HOME" "$TINKERO_SHARE" | sort > "$d/before"
+for id in omarchy-terminal mine-tui.desktop; do
+  : > "$LOG"; out=$(omarchy-remove-launcher-entry "$id" "Terminal" 2>&1); rc=$?
+  assert_eq "$rc" 1 "remove entry: $id, Tinkero's own, is refused"
+  assert_contains "$out" "Terminal belongs to the desktop" "remove entry: $id: and says why"
+  assert_contains "$(cat "$LOG")" "belongs to the desktop" "remove entry: $id: also on screen, where the launcher's output is not seen"
+  assert_eq "$(grep -cE '^(dnf|pkexec|rpm|terminal)' "$LOG")" 0 "remove entry: $id: dnf is never called"
+done
+assert_eq "$(find "$HOME" "$TINKERO_SHARE" | sort)" "$(cat "$d/before")" "remove entry: and nothing is written or deleted"
+unset TINKERO_SHARE
 rm "$d/bin/omarchy-launch-floating-terminal-with-presentation"; unset XDG_DATA_DIRS
 # the terminal's part: dnf says what it would remove (as dnf 5 of Fedora 45 prints it), and only then is it run
 plan() {
@@ -333,6 +477,12 @@ mkdir -p "$HOME/.config/fastfetch"; echo '{}' > "$HOME/.config/fastfetch/config.
 assert_eq "$(about)" "fastfetch --logo none" "about: the user's own config wins"
 
 # --- the session
+sdir=/usr/share/tinkero/session
+for c in ":$sdir:/usr/local/share:/usr/share" "/a:/b:$sdir:/a:/b" "$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share/:/usr/share/:$sdir:$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share/:/usr/share/"; do
+  want=$sdir:${c##*"$sdir":}; dirs=${c%%":$sdir:"*}
+  got=$(XDG_DATA_DIRS=$dirs bash --posix -euc '[ -n "$XDG_DATA_DIRS" ] || unset XDG_DATA_DIRS; . "$1"; env | grep ^XDG_DATA_DIRS=; . "$1"; echo "$XDG_DATA_DIRS"' _ "$ROOT/session/uwsm-env.d/20-tinkero" 2>&1)
+  assert_eq "$got" "XDG_DATA_DIRS=$want"$'\n'"$want" "uwsm: the session's folder comes first in '$dirs', once, and the rest stays"
+done
 start=$(code "$D/default/hypr/autostart.lua")
 assert_contains "$start" 'hl.exec_cmd("tinkero-provision --session")' "autostart: first run is tinkero-provision's"
 lacks "$start" "systemctl" "autostart: starts no unit itself"

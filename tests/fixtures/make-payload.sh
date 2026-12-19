@@ -5,7 +5,7 @@
 # Re-running over the same OUTDIR restores every fixture file (tests mutate them).
 set -euo pipefail
 out=$1; o=$out/usr/share/omarchy; t=$out/usr/share/tinkero
-mkdir -p "$o"/{config/hypr,config/git,config/chromium/Default,default/hypr/toggles} \
+mkdir -p "$o"/{config/hypr,config/git,"config/some app",config/chromium/Default,default/hypr/toggles} \
          "$o"/default/agents/skills/{omarchy,diagnose-crash} "$o"/applications \
          "$o"/install/user/{hardware/asus,first-run} \
          "$t"/{config/hypr,provision,config-notes} "$out/etc/dconf/profile" "$out/usr/lib/systemd/user"
@@ -21,7 +21,7 @@ echo '-- flags' > "$o/default/hypr/toggles/flags.lua"
 echo '# fixture skill' > "$o/default/agents/skills/omarchy/SKILL.md"
 echo '# fixture skill' > "$o/default/agents/skills/diagnose-crash/SKILL.md"
 printf '[Desktop Entry]\nName=Foot\nExec=foot\n' > "$o/applications/foot.desktop"
-printf '[Desktop Entry]\nName=Disk Usage\nExec=xdg-terminal-exec -e dua\n' > "$o/applications/Disk Usage.desktop"
+echo 'space=yes' > "$o/config/some app/Disk Usage.conf"
 # leaf NAME FILE [EXTRA]: a stand-in for an install/user leaf; it logs its name and the two
 # variables the real leaves care about, then runs EXTRA (used to make one leaf fail on demand).
 leaf() {
@@ -39,7 +39,6 @@ leaf audio-tuning first-run/audio-tuning.sh
 # shellcheck disable=SC2016
 printf 'tee ~/.XCompose >/dev/null <<EOF\ninclude "/usr/share/omarchy/default/xcompose"\n<Multi_key> <space> <n> : "$OMARCHY_USER_NAME"\nEOF\n' > "$o/install/user/xcompose.sh"
 echo '-- tinkero bindings: tmux and herdr' > "$t/config/hypr/bindings.lua"
-printf '# Terminal emulator preference order for xdg-terminal-exec\n# The first found and valid terminal will be used\nfoot.desktop\n' > "$t/config/xdg-terminals.list"
 printf 'chromium/\nchromium-flags.conf\n' > "$t/provision/skip.list"
 printf '# fixture units\nomarchy-keep.service\nmissing.service\n' > "$t/provision/session-units.list"
 printf 'version=45.0\nrelease=1\n' > "$t/versions.lock"

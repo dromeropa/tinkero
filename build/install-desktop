@@ -11,10 +11,11 @@
 #   the wallpapers                       the archive that versions.lock pins, held by build/fetch-wallpapers
 #                                        (or TINKERO_WALLPAPERS=FILE); verified here, never downloaded
 #   distro/fedora/skills/*.md            the host guide, into the omarchy skill inside the tree
-#   config/**, provision/*.list, config-notes/*.md, distro/fedora/dconf/profile/tinkero
+#   config/** (when there is one), provision/*.list, config-notes/*.md, distro/fedora/dconf/profile/tinkero
 #                                        provisioning data under /usr/share/tinkero and /etc/dconf
 #   systemd/**                           Tinkero's own session units and drop-ins, beside the tree's
-#   session/                             the GDM session entry and the DCONF_PROFILE export
+#   session/                             the GDM session entry and the session's own variables
+#   distro/fedora/xdg-terminal-exec/     the list that keeps GNOME's terminal as it is
 #   distro/fedora/{lib/pkg.sh,pkgmap.tsv,pam/*}   the package wrappers' library and name map, and the
 #                                        PAM variants tinkero-pam-sync writes from
 #   bin/tinkero-*, distro/fedora/bin/tinkero-*    Tinkero's own commands
@@ -37,6 +38,8 @@ if [[ -d $root/branding ]]; then   # before the first byte is written
   [[ -f $wallpapers ]] || die "no wallpapers at $wallpapers (run build/fetch-wallpapers)"
   wallpapers_verified "$wallpapers" "$lock" || die "checksum mismatch: $wallpapers is not the archive that versions.lock pins"
 fi
+
+command -v update-desktop-database >/dev/null || die "the launchers need update-desktop-database (desktop-file-utils)"
 
 tree=$dest/usr/share/omarchy; share=$dest/usr/share/tinkero
 mkdir -p "$dest/usr/bin" "$dest/usr/lib/systemd/user" "$tree" "$share"
@@ -84,13 +87,23 @@ install -m 0644 "$lock" "$share/versions.lock"
 install -m 0644 "$root/distro/fedora/lib/pkg.sh" "$root/distro/fedora/pkgmap.tsv" "$share/"
 install -Dm 0644 -t "$share/pam" "$root"/distro/fedora/pam/*
 install -Dm 0644 -t "$share/provision" "$root"/provision/*.list
-mkdir -p "$share/config"; cp -a "$root/config/." "$share/config/"
+mkdir -p "$share/config"
+if [[ -d $root/config ]]; then cp -a "$root/config/." "$share/config/"; fi   # none until a default needs changing
 for f in "$root"/config-notes/*.md; do   # none until a release needs one
   [[ -f $f ]] && install -Dm 0644 "$f" "$share/config-notes/$(basename "$f")"
 done
 install -Dm 0644 "$root/distro/fedora/dconf/profile/tinkero" "$dest/etc/dconf/profile/tinkero"
 
-# 5. Commands: one copy, in /usr/bin, with symlinks in the tree's bin/.
+# 5. What only the session may see. session/uwsm-env.d/20-tinkero puts this folder in front of
+# XDG_DATA_DIRS: the launchers, which GNOME would list too, and the session's terminal. The other
+# list keeps foot from becoming GNOME's terminal by being installed. The launchers are copies: the
+# shell looks for files and follows no link.
+install -Dm 0644 -t "$share/session/applications" "$src"/applications/*.desktop
+update-desktop-database "$share/session/applications"
+install -Dm 0644 -t "$share/session/xdg-terminal-exec" "$src/default/xdg-terminal-exec/hyprland-xdg-terminals.list"
+install -Dm 0644 -t "$dest/usr/share/xdg-terminal-exec" "$root/distro/fedora/xdg-terminal-exec/gnome-xdg-terminals.list"
+
+# 6. Commands: one copy, in /usr/bin, with symlinks in the tree's bin/.
 for f in "$tree"/bin/*; do
   name=$(basename "$f")
   install -m 0755 "$f" "$dest/usr/bin/$name"

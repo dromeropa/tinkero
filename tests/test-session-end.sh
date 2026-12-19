@@ -85,6 +85,16 @@ reset; echo DCONF_PROFILE=custom > "$W/env"
 "$T" >/dev/null 2>&1
 assert_eq "$(grep -c 'unset-environment' "$LOG")" 0 "own profile: manager env left alone"
 
+# 4b. So with the session's folder in XDG_DATA_DIRS: a later GNOME login would list Tinkero's launchers.
+for v in /usr/share/tinkero/session:/usr/share /a:/usr/share/tinkero/session "\$'/a b:/usr/share/tinkero/session:/usr/share'"; do
+  reset; printf 'HOME=/h\nXDG_DATA_DIRS=%s\n' "$v" > "$W/env"; "$T" >/dev/null 2>&1
+  assert_eq "$(grep 'unset-environment' "$LOG")" "systemctl --user unset-environment XDG_DATA_DIRS" "leftover: unsets XDG_DATA_DIRS=$v"
+done
+for v in /a:/usr/share /usr/share/tinkero/session2:/usr/share /x/usr/share/tinkero/session; do
+  reset; printf 'XDG_DATA_DIRS=%s\nMY_DIRS=/usr/share/tinkero/session\n' "$v" > "$W/env"; "$T" >/dev/null 2>&1
+  assert_eq "$(grep -c 'unset-environment' "$LOG")" 0 "own folders: XDG_DATA_DIRS=$v is left alone"
+done
+
 # 5. The user bus and the sweep itself are never touched; a failed restart does not end the sweep.
 reset
 svc dbus-broker.service 201 DCONF_PROFILE=tinkero

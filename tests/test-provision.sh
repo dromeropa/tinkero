@@ -75,10 +75,10 @@ TABLE
 # 2. --plan on an empty home writes nothing and names every file
 newhome 1
 out=$("$T" --plan)
-assert_eq "$(grep -c $'^seed\t' <<<"$out")" 11 "plan: eleven files to seed on an empty home"
+assert_eq "$(grep -c $'^seed\t' <<<"$out")" 9 "plan: nine files to seed on an empty home"
 assert_contains "$out" $'seed\t.config/hypr/bindings.lua' "plan: config files"
-assert_contains "$out" $'seed\t.config/xdg-terminals.list' "plan: xdg-terminals.list is seeded (issue #35)"
-assert_contains "$out" $'seed\t.local/share/applications/Disk Usage.desktop' "plan: a launcher with a space in its name"
+if grep -qE '\.local/share/applications|xdg-terminals\.list' <<<"$out"; then not_ok "plan: no launcher and no terminal list, which GNOME would see too"; else ok "plan: no launcher and no terminal list, which GNOME would see too"; fi
+assert_contains "$out" $'seed\t.config/some app/Disk Usage.conf' "plan: a file with a space in its name"
 assert_contains "$out" $'seed\t.XCompose' "plan: the XCompose file upstream's leaf would write"
 if grep -q chromium <<<"$out"; then not_ok "plan: skip list honoured"; else ok "plan: skip list honoured"; fi
 if grep -q -i 'youtube\|hey' <<<"$out"; then not_ok "plan: web-app launchers are not seeded"; else ok "plan: web-app launchers are not seeded"; fi
@@ -92,21 +92,19 @@ out=$("$T" --yes 2>&1) && rc=0 || rc=$?
 assert_eq "$rc" 0 "provision: exit 0"
 assert_eq "$(cat "$HOME/.config/hypr/bindings.lua")" "-- tinkero bindings: tmux and herdr" "provision: Tinkero's override wins over upstream's file"
 assert_file "$HOME/.config/omarchy/branding/about.txt" "provision: branding seeded"
-assert_file "$HOME/.local/share/applications/Disk Usage.desktop" "provision: launcher seeded"
+assert_file "$HOME/.config/some app/Disk Usage.conf" "provision: the file with a space in its name seeded"
 assert_no_path "$HOME/.config/chromium" "provision: skip list honoured"
 assert_eq "$(sed -n 2p "$HOME/.XCompose")" '<Multi_key> <space> <n> : ""' "provision: XCompose from upstream's leaf, no identity"
-assert_eq "$(tsv | wc -l)" 11 "provision: eleven rows recorded"
-assert_eq "$(cat "$HOME/.config/xdg-terminals.list")" "$(cat "$TINKERO_SHARE/config/xdg-terminals.list")" "provision: xdg-terminals.list seeded from Tinkero's override"
-assert_contains "$(cat "$HOME/.config/xdg-terminals.list")" "foot.desktop" "provision: xdg-terminals.list defaults to foot (issue #35)"
+assert_eq "$(tsv | wc -l)" 9 "provision: nine rows recorded"
 assert_eq "$(row .config/hypr/hyprland.lua)" "$(sha "$HOME/.config/hypr/hyprland.lua")"$'\t45.0-1\tseeded' "provision: a row is sha256, release, state"
-assert_eq "$(row '.local/share/applications/Disk Usage.desktop' | cut -f3)" seeded "provision: the row with a space in its path"
+assert_eq "$(row '.config/some app/Disk Usage.conf' | cut -f3)" seeded "provision: the row with a space in its path"
 assert_eq "$(grep -c 'tinkero-provision' "$HOME/.bashrc")" 1 "provision: the guarded bashrc line, once"
 assert_eq "$(head -n1 "$HOME/.bashrc")" "echo mine" "provision: the user's bashrc content is kept"
 assert_eq "$(cat "$HOME/.local/state/tinkero/release")" "45.0-1" "provision: release recorded"
 assert_contains "$out" "Note for 45.0" "provision: config notes shown"
 assert_eq "$(stat -c %a "$HOME/.config/hypr/hyprland.lua")" 644 "provision: seeded files are 0644"
 : > "$LOG"; out2=$("$T" --yes 2>&1)
-assert_eq "$(grep -c $'^current\t' <<<"$("$T" --plan)")" 11 "re-run: everything is current"
+assert_eq "$(grep -c $'^current\t' <<<"$("$T" --plan)")" 9 "re-run: everything is current"
 assert_eq "$(grep -c 'tinkero-provision' "$HOME/.bashrc")" 1 "re-run: the bashrc line is not duplicated"
 if grep -q "Note for" <<<"$out2"; then not_ok "re-run: notes are shown once"; else ok "re-run: notes are shown once"; fi
 
@@ -119,7 +117,7 @@ assert_eq "$(cat "$HOME/.config/hypr/hyprland.lua")" "mine" "conflict: the user'
 assert_contains "$out" "conflict: .config/hypr/hyprland.lua" "conflict: reported"
 assert_contains "$out" "diff $OMARCHY_PATH/config/hypr/hyprland.lua $HOME/.config/hypr/hyprland.lua" "conflict: with a diff command"
 assert_symlink "$HOME/.config/git/config" /dev/null "conflict: a symlinked target is never written through"
-assert_eq "$(tsv | wc -l)" 9 "conflict: neither file is recorded"
+assert_eq "$(tsv | wc -l)" 7 "conflict: neither file is recorded"
 assert_contains "$("$T" --plan)" $'conflict\t.config/git/config' "conflict: still reported by --plan"
 
 # 5. The git rule: no git configuration at all, or none is seeded
@@ -134,15 +132,15 @@ echo '-- tinkero bindings v2' > "$TINKERO_SHARE/config/hypr/bindings.lua"    # b
 echo '-- my bindings' > "$HOME/.config/hypr/bindings.lua"
 rm "$HOME/.config/hypr/hyprland.lua"                                        # user deleted
 rm "$OMARCHY_PATH/config/git/config"                                        # upstream removed, user unchanged
-rm "$OMARCHY_PATH/applications/Disk Usage.desktop"                          # upstream removed, user changed
-echo 'edited' >> "$HOME/.local/share/applications/Disk Usage.desktop"
+rm "$OMARCHY_PATH/config/some app/Disk Usage.conf"                           # upstream removed, user changed
+echo 'edited' >> "$HOME/.config/some app/Disk Usage.conf"
 sed -i 's/^release=1/release=2/' "$TINKERO_SHARE/versions.lock"
 plan=$("$T" --plan)
 assert_contains "$plan" $'update\t.config/hypr/looknfeel.lua' "bump: unchanged by the user and changed upstream is updated"
 assert_contains "$plan" $'moved\t.config/hypr/bindings.lua' "bump: changed by both is a moved default"
 assert_contains "$plan" $'mark-removed\t.config/hypr/hyprland.lua' "bump: deleted by the user is marked"
 assert_contains "$plan" $'delete\t.config/git/config' "bump: removed upstream and unchanged here is deleted"
-assert_contains "$plan" $'orphan\t.local/share/applications/Disk Usage.desktop' "bump: removed upstream and changed here is an orphan"
+assert_contains "$plan" $'orphan\t.config/some app/Disk Usage.conf' "bump: removed upstream and changed here is an orphan"
 out=$("$T" --yes 2>&1)
 assert_eq "$(cat "$HOME/.config/hypr/looknfeel.lua")" "-- looknfeel v2" "bump: updated"
 assert_eq "$(row .config/hypr/looknfeel.lua | cut -f2)" "45.0-2" "bump: the row carries the new release"
@@ -152,12 +150,22 @@ assert_no_path "$HOME/.config/hypr/hyprland.lua" "bump: the deleted file is not 
 assert_eq "$(row .config/hypr/hyprland.lua | cut -f3)" removed-by-user "bump: and its row says so"
 assert_no_path "$HOME/.config/git/config" "bump: the upstream-removed file is deleted"
 assert_eq "$(row .config/git/config)" "" "bump: and its row is dropped"
-assert_eq "$(row '.local/share/applications/Disk Usage.desktop' | cut -f3)" orphaned "bump: the orphan is kept and marked"
+assert_eq "$(row '.config/some app/Disk Usage.conf' | cut -f3)" orphaned "bump: the orphan is kept and marked"
 "$T" --yes >/dev/null 2>&1
 assert_no_path "$HOME/.config/hypr/hyprland.lua" "bump: a further run still does not reseed a removed file"
 assert_contains "$("$T" --plan)" $'skip-removed\t.config/hypr/hyprland.lua' "bump: --plan shows it as removed by the user"
 
+# 6b. What an earlier build seeded in GNOME's sight goes, unless the user changed it
+newhome 22; "$T" --yes >/dev/null 2>&1; apps=$HOME/.local/share/applications; mkdir -p "$apps"
+for f in "$apps/foot.desktop" "$apps/omarchy-agent.desktop" "$HOME/.config/xdg-terminals.list"; do
+  echo "seeded" > "$f"; printf '%s\t%s\t45.0-1\tseeded\n' "${f#"$HOME"/}" "$(sha "$f")" >> "$HOME/.local/state/tinkero/seeded.tsv"
+done
+echo mine >> "$apps/omarchy-agent.desktop"; "$T" --yes >/dev/null 2>&1
+assert_no_path "$apps/foot.desktop" "earlier build: its launcher goes"; assert_no_path "$HOME/.config/xdg-terminals.list" "earlier build: and its terminal list"
+assert_eq "$(cat "$apps/omarchy-agent.desktop")" $'seeded\nmine' "earlier build: a launcher that the user changed stays"
+
 # 7. --reset and --reset-all
+export HOME=$d/home4
 "$ROOT/tests/fixtures/make-payload.sh" "$d/payload" >/dev/null   # restore the fixture sources
 sed -i 's/^release=1/release=2/' "$TINKERO_SHARE/versions.lock"
 "$T" --reset .config/hypr/hyprland.lua >/dev/null
@@ -173,7 +181,7 @@ assert_eq "$rc" 1 "reset: an unknown path fails"
 echo x > "$HOME/.config/hypr/looknfeel.lua"; echo y > "$HOME/.config/omarchy/branding/about.txt"
 "$T" --reset-all >/dev/null
 assert_eq "$(cat "$HOME/.config/hypr/looknfeel.lua")$(cat "$HOME/.config/omarchy/branding/about.txt")" "-- looknfeel v1ASCII mark" "reset-all: every packaged default restored"
-assert_eq "$(grep -c $'^current\t' <<<"$("$T" --plan)")" 11 "reset-all: everything current afterwards"
+assert_eq "$(grep -c $'^current\t' <<<"$("$T" --plan)")" 9 "reset-all: everything current afterwards"
 sed -i 's/^release=2/release=1/' "$TINKERO_SHARE/versions.lock"
 
 # 8. Refusals
@@ -183,25 +191,25 @@ newhome 5; "$T" --yes >/dev/null 2>&1
 echo 'broken line' >> "$HOME/.local/state/tinkero/seeded.tsv"
 out=$("$T" --plan 2>&1) && rc=0 || rc=$?
 assert_eq "$rc" 1 "a malformed seeded.tsv stops the run"
-assert_contains "$out" "seeded.tsv line 13" "and names the line"
+assert_contains "$out" "seeded.tsv line 11" "and names the line"
 
 # 8b. Robustness (review of plan 2E, Task 3)
 # (1) a write failure mid apply_plan does not abort the run or lose already-written rows
 newhome 11
-mkdir -p "$HOME/.local/share"; : > "$HOME/.local/share/applications"
+mkdir -p "$HOME/.config"; : > "$HOME/.config/some app"
 out=$("$T" --yes 2>&1) && rc=0 || rc=$?
 assert_eq "$rc" 1 "robustness: a write failure mid-apply exits 1"
-assert_eq "$(tsv | wc -l)" 9 "robustness: only the files that could not be written are unrecorded"
+assert_eq "$(tsv | wc -l)" 8 "robustness: only the file that could not be written is unrecorded"
 assert_eq "$(row .config/hypr/hyprland.lua | cut -f3)" seeded "robustness: an unaffected file is still recorded"
 assert_contains "$out" "not complete:" "robustness: reported as not complete"
 assert_no_path "$HOME/.local/state/tinkero/release" "robustness: no release file when a file failed to write"
 plan=$("$T" --plan)
 assert_contains "$plan" $'current\t.config/hypr/hyprland.lua' "robustness: an unaffected file is current"
 if grep -q $'conflict\t.config/hypr/hyprland.lua' <<<"$plan"; then not_ok "robustness: the unaffected file is not a conflict"; else ok "robustness: the unaffected file is not a conflict"; fi
-rm "$HOME/.local/share/applications"
+rm "$HOME/.config/some app"
 out=$("$T" --yes 2>&1) && rc=0 || rc=$?
 assert_eq "$rc" 0 "robustness: a further run succeeds once the obstruction is gone"
-assert_eq "$(tsv | wc -l)" 11 "robustness: all eleven rows recorded once the obstruction is gone"
+assert_eq "$(tsv | wc -l)" 9 "robustness: all nine rows recorded once the obstruction is gone"
 
 # (2) a directory at a target path is never written through or deleted
 newhome 12
@@ -209,7 +217,7 @@ mkdir -p "$HOME/.config/hypr/looknfeel.lua"
 "$T" --yes >/dev/null 2>&1 || true
 if [[ -d "$HOME/.config/hypr/looknfeel.lua" ]]; then ok "robustness: the directory at a target path is untouched"; else not_ok "robustness: the directory at a target path is untouched"; fi
 assert_eq "$(find "$HOME/.config/hypr/looknfeel.lua" -mindepth 1 | wc -l)" 0 "robustness: nothing was written into the directory"
-assert_eq "$(tsv | wc -l)" 10 "robustness: the directory's row is not recorded"
+assert_eq "$(tsv | wc -l)" 8 "robustness: the directory's row is not recorded"
 plan=$("$T" --plan) && rc2=0 || rc2=$?
 assert_eq "$rc2" 0 "robustness: --plan still succeeds with a directory at a target path"
 assert_contains "$plan" $'conflict\t.config/hypr/looknfeel.lua' "robustness: the directory is reported as a conflict"
@@ -408,12 +416,12 @@ assert_eq "$(stat -c %a "$HOME/dots/bashrc")" 600 "robustness: the real file's m
 # (5) --remove lists and keeps an orphaned row whose target still exists
 newhome 19
 "$T" --yes >/dev/null 2>&1
-rm "$OMARCHY_PATH/applications/foot.desktop"
-echo edited >> "$HOME/.local/share/applications/foot.desktop"
+rm "$OMARCHY_PATH/config/hypr/looknfeel.lua"
+echo edited >> "$HOME/.config/hypr/looknfeel.lua"
 "$T" --yes >/dev/null 2>&1
 out=$("$T" --remove 2>&1)
-assert_contains "$out" "kept (you changed it): .local/share/applications/foot.desktop" "robustness: an orphaned row is listed"
-assert_file "$HOME/.local/share/applications/foot.desktop" "robustness: and kept"
+assert_contains "$out" "kept (you changed it): .config/hypr/looknfeel.lua" "robustness: an orphaned row is listed"
+assert_file "$HOME/.config/hypr/looknfeel.lua" "robustness: and kept"
 
 # (6) --remove restores a non-empty ~/.bashrc byte for byte (issue #28 comment): seed_bashrc must
 # not leave a blank line behind that --remove's grep -vxF does not know to drop.

@@ -2,7 +2,8 @@
 # Developer entry points. Nothing here needs root, make or rpmbuild.
 #   ./dev check      unit tests (hermetic, no network)
 #   ./dev payload    install the desktop into .cache/payload, as the RPM does (the first time, it
-#                    downloads the pinned wallpapers into .cache/: build/fetch-wallpapers)
+#                    downloads the pinned wallpapers into .cache/: build/fetch-wallpapers). Needs
+#                    python3-fonttools, ImageMagick and desktop-file-utils
 #   ./dev gates      install, then run the CI gates against the real payload
 #   ./dev gates-at DIR   run the CI gates against an unpacked payload (CI: the binary RPM's)
 #   ./dev baseline   install, then rewrite the allowlists from the findings (review the diff!)
@@ -33,5 +34,5 @@ case ${1:-} in
   baseline) install_desktop; mkdir -p "$allow"; TINKERO_GATE_WRITE=1 gates ;;
   spec)     build/render-spec ;;
   clean)    rm -rf .cache tinkero.spec ;;
-  *)        sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *)        sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

@@ -18,7 +18,7 @@ jobs:
     container: fedora:45
     steps:
       - name: Tools
-        run: dnf -y install git-core curl diffutils findutils ShellCheck rpmlint rpm-build rpmdevtools make nodejs python3 python3-fonttools ImageMagick cpio jq lua
+        run: dnf -y install git-core curl diffutils findutils ShellCheck rpmlint rpm-build rpmdevtools make nodejs python3 python3-fonttools ImageMagick desktop-file-utils cpio jq lua
       - uses: actions/checkout@v4
       - name: Trust the workspace
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -31,7 +31,7 @@ jobs:
           tests/run tests/lib.sh tests/test-*.sh tests/fixtures/make-root.sh install.sh tests/fixtures/make-payload.sh
           desktop/bin/omarchy-pkg-add desktop/bin/omarchy-pkg-drop desktop/bin/omarchy-pkg-missing desktop/bin/omarchy-pkg-present
           desktop/bin/omarchy-setup-security-fingerprint desktop/bin/omarchy-remove-security-fingerprint
-          desktop/bin/omarchy-install-ai-cli desktop/bin/omarchy-version
+          desktop/bin/omarchy-install-ai-cli desktop/bin/omarchy-version desktop/bin/omarchy-cmd-set-default-app desktop/bin/omarchy-cmd-editor-mimetypes
           distro/fedora/lib/pkg.sh
           distro/fedora/specs/srpm.sh build/tinkero-copr bin/tinkero-* distro/fedora/bin/*
       - name: Unit tests

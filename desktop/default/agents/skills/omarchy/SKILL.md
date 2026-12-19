@@ -179,7 +179,7 @@ The Tinkero shell (bar, notifications, plugins, idle) is configured in
 | tmux | `~/.config/tmux/tmux.conf` (`omarchy restart tmux`) |
 | Shell aliases and exports | `~/.bashrc` |
 | Desktop environment variables | `~/.config/uwsm/env.d/` (see [`system.md`](system.md)) |
-| Which app opens a file type | `~/.config/mimeapps.list` (see [`apps.md`](apps.md)) |
+| Which app opens a file type | `~/.config/hyprland-mimeapps.list` (see [`apps.md`](apps.md)) |
 
 ## Safe Customization Patterns
 
@@ -261,7 +261,7 @@ When user requests system changes:
 3. **Is it a theme customization?** Follow [`theming.md`](theming.md); overlay or fork into `~/.config/omarchy/themes/`, never edit a stock theme
 4. **Is it automation?** Follow [`hooks.md`](hooks.md); use `omarchy hook install` and the hook `.d` directories
 5. **Is it a package install?** Try `omarchy pkg add <name>`, which knows the packages the desktop itself asks for; for any other, [`host.md`](host.md) says how to use `dnf` and Flatpak
-6. **Is it which app opens something?** Use `omarchy default ...` or `xdg-mime`; see [`apps.md`](apps.md)
+6. **Is it which app opens something?** Use `omarchy default ...` or `omarchy cmd set default app`; see [`apps.md`](apps.md)
 7. **Is it an environment variable?** `~/.bashrc` for terminals, `~/.config/uwsm/env.d/` for the desktop; see [`system.md`](system.md)
 8. **Is it built-in shell/plugin code?** Follow [`shell.md`](shell.md); clone it with `omarchy plugin clone`, never edit the packaged copy
 9. **Unsure if command exists?** Run `omarchy commands` (or `omarchy <group> --help` for one group)
@@ -291,7 +291,7 @@ This skill does not cover developing the desktop itself. Do not use it for editi
 - "Turn on night light" -> `omarchy toggle nightlight` (for a schedule, see `system.md`: hyprsunset must also be started from `autostart.lua`)
 - "Make Firefox my default browser" -> `omarchy default browser firefox` (it must be installed)
 - "Use Kitty instead of foot" -> Install `kitty` (see `host.md`), then `omarchy default terminal kitty`
-- "Open PDFs in another app" -> `xdg-mime default <app>.desktop application/pdf`
+- "Open PDFs in another app" -> `omarchy cmd set default app <app>.desktop application/pdf`
 - "Show a 12-hour clock" -> `omarchy bar set omarchy.clock format "h:mm AP"`
 - "Move the bar to the bottom" -> `omarchy bar position bottom`
 - "Keep my laptop awake" -> `omarchy toggle idle stay-awake`
