@@ -1,7 +1,8 @@
 #!/bin/bash
 
 # Prints the ids of the desktop entries that stay out of the launcher, one a
-# line: the hidden ones, and those meant for other desktops.
+# line: the hidden ones, those meant for other desktops, and those whose
+# TryExec program is not installed.
 
 desktop_names=${1:-}
 
@@ -59,6 +60,7 @@ awk -v desktop_names="$desktop_names" '
     hidden = 0
     only_show_in = ""
     not_show_in = ""
+    try_exec = ""
     if (ERRNO != "") nextfile
   }
 
@@ -81,6 +83,8 @@ awk -v desktop_names="$desktop_names" '
       only_show_in = value
     } else if (key == "NotShowIn") {
       not_show_in = value
+    } else if (key == "TryExec") {
+      try_exec = value
     }
   }
 
@@ -89,6 +93,11 @@ awk -v desktop_names="$desktop_names" '
       if (only_show_in != "" && !desktop_matches(only_show_in)) hidden = 1
       if (not_show_in != "" && desktop_matches(not_show_in)) hidden = 1
       if (hidden) print id
+      else if (try_exec != "") print id "\t" try_exec
     }
   }
-' "${files[@]}" 3< <(printf '%s\n' "${ids[@]}")
+' "${files[@]}" 3< <(printf '%s\n' "${ids[@]}") |
+  while IFS=$'\t' read -r id try_exec; do
+    [[ -n $try_exec ]] && command -v "$try_exec" >/dev/null && continue
+    printf '%s\n' "$id"
+  done

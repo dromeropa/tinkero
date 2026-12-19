@@ -247,8 +247,7 @@ recorder_backends() {
     fi
   done
 
-  # Neither installed: fail the way a missing gpu-screen-recorder always has.
-  $found || echo gpu-screen-recorder
+  $found
 }
 
 # wf-recorder records a single audio device. Map the desktop/mic flags onto one:
@@ -461,6 +460,7 @@ start_screenrecording() {
     rm -f "$filename"
   done
 
+  omarchy-notification-send -u critical "$(omarchy-i18n capture.recordingError)" "$(omarchy-i18n capture.recordingNotStarted)"
   return 1
 }
 
@@ -527,8 +527,7 @@ stop_screenrecording() {
 
     omarchy-notification-send "$(omarchy-i18n capture.recordingSaved)" "$(recording_details "$filename")" \
       -t 10000 "${image_args[@]}" \
-      --action "$(omarchy-i18n capture.recordingOpen)" omaview open \
-      --action "$(omarchy-i18n capture.recordingCut)" omacut \
+      --action "$(omarchy-i18n capture.recordingOpen)" xdg-open \
       --with "$filename"
 
     # The shell loads the preview into memory when the toast appears and never
@@ -603,7 +602,12 @@ finalize_recording() {
   # trim those (it rewinds to the keyframe). Clean recordings stay on the fast stream-copy path.
   local video_codec=(-c:v copy)
   if ffprobe -v error -select_streams v:0 -read_intervals %+0.2 -show_entries packet=flags -of csv=p=0 "$latest" 2>/dev/null | grep -q D; then
-    video_codec=(-c:v libx264 -preset veryfast -crf 20)
+    # Fedora's own ffmpeg has OpenH264 instead of x264.
+    if ffmpeg -hide_banner -encoders 2>/dev/null | grep -w libx264 >/dev/null; then
+      video_codec=(-c:v libx264 -preset veryfast -crf 20)
+    else
+      video_codec=(-c:v libopenh264 -b:v 20M)
+    fi
   fi
 
   # Trim the first frame, normalize audio to -14 LUFS if present, and move the MP4 index to the
@@ -664,6 +668,9 @@ fi
     if screenrecording_active; then
       stop_screenrecording
     elif [[ $STOP_RECORDING == "true" ]]; then
+      exit 1
+    elif ! recorder_backends >/dev/null; then
+      omarchy-notification-send -u critical "$(omarchy-i18n capture.recordingError)" "$(omarchy-i18n capture.notInstalled gpu-screen-recorder)"
       exit 1
     else
       rm -f "$CANCEL_FILE"

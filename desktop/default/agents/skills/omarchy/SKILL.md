@@ -3,18 +3,17 @@ name: omarchy
 description: >
   REQUIRED for end-user customization of an Omarchy desktop, and when editing ANY file in ~/.config/
   (hypr, omarchy, alacritty, foot, kitty, ghostty). Triggers: Hyprland, keybindings, monitors, window
-  rules, gaps, borders, blur, opacity, animations, workspaces, the bar, dock and widgets, themes, fonts,
-  backgrounds, terminal config, default apps (browser, terminal, editor), web apps, installing software,
-  environment variables, keyboard layouts, language, power profiles, night light, idle, lock screen,
-  screenshots, screen recording, reminders, and user-facing omarchy commands. Not for Omarchy source
-  development (`omarchy dev link`). Making a new theme, shell plugin, app, or game follows
-  omarchy-make-theme, omarchy-make-plugin, omarchy-make-app, or omarchy-make-game instead, and
-  reporting a bug or contributing upstream follows omarchy-contribute.
+  rules, gaps, borders, blur, opacity, animations, workspaces, the bar and widgets, themes, fonts,
+  backgrounds, terminal config, default apps (browser, terminal, editor), installing software,
+  environment variables, keyboard layouts, power profiles, night light, idle, lock screen,
+  screenshots, screen recording, reminders, and user-facing omarchy commands. Not for developing the
+  desktop itself. Making a new theme or shell plugin follows omarchy-make-theme or
+  omarchy-make-plugin instead.
 ---
 
 # Omarchy Skill
 
-Manage [Omarchy](https://omarchy.org/) Linux systems - a beautiful, fun, agentic Arch Linux distribution with Hyprland.
+Manage Tinkero, a Hyprland desktop on Fedora Linux, built from [Omarchy](https://omarchy.org/) and using its command names and paths.
 
 This skill is for end-user customization on installed systems.
 It is not for contributing to Omarchy source code.
@@ -24,15 +23,16 @@ It is not for contributing to Omarchy source code.
 Deeper instructions for common areas live next to this file. Read the
 matching guide before starting:
 
+- [`host.md`](host.md) - the Fedora side: packages, updates, passwords, recovery, and what never to edit
 - [`hyprland.md`](hyprland.md) - keybindings, monitors, window look and feel, keyboard and touchpad, window rules
-- [`shell.md`](shell.md) - the Omarchy shell: bar layout, dock, built-in widgets, idle behavior
-- [`theming.md`](theming.md) - switching and tweaking themes, backgrounds, fonts, icons, and the boot screen
-- [`apps.md`](apps.md) - default apps, web app and TUI launchers, installing and removing software
-- [`system.md`](system.md) - environment variables, toggles, language, power, network, audio, security, updates
+- [`shell.md`](shell.md) - the Omarchy shell: bar layout, built-in widgets, idle behavior
+- [`theming.md`](theming.md) - switching and tweaking themes, backgrounds, and fonts
+- [`apps.md`](apps.md) - default apps, terminal app launchers, installing and removing software
+- [`system.md`](system.md) - environment variables, toggles, power, network, audio, security, updates, agents, dictation
 - [`hooks.md`](hooks.md) - automation hooks that run on system events
-- [`capture.md`](capture.md) - screenshots, screen recordings, OCR and QR capture, and file sharing
+- [`capture.md`](capture.md) - screenshots, screen recordings, text capture, and file sharing
 
-Making something new has a skill of its own: `omarchy-make-theme`, `omarchy-make-plugin`, `omarchy-make-app`, and `omarchy-make-game`. Reporting a bug or contributing a fix upstream follows `omarchy-contribute`.
+Making something new has a skill of its own: `omarchy-make-theme` and `omarchy-make-plugin`. Finding out why a program crashed follows `omarchy-diagnose-crash`.
 
 ## Critical Safety Rules
 
@@ -40,18 +40,15 @@ For privileged commands, follow the Privilege Escalation rules below: `sudo` whe
 
 **For end-user customization tasks, NEVER modify anything in `/usr/share/omarchy/`** - but READING is safe and encouraged.
 
-This directory is owned by the omarchy package. Any local changes will be
-overwritten on the next `omarchy update`.
+This directory is owned by the tinkero package. Any local changes will be
+overwritten on the next update.
 
 ```
 /usr/share/omarchy/     # READ-ONLY - NEVER EDIT (reading is OK)
-├── bin/                    # Command source (packaged binaries are on PATH)
 ├── config/                 # Default config templates
 ├── themes/                 # Stock themes
 ├── default/                # System defaults
-├── shell/                  # Omarchy shell source and defaults
-├── migrations/             # Update migrations
-└── install/                # Installation scripts
+└── shell/                  # Omarchy shell source and defaults
 ```
 
 **Reading `/usr/share/omarchy/` is SAFE and useful** - do it freely to:
@@ -70,20 +67,12 @@ If the request is to develop Omarchy itself, this skill is out of scope. Follow 
 ## Privilege Escalation
 
 For an interactive script or command run in a visible terminal, use `sudo` for
-privileged work. Omarchy may grant passwordless `sudo` access to particular
-commands, and the terminal is the appropriate place to request a password
-when one is needed.
+privileged work: the terminal is the appropriate place to request a password.
 
 Use `pkexec` only when the caller cannot interact with a terminal or cannot
 enter a password there, such as a command launched by an agent or a graphical
 background process. Do not replace `sudo` with `pkexec` merely because a
 command changes system state.
-
-The one exception is installing an app Omarchy curates (a coding agent, an
-_Install > CLI_ tool, `gh`, an AI desktop app): use `omarchy-pkg-add-curated`,
-from a terminal or not. Its polkit action is what lets the machine's own
-session install without a password while SSH still asks, which `sudo` can't
-tell apart.
 
 When you run `pkexec` yourself, give the password dialog a reason. Without one, the dialog shows who is asking (when it can tell) and the command, shortened once the command gets long. That tells the person what will run, but not why. Set the reason directly before `pkexec`, in the same shell command, using one array for both:
 
@@ -101,18 +90,18 @@ Omarchy is built on:
 
 | Component | Purpose | Config Location |
 |-----------|---------|-----------------|
-| **Arch Linux** | Base OS | `/etc/`, `~/.config/` |
+| **Fedora Linux** | Base OS | `/etc/`, `~/.config/` |
 | **Hyprland** | Wayland compositor/WM | `~/.config/hypr/` |
-| **Omarchy shell** | Bar, dock, notifications, panels, OSD (Quickshell) | `~/.config/omarchy/shell.json` |
+| **Omarchy shell** | Bar, notifications, panels, OSD (Quickshell) | `~/.config/omarchy/shell.json` |
 | **Launcher/menus** | Quickshell menu | `~/.config/omarchy/extensions/omarchy-menu.jsonc` |
 | **foot** (default), Alacritty, Kitty, Ghostty | Terminals | `~/.config/<terminal>/` |
 | **UWSM** | Session and its environment | `~/.config/uwsm/env.d/` |
 
-The default apps are foot, Google Chrome, Plain (editor), Folio (files), and Omaview (images, video, music); [`apps.md`](apps.md) has the full list and how to change each.
+The terminal is foot and the file manager is Files (Nautilus); the browser and editor are whichever the user has chosen. [`apps.md`](apps.md) says how to change each.
 
 ## Command Discovery
 
-Omarchy ships a single `omarchy` CLI that dispatches to all `omarchy-*` binaries via `omarchy <group> <action>`. Always prefer this form — it is self-documenting and stable. The underlying `omarchy-*` binaries still exist on `PATH` and remain safe to read for source. The one exception is diagnostics: run `omarchy-debug --no-sudo --print` directly. On a package install it lives outside the directory the `omarchy` router searches, so `omarchy debug` can fail there with "Unknown Omarchy command".
+Omarchy ships a single `omarchy` CLI that dispatches to all `omarchy-*` binaries via `omarchy <group> <action>`. Always prefer this form — it is self-documenting and stable. The underlying `omarchy-*` binaries still exist on `PATH` and remain safe to read for source.
 
 ```bash
 # List every documented command and its summary (--all includes hidden commands)
@@ -144,24 +133,22 @@ Run `omarchy --help` for the full list. The most common groups:
 | `omarchy restart` | Restart a service/app | `omarchy restart shell` |
 | `omarchy toggle` | Toggle feature on/off | `omarchy toggle idle` |
 | `omarchy theme` | Theme and background | `omarchy theme set <name>` |
-| `omarchy font` / `icons` | Monospace font, app icon set | `omarchy font set <name>` |
-| `omarchy bar` / `dock` | Bar and dock layout | `omarchy bar position bottom` |
+| `omarchy font` | Monospace font | `omarchy font set <name>` |
+| `omarchy bar` | Bar layout | `omarchy bar position bottom` |
 | `omarchy hyprland` | Windows, monitors, layouts | `omarchy hyprland monitor scaling --monitor DP-1 1.5` |
 | `omarchy display` | Text scaling everywhere | `omarchy display text size 14` |
-| `omarchy device` | Touchpad, touchscreen, keyboard top row | `omarchy device touchpad off` |
+| `omarchy device` | Touchpad, touchscreen | `omarchy device touchpad off` |
 | `omarchy plugin` | Manage/clone shell plugins | `omarchy plugin clone omarchy.clock` |
 | `omarchy hook` | Install automation hooks | `omarchy hook install theme-set <script>` |
-| `omarchy install` / `remove` | Curated software installers | `omarchy install browser firefox` |
-| `omarchy pkg` | Package management | `omarchy pkg add <pkg>` |
-| `omarchy webapp` / `tui` | Launchers for web apps and terminal apps | `omarchy webapp install` |
+| `omarchy install ai cli` | Install a coding agent | `omarchy install ai cli claude` |
+| `omarchy pkg` | Packages the desktop asks for (see [`host.md`](host.md)) | `omarchy pkg add <pkg>` |
 | `omarchy launch` | Launch apps | `omarchy launch browser` |
-| `omarchy capture` | Screenshots, recordings, OCR, QR | `omarchy capture screenshot` |
-| `omarchy language` / `region` | Display language, date and number formats | `omarchy language da` |
+| `omarchy capture` | Screenshots, recordings, OCR | `omarchy capture screenshot` |
 | `omarchy powerprofiles` | Power profile per power source | `omarchy powerprofiles set battery power-saver` |
 | `omarchy setup` | Interactive setup wizards | `omarchy setup security fingerprint` |
-| `omarchy agent` | Coding agents, accounts, local models | `omarchy agent account list` |
+| `omarchy agent` | Coding agents and accounts | `omarchy agent account list` |
 | `omarchy reminder` | Desktop notification reminders | `omarchy reminder 15 "Pickup Jack"` |
-| `omarchy update` / `snapshot` | System updates and snapshots | `omarchy update` |
+| `tinkero-update` | Updates: packages, mise tools, Flatpaks | `tinkero-update` |
 
 ## Configuration Locations
 
@@ -185,10 +172,10 @@ The Omarchy shell (bar, notifications, plugins, idle) is configured in
 | App | Location |
 |-----|----------|
 | btop | `~/.config/btop/btop.conf` |
-| fastfetch | `/etc/fastfetch/config.jsonc` default; `~/.config/fastfetch/config.jsonc` user override |
+| fastfetch | `/usr/share/tinkero/fastfetch/config.jsonc` default (About); `~/.config/fastfetch/config.jsonc` user override |
 | lazygit | `~/.config/lazygit/config.yml` |
 | starship | `~/.config/starship.toml` |
-| git | `~/.config/git/config` (name and email: `omarchy setup git`) |
+| git | `~/.config/git/config` |
 | tmux | `~/.config/tmux/tmux.conf` (`omarchy restart tmux`) |
 | Shell aliases and exports | `~/.bashrc` |
 | Desktop environment variables | `~/.config/uwsm/env.d/` (see [`system.md`](system.md)) |
@@ -234,9 +221,8 @@ omarchy refresh hyprland
 ## System Commands
 
 ```bash
-omarchy update                  # Full system update
-omarchy version                 # Show Omarchy version
-omarchy-debug --no-sudo --print # Debug info (ALWAYS use these flags)
+tinkero-update                  # Full update (asks for a password: run it in a terminal the user can see)
+omarchy version                 # Show Tinkero's version
 omarchy system lock             # Lock screen
 omarchy system shutdown         # Shutdown
 omarchy system reboot           # Reboot
@@ -244,15 +230,15 @@ omarchy system logout           # Log out
 omarchy system firmware         # Reboot into the BIOS/UEFI setup
 ```
 
-**IMPORTANT:** Always run `omarchy-debug` with `--no-sudo --print` flags to avoid interactive sudo prompts that will hang the terminal.
-
 ## Troubleshooting
 
 ```bash
-# Get debug information (ALWAYS use these flags to avoid interactive prompts)
-omarchy-debug --no-sudo --print
+# Look at what the desktop logged since login
+omarchy version
+journalctl --user -b -p warning --no-pager
+hyprctl configerrors
 
-# Reset specific config to defaults
+# Reset specific config to defaults: shell, hyprland, hyprsunset or tmux
 omarchy refresh <app>
 
 # Refresh specific config file
@@ -260,15 +246,11 @@ omarchy refresh <app>
 # eg. `omarchy refresh config hypr/hyprland.lua` will refresh ~/.config/hypr/hyprland.lua
 omarchy refresh config <config-file>
 
-# Reset every Omarchy config in $HOME to defaults (destructive)
-omarchy reinstall configs
-
-# Reinstall all Omarchy packages and reset every config (nuclear option;
-# interactive, needs sudo and a visible terminal, offers a reboot)
-omarchy reinstall
+# Restore every packaged default in $HOME (each changed file is backed up first)
+tinkero-provision --reset-all
 ```
 
-Both reinstalls wipe customizations: confirm with the user before running either.
+Confirm with the user before running `tinkero-provision --reset-all`; `tinkero-provision --plan` shows what an ordinary run would do.
 
 ## Decision Framework
 
@@ -278,7 +260,7 @@ When user requests system changes:
 2. **Is it a config edit?** Edit in `~/.config/`, never `/usr/share/omarchy/`
 3. **Is it a theme customization?** Follow [`theming.md`](theming.md); overlay or fork into `~/.config/omarchy/themes/`, never edit a stock theme
 4. **Is it automation?** Follow [`hooks.md`](hooks.md); use `omarchy hook install` and the hook `.d` directories
-5. **Is it a package install?** Prefer a curated `omarchy install ...` when one exists, else `omarchy pkg add <pkgs...>` (or `omarchy pkg aur add <pkgs...>` for AUR-only packages); see [`apps.md`](apps.md)
+5. **Is it a package install?** Try `omarchy pkg add <name>`, which knows the packages the desktop itself asks for; for any other, [`host.md`](host.md) says how to use `dnf` and Flatpak
 6. **Is it which app opens something?** Use `omarchy default ...` or `xdg-mime`; see [`apps.md`](apps.md)
 7. **Is it an environment variable?** `~/.bashrc` for terminals, `~/.config/uwsm/env.d/` for the desktop; see [`system.md`](system.md)
 8. **Is it built-in shell/plugin code?** Follow [`shell.md`](shell.md); clone it with `omarchy plugin clone`, never edit the packaged copy
@@ -297,10 +279,7 @@ omarchy reminder clear
 
 ## Out of Scope
 
-This skill intentionally does not cover Omarchy source development. Do not use this skill for:
-- Editing files in `/usr/share/omarchy/` (`bin/`, `config/`, `default/`, `shell/`, `themes/`, `migrations/`, etc.)
-- Creating or editing migrations
-- Running `omarchy dev ...` commands
+This skill does not cover developing the desktop itself. Do not use it for editing files in `/usr/share/omarchy/` (`config/`, `default/`, `shell/`, `themes/`, etc.).
 
 ## Example Requests
 
@@ -310,10 +289,9 @@ This skill intentionally does not cover Omarchy source development. Do not use t
 - "Make the window gaps smaller" -> Edit `~/.config/hypr/looknfeel.lua` (`omarchy hyprland window gaps toggle` turns them off entirely)
 - "Make windows square" -> `omarchy hyprland corners sharp`
 - "Turn on night light" -> `omarchy toggle nightlight` (for a schedule, see `system.md`: hyprsunset must also be started from `autostart.lua`)
-- "Make Firefox my default browser" -> `omarchy default browser firefox` (installs it first if it's missing)
-- "Use Ghostty instead of foot" -> `omarchy install terminal ghostty` (installs it and makes it the default)
+- "Make Firefox my default browser" -> `omarchy default browser firefox` (it must be installed)
+- "Use Kitty instead of foot" -> Install `kitty` (see `host.md`), then `omarchy default terminal kitty`
 - "Open PDFs in another app" -> `xdg-mime default <app>.desktop application/pdf`
-- "Add YouTube as an app" -> `omarchy webapp install "YouTube" https://youtube.com <icon-url>`
 - "Show a 12-hour clock" -> `omarchy bar set omarchy.clock format "h:mm AP"`
 - "Move the bar to the bottom" -> `omarchy bar position bottom`
 - "Keep my laptop awake" -> `omarchy toggle idle stay-awake`
@@ -329,4 +307,3 @@ This skill intentionally does not cover Omarchy source development. Do not use t
 - "Lock after ten minutes" -> Set `idle.lock` to `600` in `~/.config/omarchy/shell.json`
 - "Reset shell/bar to defaults" -> `omarchy refresh shell`
 - "Record my screen" -> `omarchy screenrecord --fullscreen`, then `omarchy screenrecord --stop-recording` (see `capture.md`)
-- "Report this bug to Omarchy" -> Follow the omarchy-contribute skill

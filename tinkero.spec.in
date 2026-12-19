@@ -27,6 +27,14 @@ Requires:       polkit pipewire wireplumber pipewire-pulseaudio pamixer brightne
 Requires:       ppd-service bluez bluez-tools NetworkManager udiskie socat inotify-tools jq gum git-core fcitx5 diffutils fastfetch
 Requires:       foot xdg-terminal-exec tmux herdr mise
 Requires:       grim slurp wl-clipboard wtype omasnap hyprland-preview-share-picker
+# Screen recording, text recognition, transcoding and the pictures the shell reads. ffmpeg is
+# named by its path: Fedora's ffmpeg-free and RPM Fusion's ffmpeg both have it.
+Requires:       gpu-screen-recorder v4l-utils /usr/bin/ffmpeg tesseract tesseract-langpack-eng ImageMagick file
+# Programs that the keys, the panels and the commands run. Workstation has most of them today.
+Requires:       nautilus vim-minimal ripgrep pulseaudio-utils pipewire-utils upower iw iproute iputils hostname
+Requires:       dbus-tools libxkbcommon-utils dconf libsecret procps-ng gawk python3 python3-gobject-base
+# The brightness of an external display; without it only that does nothing.
+Recommends:     ddcutil
 # xdg-utils: omarchy-launch-browser resolves the default browser with xdg-settings (issue #51);
 # Workstation does not pull it in.
 Requires:       xdg-utils

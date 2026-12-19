@@ -1,6 +1,6 @@
 # Changes require a restart to take effect.
 
-# Install other terminals via Install > Terminal
+# Choose another installed terminal in Setup > Defaults > Terminal
 export TERMINAL=xdg-terminal-exec
 
 # BROWSER is intentionally not exported here: session-wide, it makes xdg-settings

@@ -160,7 +160,6 @@ collect_sources() {
     add_source "$data_home/applications/$(basename "$f")" "$f"
   done
   render_xcompose
-  add_source "$state_home/omarchy/preinstalls-removed" /dev/null   # closes upstream's preinstalled-bindings gate
 }
 
 # --- plan and apply --------------------------------------------------------------------------
@@ -406,7 +405,7 @@ first_session_notices() {
   fi
   if [[ ! -f $state/done/agent-invite ]]; then
     if [[ -z $(omarchy-default-agent 2>/dev/null || true) ]]; then
-      omarchy-notification-send -u critical "Set your default agent" "Let your favorite agent help with Tinkero." --exec omarchy menu summon setup.default.agent && mark agent-invite
+      omarchy-notification-send -u critical "Set your default agent" "Let your favorite agent help with Tinkero." --exec omarchy-shell omarchy.agents open && mark agent-invite
     else
       mark agent-invite
     fi

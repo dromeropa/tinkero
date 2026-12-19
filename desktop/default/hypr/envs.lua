@@ -11,7 +11,9 @@ hl.env("HYPRCURSOR_SIZE", "24")
 -- Force all apps to use Wayland.
 hl.env("GDK_BACKEND", "wayland,x11,*")
 hl.env("QT_QPA_PLATFORM", "wayland;xcb")
-hl.env("QT_QPA_PLATFORMTHEME", "qtengine")
+-- Qt ships this theme. It follows the portal's light or dark, but not its icons.
+hl.env("QT_QPA_PLATFORMTHEME", "xdgdesktopportal")
+hl.env("QT_QPA_SYSTEM_ICON_THEME", "Adwaita")
 hl.env("MOZ_ENABLE_WAYLAND", "1")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "wayland")
 hl.env("OZONE_PLATFORM", "wayland")

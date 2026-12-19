@@ -1,0 +1,49 @@
+# Keyboard layouts as label, XKB layout and variant (- is none), from install/provisioning/setup-form.sh of Omarchy v4.6.1.
+English (US)	us	-
+English (UK)	gb	-
+English (US, Dvorak)	us	dvorak
+English (US, Colemak)	us	colemak
+Belarusian	by	-
+Belgian	be	-
+Bulgarian	bg	phonetic
+Croatian	hr	-
+Czech	cz	qwerty
+Danish	dk	-
+Dutch	nl	-
+Estonian	ee	-
+Finnish	fi	-
+French	fr	-
+French (Canada)	ca	-
+French (Switzerland)	ch	fr
+Georgian	ge	-
+German	de	-
+German (Switzerland)	ch	-
+Greek	gr	-
+Hebrew	il	-
+Hungarian	hu	-
+Icelandic	is	-
+Irish	ie	-
+Italian	it	-
+Japanese	jp	-
+Kazakh	kz	-
+Korean	kr	kr104
+Kyrgyz	kg	-
+Lao	la	-
+Latvian	lv	apostrophe
+Lithuanian	lt	-
+Macedonian	mk	-
+Norwegian	no	-
+Polish	pl	-
+Portuguese	pt	-
+Portuguese (Brazil)	br	-
+Romanian	ro	-
+Russian	ru	-
+Serbian	rs	latin
+Slovak	sk	-
+Slovenian	si	-
+Spanish	es	-
+Spanish (Latin American)	latam	-
+Swedish	se	-
+Tajik	tj	-
+Turkish	tr	-
+Ukrainian	ua	-

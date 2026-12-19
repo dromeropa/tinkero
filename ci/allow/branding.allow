@@ -6,7 +6,5 @@ usr/share/omarchy/default/hypr/apps/system.lua
 usr/share/omarchy/default/hypr/bindings/utilities.lua
 usr/share/omarchy/default/i18n/en/cli.json
 usr/share/omarchy/default/i18n/en/keybindings.json
-usr/share/omarchy/default/i18n/en/menu.json
 usr/share/omarchy/default/i18n/en/shell.json
-usr/share/omarchy/default/omarchy/omarchy-menu.jsonc
 usr/share/omarchy/shell/services/PluginRegistry.qml

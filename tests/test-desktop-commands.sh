@@ -140,6 +140,7 @@ assert_eq "$readers" "agy claude codex copilot cursor grok muse opencode qwen " 
 backends=$(sed -nE 's/^if \[\[ \$backend != "([a-z]+)" \]\].*/\1/p' "$R/omarchy-default-dictation")
 assert_eq "$backends" "voxtype" "dictation: voxtype is the only backend"
 assert_file "$R/omarchy-dictation-voxtype" "dictation: and it has its command"
+assert_eq "$(cat "$D/config/omarchy/defaults/dictation")" "$backends" "dictation: and it is the one a new home starts with"
 verbs=$(sed -nE 's/^# omarchy:args=<([a-z|]+)>.*/\1/p' "$R/omarchy-menu-plugin")
 assert_contains "$verbs" "enable" "plugins: the menu's verbs are read"
 for v in ${verbs//|/ }; do assert_file "$R/omarchy-plugin-$v" "plugins: $v has its command"; done
@@ -269,7 +270,9 @@ omarchy-hyprland-workspace-layout-default scrolling >/dev/null 2>&1; rc=$?
 assert_eq "$rc:$(cd "$HOME/$saved" && echo *)" "1:2.lua" "layout default: without Hyprland's answer nothing changes"
 mv "$d/hyprctl" "$d/bin/hyprctl"; rm "$d/bin/omarchy-notification-send"
 assert_eq "$(grep -rliE 'special:minimized|window-minimize|Minimize window|shift_caps_compose' "$D" --exclude-dir=shell | paste -sd' ')" "" "nothing names the minimize command, its workspace or upstream's own XKB option"
-assert_contains "$(code "$D/default/hypr/input.lua")" 'local kb_options = "compose:caps"' "input: Caps Lock is the compose key, which stock XKB knows"
+assert_contains "$(code "$D/default/hypr/input.lua")" 'local kb_options = "compose:rctrl"' "input: Right Ctrl is the compose key, which stock XKB knows"
+assert_contains "$(cat "$D/config/hypr/input.lua")" 'kb_options = "compose:rctrl,grp:alts_toggle"' "input: and in the example that a person edits"
+assert_eq "$(grep -rliE 'compose:caps|compose:.*caps|caps ?lock.*compose|compose.*caps ?lock' "$D" --exclude-dir=shell | paste -sd' ')" "" "input: nothing makes Caps Lock the compose key or says that it is"
 
 # --- locking, time, keys, files, portal
 newhome; printf '#!/bin/bash\necho lock >> "$LOG"\n' > "$d/bin/omarchy-system-lock"; printf '#!/bin/bash\nexit 0\n' > "$d/bin/omarchy-hw-laptop-closed"; printf '#!/bin/bash\nexit 1\n' > "$d/bin/omarchy-hw-external-monitors"
@@ -304,6 +307,51 @@ newhome; BROWSER_RC=1 timeout 20 omarchy-network-captive-portal http://portal.te
 assert_eq "$rc" 1 "captive portal: without a browser it stops"
 rm "$d/bin/omarchy-launch-browser"
 for f in "$R"/omarchy-brightness-display "$D"/default/hypr/wide-gamut.lua; do [[ ! -f $f ]] || lacks "$(code "$f")" "apple" "no Apple hardware in ${f##*/}"; done
+# --- capture and transcode: what cannot be done is said on the screen, for no terminal is open
+stub omarchy-notification-send; stub hyprpicker; stub slurp 'echo "1,1 5x5"'; stub wl-copy 'cat > "$HOME/copied"'; stub omarchy-shell; stub omarchy-capture-region 'echo "1,1 5x5"'; stub grim
+newhome; omarchy-capture-text >/dev/null 2>&1; rc=$?
+assert_eq "$rc" 1 "capture text, no tesseract: fails"
+assert_contains "$(cat "$LOG")" "omarchy-notification-send -u critical" "capture text, no tesseract: notifies"
+assert_contains "$(cat "$LOG")" "tesseract" "capture text, no tesseract: names it"
+lacks "$(cat "$LOG")" "slurp" "capture text, no tesseract: before a region is picked"
+stub tesseract 'exit 1'; newhome; omarchy-capture-text >/dev/null 2>&1; rc=$?
+assert_eq "$rc" 1 "capture text, tesseract fails: fails"; assert_contains "$(cat "$LOG")" "omarchy-notification-send -u critical" "capture text, tesseract fails: notifies"
+stub tesseract; newhome; omarchy-capture-text >/dev/null 2>&1
+assert_contains "$(cat "$LOG")" "No text found" "capture text: says that there is no text"
+stub tesseract 'echo hello'; newhome; omarchy-capture-text >/dev/null 2>&1; rc=$?
+assert_eq "$rc:$(cat "$HOME/copied" 2>/dev/null)" "0:hello" "capture text: copies the text"
+newhome; mkdir -p "$HOME/Videos"; omarchy-capture-screenrecording >/dev/null 2>&1; rc=$?
+assert_eq "$rc" 1 "screen recording, no recorder: fails"
+assert_contains "$(cat "$LOG")" "omarchy-notification-send -u critical" "screen recording, no recorder: notifies"
+assert_contains "$(cat "$LOG")" "gpu-screen-recorder" "screen recording, no recorder: names it"
+lacks "$(cat "$LOG")" "omarchy-capture-region" "screen recording, no recorder: before a region is picked"
+stub gpu-screen-recorder 'exit 1'; newhome; mkdir -p "$HOME/Videos"; omarchy-capture-screenrecording >/dev/null 2>&1
+assert_contains "$(cat "$LOG")" "omarchy-notification-send -u critical" "screen recording, the recorder ends at once: notifies"
+stub omarchy-capture-region 'exit 1'; newhome; mkdir -p "$HOME/Videos"; omarchy-capture-screenrecording >/dev/null 2>&1
+lacks "$(cat "$LOG")" "omarchy-notification-send" "screen recording, no region picked: says nothing"
+# Fedora's ffmpeg-free has no x264 or x265
+stub file 'case $* in *.png) echo image/png ;; *) echo video/mp4 ;; esac'
+stub ffmpeg '[[ $* == *-encoders* ]] && printf " V....D %s  x\n" $ENCODERS; exit "${FFMPEG_RC:-0}"'
+transcode() { newhome; : > "$HOME/a.mov"; : > "$HOME/a.png"; omarchy-transcode "$@" >/dev/null 2>&1; rc=$?; }
+export ENCODERS="libopenh264 aac"; newhome
+for r in 4k 1080p 720p; do
+  transcode "$d/home/a.mov" mp4 $r
+  assert_eq "$rc" 0 "transcode $r: succeeds"; assert_contains "$(grep ' -i ' "$LOG")" "-c:v libopenh264" "transcode $r: H.264 from Fedora's encoder"
+done
+export ENCODERS="libopenh264 libx264 libx265"
+transcode "$d/home/a.mov" mp4 4k; assert_contains "$(cat "$LOG")" "-c:v libx265" "transcode 4k: x265 where ffmpeg has it"
+transcode "$d/home/a.mov" mp4 1080p; assert_contains "$(cat "$LOG")" "-c:v libx264" "transcode 1080p: x264 where ffmpeg has it"
+export FFMPEG_RC=1; transcode "$d/home/a.mov" mp4 720p; unset FFMPEG_RC
+if [[ $rc != 0 ]]; then ok "transcode: fails when ffmpeg does"; else not_ok "transcode: fails when ffmpeg does"; fi
+assert_contains "$(cat "$LOG")" "omarchy-notification-send -u critical" "transcode, ffmpeg fails: notifies"
+lacks "$(cat "$LOG")" "Saved and copied" "transcode, ffmpeg fails: does not say that it is saved"
+stub magick 'exit 1'; transcode "$d/home/a.png" jpg low; assert_contains "$(cat "$LOG")" "omarchy-notification-send -u critical" "transcode, magick fails: notifies"
+unset ENCODERS; stub magick; rm "$d/bin"/{omarchy-*,hyprpicker,slurp,wl-copy,grim,tesseract,gpu-screen-recorder,file,ffmpeg}
+# --- Qt: its own portal theme, which every Qt has, with the icons that GTK uses
+env_lua=$(code "$D/default/hypr/envs.lua")
+assert_contains "$env_lua" 'hl.env("QT_QPA_PLATFORMTHEME", "xdgdesktopportal")' "Qt follows the portal's light or dark"
+assert_contains "$env_lua" 'hl.env("QT_QPA_SYSTEM_ICON_THEME", "Adwaita")' "Qt uses Adwaita's icons"
+assert_eq "$(grep -rlE 'qtengine|omarchy-theme-set-qt' "$D" | paste -sd' ')" "" "nothing names the Qt theme that Fedora does not have"
 assert_no_path "$D/etc/mise/conf.d/omarchy-tools.toml" "mise: only the file that ships is held"
 
 rm -rf "$d"; finish

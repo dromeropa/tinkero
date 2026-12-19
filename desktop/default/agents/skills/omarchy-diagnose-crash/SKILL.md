@@ -6,7 +6,6 @@ description: >
   why an application crashed or disappeared, or when a "Process crashed:" desktop
   notification is acted on. Triggers: crash, segfault, SIGSEGV, SIGABRT, core dump,
   coredumpctl, "why did X crash", "X keeps crashing", backtrace symbolization.
-  Reporting a confirmed Omarchy bug upstream follows the omarchy-contribute skill.
 ---
 
 # Diagnosing a Crash
@@ -38,7 +37,9 @@ The crash timestamp is the most underused piece of evidence. Compare it against:
 - **The journal** around that moment, for related warnings from the same or
   neighbouring processes.
 - **Recent package updates.** A crash that starts right after an update points at
-  the update.
+  the update. `rpm -qf <executable>` names the package that owns the program,
+  `rpm -q --last <package>` says when it was installed, and `dnf history list`
+  shows the transactions. For a Flatpak, `flatpak history` does.
 
 ## Read the whole core, not just frame 0
 
@@ -53,13 +54,14 @@ that it is actually implicated.
 
 ## Symbolize when you can
 
-This is Arch, which runs a public debuginfod server:
+This is Fedora, which runs a public debuginfod server. `gdb` may have to be
+installed first (see `host.md` in the omarchy skill); ask the user before adding it:
 
 ```bash
 core=$(mktemp -t crash-XXXXXX.core)
 trap 'rm -f "$core"' EXIT
 coredumpctl dump <pid> --output="$core"
-DEBUGINFOD_URLS="https://debuginfod.archlinux.org" \
+DEBUGINFOD_URLS="https://debuginfod.fedoraproject.org/" \
   gdb -q <executable> "$core" \
   -batch -ex 'set debuginfod enabled on' -ex 'bt'
 ```
@@ -120,10 +122,9 @@ None of this fixes anything, and a mute offered in place of a fix that was withi
 reach is the wrong answer. For every program rather than one, the switch is
 _Trigger > Toggle > Crash Capture_.
 
-## If it is an Omarchy bug
+## If it is the desktop's own bug
 
-Most application crashes are upstream bugs in those applications, not Omarchy's
-doing. In the minority of cases where the cause really does sit within Omarchy's
-sphere of control, follow the omarchy-contribute skill
-(`$OMARCHY_PATH/default/agents/skills/omarchy-contribute/SKILL.md`) before
-offering to file anything.
+Most application crashes are bugs in those applications, not the desktop's
+doing. Where the cause really does sit in Tinkero's own files
+(`/usr/share/omarchy`, `/usr/share/tinkero`), say which file and why, and leave
+reporting it to the user.

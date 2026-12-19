@@ -39,18 +39,18 @@ report.
 
 ```bash
 omarchy capture text    # Select a region; extracted text goes to the clipboard
-omarchy capture qr      # Select a QR code; its contents go to the clipboard
 ```
+
+It reads English with `tesseract`. For another language, install its `tesseract-langpack-*` package as [`host.md`](host.md) describes and name it in `OMARCHY_OCR_LANGS`, for example `eng+deu`.
 
 ## Sharing Files
 
+These need LocalSend (`localsend` on the PATH), which Tinkero does not install:
+
 ```bash
-omarchy share clipboard               # Share the clipboard via LocalSend
+omarchy share clipboard               # Share the clipboard with nearby devices
 omarchy share file <path...>          # Share files with nearby devices
 omarchy share folder <path>           # Share a folder
-
-omarchy tailscale send <machine> [file...]    # Taildrop to a tailnet machine (picker without files)
-omarchy tailscale receive [--once] [directory]  # Save incoming Taildrop files
 ```
 
 Shrink large captures before sharing them:

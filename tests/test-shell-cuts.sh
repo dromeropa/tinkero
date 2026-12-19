@@ -140,10 +140,18 @@ apps=$HOME/.local/share/applications; mkdir -p "$apps"
 printf '[Desktop Entry]\nName=A\n' > "$apps/shown.desktop"; printf '[Desktop Entry]\nNoDisplay=true\n' > "$apps/hidden one.desktop"
 printf '[Desktop Entry]\nOnlyShowIn=KDE;\n' > "$apps/kde.desktop"; printf '[Desktop Entry]\nOnlyShowIn=KDE;Hyprland;\nX-Omarchy-Dock-Click=new\n' > "$apps/both.desktop"
 printf '[Desktop Entry]\nNotShowIn=Hyprland;\n[Desktop Action x]\nNoDisplay=true\n' > "$apps/not.desktop"
-assert_eq "$(XDG_DATA_DIRS=$d/none "$S/services/desktop-entries.sh" Hyprland:omarchy | sort | paste -sd,)" "hidden one,kde,not" "apps: the hidden entries, by id and nothing else"
+printf '[Desktop Entry]\nTryExec=not-installed-here\n' > "$apps/gone.desktop"; printf '[Desktop Entry]\nTryExec=bash\n' > "$apps/tried.desktop"
+assert_eq "$(XDG_DATA_DIRS=$d/none "$S/services/desktop-entries.sh" Hyprland:omarchy | sort | paste -sd,)" "gone,hidden one,kde,not" "apps: the hidden entries, by id and nothing else"
 lacks "$(cat "$S/services/AppLibrary.qml" "$S/services/desktop-entries.sh")" '[dD]ock|[vV]ersion' "apps: no dock clicks or package versions"
 
 if ! command -v node >/dev/null; then ok "skipped: node is not installed"; rm -rf "$d"; finish; exit; fi
+# the icons Tinkero's launchers name are in AdwaitaLegacy, in a folder of its own
+i=$d/icons-data/icons; mkdir -p "$i"/AdwaitaLegacy/{16x16,48x48}/legacy "$i/hicolor/48x48/actions"
+touch "$i"/AdwaitaLegacy/{16x16,48x48}/legacy/web-browser.png "$i/hicolor/48x48/actions/zoom.png"
+scan=$(node -e 'const f=require("fs").readFileSync(process.argv[1],"utf8").match(/  function iconIndexScanCommand\(\) \{[^]*?\n  \}\n/)[0]; console.log(eval("("+f+")")())' "$S/services/AppLibrary.qml")
+found=$(XDG_DATA_DIRS=$d/icons-data bash -c "$scan")
+assert_contains "$found" "AdwaitaLegacy/48x48/legacy/web-browser.png" "icons: the largest of Adwaita's older icons is found"
+lacks "$found" "zoom" "icons: and an action icon is still not"
 
 # --- backgrounds: what the desktop shows for the link, run as the panel runs it
 # resolve TARGET [BACKGROUND...]: the answer for a link at TARGET and a theme with these

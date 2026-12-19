@@ -28,8 +28,7 @@ pkg_installed() {
 pkg_unmapped_notice() {
   cat >&2 <<EOF
 Tinkero: no Fedora package is mapped for '$1'.
-Install it by hand ('dnf search $1' or 'flatpak search $1'), and if that works,
-add a row for it to $TINKERO_PKGMAP so the menu and the agent know about it.
+Install it by hand: look for it with 'dnf search $1' or 'flatpak search $1'.
 EOF
 }
 

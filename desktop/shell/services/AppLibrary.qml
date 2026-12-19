@@ -195,6 +195,8 @@ Item {
     // and the generic application-x-executable fallback PNG lives under
     // mimetypes (where Qt's Adwaita lookup otherwise picks the 16x16 PNG, and
     // Adwaita's scalable SVG uses nested clipPaths that QtSvg misrenders).
+    // AdwaitaLegacy keeps the generic program icons (utilities-terminal,
+    // web-browser) in a folder named legacy.
     // Deduplicating in awk keeps SVG ahead of PNG, preserves XDG directory
     // precedence, prefers Adwaita/AdwaitaLegacy/hicolor over unrelated themes
     // within a directory, picks the largest PNG size, and avoids streaming
@@ -205,7 +207,7 @@ Item {
       'for d in "${xdg_dirs[@]}"; do [[ -n $d ]] && dirs+=("$d/icons"); done;',
       '{',
       '  for base in "${dirs[@]}"; do',
-      '    [[ -d $base ]] && find "$base" \\( \\( -path "*/apps/*" -o -path "*/devices/*" \\) \\( -name "*.svg" -o -name "*.png" \\) -o \\( -path "*/mimetypes/*" -name "application-x-executable.png" \\) \\) 2>/dev/null;',
+      '    [[ -d $base ]] && find "$base" \\( \\( -path "*/apps/*" -o -path "*/devices/*" -o -path "*/AdwaitaLegacy/*/legacy/*" \\) \\( -name "*.svg" -o -name "*.png" \\) -o \\( -path "*/mimetypes/*" -name "application-x-executable.png" \\) \\) 2>/dev/null;',
       '    echo;',
       '  done;',
       '  find /usr/share/pixmaps -maxdepth 1 \\( -name "*.svg" -o -name "*.png" \\) 2>/dev/null;',
