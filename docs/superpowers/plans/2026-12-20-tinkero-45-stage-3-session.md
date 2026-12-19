@@ -255,7 +255,7 @@ Task 2, other choices:
 - `--remove` also deletes the theme Tinkero rendered, which it used to name as kept, unless a kept settings file includes it.
 - The glassy block leaves `gtk.css` in one move. A restart in the VM cut the old two-step edit short and left a line end too many in the user's file.
 - herdr's hooks, which installing an agent writes into that agent's own settings, stay shared: the README names them. Each one put in is noted, unless it was there before, and `--remove` takes those out with `herdr integration uninstall`. What that leaves (empty settings files it made, and Codex's switch for hooks) is in the README. Qwen Code is no longer asked for: herdr has no integration for it.
-- The power profile commands and the menu ask the service over D-Bus. Stock Fedora's `tuned-ppd` has no `powerprofilesctl`, so they did nothing there. When no service answers, the menu, the power panel and the commands say so.
+- The power profile commands and the rows they give the menu ask the service over D-Bus. Stock Fedora's `tuned-ppd` has no `powerprofilesctl`, so they did nothing there. When no service answers, the menu, the power panel and the commands say so.
 - Of `gtk.css` only Tinkero's own marker and import lines go, wherever they stand, never a range of lines. An empty file of the user's stays.
 - A reminder still shows after a logout, in GNOME: stopping the timers would lose it without a word. Its title is looked up when it is set, because GNOME's side cannot. As before, a restart loses reminders, and so does a logout with no login soon after it, when the user's services end.
 - The D-Bus file for Fcitx, which a hand-run `omarchy-input-method configure` put into the home folder, is cut.

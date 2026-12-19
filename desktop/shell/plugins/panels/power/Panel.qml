@@ -983,7 +983,7 @@ Panel {
 
           Text {
             visible: root.profiles.length === 0 && root.profilesAsked
-            text: Commons.I18n.t("menu.powerProfilesUnavailable")
+            text: Commons.I18n.t("power.noProfileService")
             color: root.bar.foreground
             font.family: root.bar.fontFamily
             font.pixelSize: Style.font.bodySmall

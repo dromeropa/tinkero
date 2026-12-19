@@ -236,7 +236,7 @@
   "menu.powerProfileBalanced": "balanced",
   "menu.powerProfilePerformance": "performance",
   "menu.powerProfilePowerSaver": "power-saver",
-  "menu.powerProfilesUnavailable": "No power profile service answers",
+  "menu.powerProfilesUnavailable": "Not available",
   "menu.selectPrompt": "Select",
   "menu.selectedCount": {
     "one": "%1 selected",
@@ -377,6 +377,7 @@
   "power.lastSleep": "Last sleep",
   "power.onBattery": "On battery",
   "power.powerProfile": "POWER PROFILE",
+  "power.noProfileService": "No power profile service answers",
   "power.profileBalanced": "Balanced",
   "power.profilePerformance": "Performance",
   "power.profilePowerSaver": "Power-saver",

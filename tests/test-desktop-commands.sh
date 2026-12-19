@@ -534,7 +534,8 @@ assert_eq "$(cd "$D" && grep -rl powerprofilesctl bin shell default | paste -sd'
 newhome; rm "$POWER"; for c in "list" "set ac balanced" "set autodetect unavailable"; do read -ra a <<<"$c"; out=$("omarchy-powerprofiles-${a[0]}" "${a[@]:1}" 2>&1); rc=$?; assert_eq "$rc" 1 "power: no service, '$c' fails"; assert_contains "$out" "No power profile service answers" "power: and says why"; done
 assert_contains "$(cat "$LOG")" "Notify" "power: to who chose in the menu too, with a notification"
 omarchy-powerprofiles-init >/dev/null 2>&1; assert_eq "$?" 0 "power: no service is no failed unit"
-for f in plugins/menu/Menu.qml plugins/panels/power/Panel.qml; do assert_contains "$(cat "$D/shell/$f")" 'I18n.t("menu.powerProfilesUnavailable")' "power: ${f##*/} says it as well"; done
+assert_contains "$(cat "$D/shell/plugins/menu/Menu.qml")" 'I18n.t("menu.powerProfilesUnavailable")' "power: the menu says it as well"
+assert_contains "$(cat "$D/shell/plugins/panels/power/Panel.qml")" 'I18n.t("power.noProfileService")' "power: and the panel"
 echo power-saver > "$POWER"; newhome; power set ac balanced >/dev/null
 power init >/dev/null; echo performance > "$POWER"; assert_eq "$(power set restore)" performance "power: a profile set since then, in GNOME after a power cut, stays"
 
