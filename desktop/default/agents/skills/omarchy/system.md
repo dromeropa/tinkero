@@ -7,6 +7,7 @@ Read this before setting environment variables or changing idle, power, network,
 - Shell aliases, functions, and exports for terminals go in `~/.bashrc`. Updates never overwrite it.
 - Variables the whole desktop should see go in a file in `~/.config/uwsm/env.d/` (e.g. `~/.config/uwsm/env.d/20-mine`, with `export NAME=value` lines). They take effect at the next login. These files run before the desktop starts, so a shell error in one sends the user back to the login screen: keep the syntax plain, and tell the user that moving the file out of `env.d` undoes it.
 - Tinkero's own session defaults (`TERMINAL=xdg-terminal-exec`, `EDITOR="omarchy-launch-editor --inline"`, and so on) are in `$OMARCHY_PATH/default/uwsm/default`; override them in `~/.config/uwsm/env.d/`.
+- A file there that replaces `XDG_DATA_DIRS` drops Tinkero's launchers and default terminal from the session. Put a folder in front of it instead: `export XDG_DATA_DIRS="/my/folder:$XDG_DATA_DIRS"`.
 
 ## Toggles
 

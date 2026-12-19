@@ -160,9 +160,24 @@ done
 mkdir "$list"; out=$(PATH=$PATH:$d/apps omarchy-default-browser firefox 2>&1); rc=$?
 assert_eq "$rc:$(find "$HOME" -type f)" "1:" "default browser: fails when the list cannot be written, and leaves nothing behind"
 lacks "$(cat "$LOG")" "now the default" "default browser: and does not say it is set"
+told() { assert_contains "$(cat "$LOG")" "$1 could not be made the default" "default $2: and a notification says so, for the menu shows no output"; assert_contains "$(cat "$LOG")" "$3" "default $2: with the reason"; lacks "$(cat "$LOG")" "now the default" "default $2: and nothing says it is set"; }
+told Firefox browser "$list is not a file"; : > "$LOG"
 out=$(PATH=$PATH:$d/apps omarchy-default-editor helix 2>&1); rc=$?
 assert_eq "$rc:$(find "$HOME" -type f)" "1:" "default editor: the same"
-rmdir "$list"; rm -r "$HOME/.config"; : > "$HOME/.config"; omarchy-cmd-set-default-app a.desktop text/plain 2>/dev/null; rc=$?
+told Helix editor "$list is not a file"
+rmdir "$list"; mkdir -p "$HOME/.local/state/omarchy/defaults/editor"; : > "$LOG"; PATH=$PATH:$d/apps omarchy-default-editor helix >/dev/null 2>&1; rc=$?
+assert_eq "$rc" 1 "default editor: fails when the choice cannot be recorded"; told Helix editor "defaults/editor"
+# a list that may not be changed is left alone, and the message names it, not a temporary file
+printf '[Default Applications]\ntext/plain=old.desktop\n' > "$list"; cp "$list" "$d/before"
+stub mktemp 'echo "mktemp: failed to create file via template ${*: -1}: Read-only file system" >&2; exit 1'
+out=$(omarchy-cmd-set-default-app a.desktop text/plain 2>&1); rc=$?; rm "$d/bin/mktemp"
+assert_eq "$rc:$out" "1:omarchy-cmd-set-default-app: cannot write $list" "set-default-app: a folder that is read-only"
+assert_eq "$(cat "$list")" "$(cat "$d/before")" "set-default-app: and the list is as it was"
+if ((EUID)); then
+  chmod 444 "$list"; out=$(omarchy-cmd-set-default-app a.desktop text/plain 2>&1); rc=$?
+  assert_eq "$rc:$out:$(cat "$list")" "1:omarchy-cmd-set-default-app: cannot write $list:$(cat "$d/before")" "set-default-app: a read-only list"
+else ok "set-default-app: a read-only list: skipped, root may write it"; fi
+rm -rf "$list" "$HOME/.local/state"; rm -r "$HOME/.config"; : > "$HOME/.config"; omarchy-cmd-set-default-app a.desktop text/plain 2>/dev/null; rc=$?
 assert_eq "$rc:$(find "$HOME" -type f)" "1:$HOME/.config" "set-default-app: fails when there can be no folder for the list"
 
 newhome; cfg=$HOME/.config; PATH=$PATH:$d/apps omarchy-default-terminal kitty >/dev/null 2>&1
@@ -175,6 +190,21 @@ assert_eq "$(tail -n 4 "$cfg/hyprland-xdg-terminals.list")" $'kitty.desktop\n# m
 PATH=$PATH:$d/apps omarchy-default-terminal kitty >/dev/null 2>&1; assert_eq "$(cat "$cfg/hyprland-xdg-terminals.list")" "$(cat "$d/before")" "default terminal: a second time changes nothing"
 rm "$cfg/hyprland-xdg-terminals.list"; mkdir "$cfg/hyprland-xdg-terminals.list"; : > "$LOG"
 PATH=$PATH:$d/apps omarchy-default-terminal kitty >/dev/null 2>&1; rc=$?; assert_eq "$rc" 1 "default terminal: fails when the list cannot be written"
+told Kitty terminal "$cfg/hyprland-xdg-terminals.list is not a file"
+# a full disk, here a limit on the size of a file: the lines that were there survive, behind a link too
+rmdir "$cfg/hyprland-xdg-terminals.list"; mkdir "$HOME/dots"; ln -s ../dots/terminals "$cfg/hyprland-xdg-terminals.list"
+for i in {1..200}; do echo "terminal-$i.desktop"; done > "$HOME/dots/terminals"; cp "$HOME/dots/terminals" "$d/before"; : > "$LOG"
+(trap '' XFSZ; ulimit -f 1; PATH=$PATH:$d/apps omarchy-default-terminal kitty >/dev/null 2>&1); rc=$?
+assert_eq "$rc" 1 "default terminal: fails when the disk is full"
+if cmp -s "$HOME/dots/terminals" "$d/before"; then ok "default terminal: and the old list is whole"; else not_ok "default terminal: and the old list is whole" "$(wc -l < "$HOME/dots/terminals") lines of 200"; fi
+assert_eq "$(ls "$HOME/dots")" terminals "default terminal: and no temporary file is left"; told Kitty terminal "terminals"
+chmod 600 "$HOME/dots/terminals"; PATH=$PATH:$d/apps omarchy-default-terminal kitty >/dev/null 2>&1
+assert_symlink "$cfg/hyprland-xdg-terminals.list" ../dots/terminals "default terminal: a linked list stays a link"
+assert_eq "$(stat -c %a "$HOME/dots/terminals"):$(grep -c '^terminal-' "$HOME/dots/terminals"):$(sed -n 3p "$HOME/dots/terminals")" "600:200:kitty.desktop" "default terminal: with its mode and its lines, the choice first"
+if ((EUID)); then
+  cp "$HOME/dots/terminals" "$d/before"; chmod 444 "$HOME/dots/terminals"; : > "$LOG"; PATH=$PATH:$d/apps omarchy-default-terminal foot >/dev/null 2>&1
+  PATH=$PATH:$d/apps omarchy-default-terminal kitty >/dev/null 2>&1; rc=$?; assert_eq "$rc:$(cmp "$HOME/dots/terminals" "$d/before")" "1:" "default terminal: a read-only list is left alone"
+else ok "default terminal: a read-only list: skipped, root may write it"; fi
 # what opens: the user's xdg-terminals.list, unless one was chosen for the session, and foot by the session's own list
 tdir=$d/tsession; mkdir -p "$tdir/applications" "$tdir/xdg-terminal-exec"; cp "$D/applications/foot.desktop" "$tdir/applications/"
 cp "$D/default/xdg-terminal-exec/hyprland-xdg-terminals.list" "$tdir/xdg-terminal-exec/"

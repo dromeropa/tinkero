@@ -40,7 +40,14 @@ if omarchy-cmd-missing "$command"; then
   exit 1
 fi
 
+# The menu shows nothing of what this prints, so a notification says it too.
+failed() {
+  echo "$1" >&2
+  omarchy-notification-send -g $glyph -u critical "$(omarchy-i18n default.notSet "$name")" "$1" || true
+  exit 1
+}
+
 # For this session only. xdg-settings would set it for GNOME too.
-omarchy-cmd-set-default-app "$desktop_id" x-scheme-handler/http x-scheme-handler/https text/html || exit 1
+error=$(omarchy-cmd-set-default-app "$desktop_id" x-scheme-handler/http x-scheme-handler/https text/html 2>&1) || failed "$error"
 
 omarchy-notification-send -g $glyph "$(omarchy-i18n default.browserSet "$name")"

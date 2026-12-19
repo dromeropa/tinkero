@@ -25,13 +25,15 @@ done
 
 # A linked list (a dotfiles folder) stays a link: the file it points at is replaced.
 list=$(realpath -m -- "${XDG_CONFIG_HOME:-$HOME/.config}/hyprland-mimeapps.list")
-if [[ -e $list && ! -f $list ]]; then
-  echo "omarchy-cmd-set-default-app: $list is not a file" >&2
+fail() {
+  echo "omarchy-cmd-set-default-app: $1" >&2
   exit 1
-fi
-mkdir -p -- "$(dirname -- "$list")"
+}
+[[ ! -e $list || -f $list ]] || fail "$list is not a file"
+[[ ! -e $list || -w $list ]] || fail "cannot write $list"
+mkdir -p -- "$(dirname -- "$list")" 2>/dev/null || fail "cannot write $list"
 
-new=$(mktemp -- "$list.XXXXXX")
+new=$(mktemp -- "$list.XXXXXX" 2>/dev/null) || fail "cannot write $list"
 trap 'rm -f -- "$new"' EXIT
 current=/dev/null
 if [[ -f $list ]]; then
@@ -57,6 +59,6 @@ awk -v app="$app" -v types="$*" '
   defaults && /=/ { type = $0; sub(/=.*/, "", type); if (trim(type) in wanted) next }
   { print }
   END { if (!added) { if (NR) print ""; print "[Default Applications]"; add() } }
-' "$current" >"$new"
+' "$current" >"$new" || fail "cannot write $list"
 
-mv -f -- "$new" "$list"
+mv -f -- "$new" "$list" || fail "cannot write $list"

@@ -107,6 +107,7 @@
   "crash.processCrashed": "Process crashed: %1",
   "default.browserSet": "%1 is now the default browser",
   "default.editorSet": "%1 is now the default editor",
+  "default.notSet": "%1 could not be made the default",
   "default.terminalSet": "%1 is now the default terminal",
   "display.restartFootForFontSize": "Restart Foot to apply the new terminal font size",
   "done.failed": "Failed (exit code %1)! Press any key to close...",
