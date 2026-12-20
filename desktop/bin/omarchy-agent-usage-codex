@@ -15,6 +15,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import select
 import subprocess
 import sys
@@ -296,7 +297,7 @@ def limit_window(window):
     return None
   try:
     used = float(window.get("usedPercent"))
-  except (TypeError, ValueError):
+  except (TypeError, ValueError, OverflowError):
     return None
   # A percentage that isn't one (NaN, infinite, a boolean) says nothing.
   if isinstance(window.get("usedPercent"), bool) or not math.isfinite(used):
@@ -374,7 +375,7 @@ def finite_number(value):
     return None
   try:
     amount = float(value)
-  except (TypeError, ValueError):
+  except (TypeError, ValueError, OverflowError):
     return None
   return amount if math.isfinite(amount) else None
 
@@ -605,13 +606,17 @@ def fetch_codex_rpc(home=None, primary=True):
     # sign that account in again.
     error = limits_msg.get("error")
     if isinstance(error, dict):
-      message = str(error.get("message") or "")
+      # The error carries OpenAI's whole reply, a web page at times, whose
+      # words say nothing about the sign-in.
+      message = re.split(r";\s*(?:content-type|body)=", str(error.get("message") or ""))[0][:300]
       if "auth" in message.lower():
         result["usageStatusText"] = "Waiting for auth"
         result["authHelpText"] = AUTH_HELP
       else:
         result["usageStatusText"] = "Codex limits unavailable"
-        result["authHelpText"] = message
+        result["authHelpText"] = message or "Codex's app-server gave no reason."
+        if any(error in message.lower() for error in TRANSPORT_ERRORS):
+          result["transport"] = True
       return result
     rpc_result = limits_msg.get("result") if isinstance(limits_msg.get("result"), dict) else {}
     buckets = rate_limit_buckets(rpc_result)

@@ -37,6 +37,7 @@ from collectors import (  # noqa: E402
   local_day,
   obj,
   open_json,
+  provider_url,
   read_json,
   registered_accounts,
   scan_max_age,
@@ -46,10 +47,10 @@ from collectors import (  # noqa: E402
 AGENT_ID = "grok"
 AGENT_NAME = "Grok"
 AUTH_HELP = "Start Grok, or run `grok login`, to sign in."
-CREDITS_URL = "https://cli-chat-proxy.grok.com/v1/billing?format=credits"
+CREDITS_URL = provider_url("https://cli-chat-proxy.grok.com/v1/billing?format=credits")
 # A unified-billing account counts its usage against a monthly quota, which
 # the same endpoint answers without the credits format.
-MONTHLY_URL = "https://cli-chat-proxy.grok.com/v1/billing"
+MONTHLY_URL = provider_url("https://cli-chat-proxy.grok.com/v1/billing")
 # Grok's docs give a saved sign-in 30 days; a refresh token older than that
 # can't renew the access token, so it no longer counts as signed in.
 REFRESH_LIFETIME_SECONDS = 30 * 24 * 3600

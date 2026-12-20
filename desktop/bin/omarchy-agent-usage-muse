@@ -66,12 +66,12 @@ from collectors import (  # noqa: E402
   open_json,
   opencode_db,
   pi_session_roots,
+  provider_url,
   read_json,
   scan_max_age,
   scan_opencode,
   scan_pi_sessions,
   token_count,
-  trusted_endpoint,
   warn,
   write_json,
 )
@@ -94,10 +94,7 @@ MAX_SESSION_BYTES = 512 * 1024 * 1024
 CACHE_SCHEMA_VERSION = 7
 
 
-def key_endpoint() -> str:
-  # Overridable for tests, which point it at a local stub instead of Meta's
-  # key service.
-  return os.environ.get("MUSE_KEY_ENDPOINT") or "https://api.meta.ai/muse-code/key"
+KEY_ENDPOINT = provider_url("https://api.meta.ai/muse-code/key")
 
 
 def percent_number(value):
@@ -105,7 +102,7 @@ def percent_number(value):
     return -1.0
   try:
     parsed = float(value)
-  except (TypeError, ValueError):
+  except (TypeError, ValueError, OverflowError):
     return -1.0
   return min(1.0, max(0.0, parsed / 100.0)) if math.isfinite(parsed) else -1.0
 
@@ -556,12 +553,8 @@ def normalize_reset_at(value) -> str:
 
 
 def probe_key(access_token: str) -> dict:
-  # MUSE_KEY_ENDPOINT moves the endpoint, never the token onto a connection
-  # anyone on the way can read.
-  if not trusted_endpoint(key_endpoint()):
-    return {"ok": False, "helpText": "MUSE_KEY_ENDPOINT must use HTTPS (plain HTTP only for loopback). Local Muse stats are still shown."}
   request = urllib.request.Request(
-    key_endpoint(),
+    KEY_ENDPOINT,
     data=json.dumps({}).encode(),
     method="POST",
     headers={
@@ -698,9 +691,10 @@ def collect_limits(force: bool) -> dict:
   if probe.get("expired"):
     result["usageStatusText"] = "Sign-in expired"
     result["authHelpText"] = probe["helpText"]
-  elif not fallback:
+    return result
+  result["authHelpText"] = probe["helpText"]
+  if not fallback:
     result["usageStatusText"] = "Muse limits unavailable"
-    result["authHelpText"] = probe["helpText"]
     result["tierLabel"] = probe.get("tierLabel") or result["tierLabel"]
   return result
 

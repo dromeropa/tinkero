@@ -46,18 +46,23 @@ wanted() {
 
 collect() {
   local collector="$1" agent="$2"
-  local record tmp
+  local record tmp status=0 kept="$USAGE_DIR/$agent.json"
   # Two collectors still compete with a foreground using every thread, so each
   # takes only spare CPU and disk time. The alert below holds a lock, so not it.
   chrt --idle -p 0 $BASHPID 2>/dev/null
   ionice -c 3 -p $BASHPID 2>/dev/null
-  if ! record=$("$collector" "${flags[@]}") || [[ -z $record ]] || ! jq -e . >/dev/null 2>&1 <<<"$record"; then
+  if ! record=$("$collector" "${flags[@]}") || [[ -z $record ]] || ! jq -es 'length == 1 and (.[0] | type == "object")' >/dev/null 2>&1 <<<"$record"; then
     echo "omarchy-agent-usage-update: $agent collector failed" >&2
-    return 1
+    # The numbers from before stay, and say that they are old.
+    status=1
+    record=$(jq -c --arg why "The usage check itself failed. Showing the last known limits." '
+      def old(flag): if (.limits // [] | length) > 0 then .[flag] = true | .authHelpText = $why else . end;
+      del(.retryAdvised) | old("limitsStale") | if .accounts then .accounts |= map(old("stale")) else . end' "$kept" 2>/dev/null) && [[ -n $record ]] || return 1
   fi
   tmp=$(mktemp "$USAGE_DIR/.$agent.XXXXXX")
   printf '%s\n' "$record" >"$tmp"
-  mv "$tmp" "$USAGE_DIR/$agent.json"
+  mv "$tmp" "$kept"
+  return $status
 }
 
 # Accounts can be signed in to someone else since they were added; the

@@ -50,6 +50,7 @@ from collectors import (  # noqa: E402
   number,
   obj,
   open_json,
+  provider_url,
   opencode_db,
   pi_session_roots,
   read_json,
@@ -65,7 +66,7 @@ from collectors import (  # noqa: E402
 AGENT_ID = "claude"
 AGENT_NAME = "Claude"
 AUTH_HELP = "Run `claude auth login` to restore authoritative usage."
-USAGE_ENDPOINT = "https://api.anthropic.com/api/oauth/usage"
+USAGE_ENDPOINT = provider_url("https://api.anthropic.com/api/oauth/usage")
 # Anthropic rate-limits its usage endpoint readily. A refused re-check of
 # numbers this recent still describes the account; only older ones are
 # reported as stale.

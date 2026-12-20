@@ -71,6 +71,7 @@ from collectors import (  # noqa: E402
   local_day,
   number,
   open_json,
+  provider_url,
   read_json,
   scan_max_age,
   stamp,
@@ -85,7 +86,7 @@ AUTH_HELP = (
 )
 
 ULTRA_SECONDS = 1_000_000_000
-QUOTA_URL = "https://api.github.com/copilot_internal/user"
+QUOTA_URL = provider_url("https://api.github.com/copilot_internal/user")
 REMOTE_TIMEOUT = 6.0
 
 # Plan names as the quota endpoint spells them.
@@ -648,7 +649,7 @@ def quota_amount(value: Any) -> float | None:
     return None
   try:
     amount = float(value)
-  except ValueError:
+  except (ValueError, OverflowError):
     return None
   return amount if math.isfinite(amount) and amount >= 0 else None
 

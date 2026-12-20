@@ -43,17 +43,17 @@ from collectors import (  # noqa: E402
   finite,
   number,
   open_json,
+  provider_url,
   read_json,
   scan_cache_paths,
   scan_max_age,
   token_lapsed,
-  trusted_endpoint,
 )
 
 AGENT_ID = "cursor"
 AGENT_NAME = "Cursor"
 AUTH_HELP = "Sign in to the Grok Build editor, or run `cursor-agent login`."
-API_BASE_URL = "https://api2.cursor.sh"
+API_BASE_URL = provider_url("https://api2.cursor.sh")
 SERVICE = "aiserver.v1.DashboardService"
 REQUEST_TIMEOUT = 20
 RECENT_DAYS = 7
@@ -101,13 +101,12 @@ def base_record(**overrides: Any) -> dict[str, Any]:
 
 
 class CursorClient:
-  def __init__(self, token: str, api_base_url: str) -> None:
+  def __init__(self, token: str) -> None:
     self.token = token
-    self.api_base_url = api_base_url.rstrip("/")
 
   def call(self, method: str, payload: dict[str, Any]) -> dict[str, Any]:
     request = urllib.request.Request(
-      f"{self.api_base_url}/{SERVICE}/{method}",
+      f"{API_BASE_URL}/{SERVICE}/{method}",
       data=json.dumps(payload).encode("utf-8"),
       headers={
         "Content-Type": "application/json",
@@ -319,6 +318,8 @@ def summarize_limits(period: dict[str, Any], plan_info: dict[str, Any] | None = 
   panel attaches them to that row rather than showing four rows that each
   read "Monthly". The on-demand budget always runs on the billing cycle.
   """
+  if not any(period.get(key) is not None for key in ("planUsage", "spendLimitUsage", "billingCycleEnd")):
+    raise CursorError("Cursor's dashboard sent usage in a form this doesn't read.")
   plan = usage_section(period, "planUsage")
   spend = usage_section(period, "spendLimitUsage")
   resets_at = iso(period.get("billingCycleEnd"))
@@ -371,14 +372,14 @@ def kept_limits(cache: LimitsCache) -> list[dict[str, Any]]:
 # ---------------------------------------------------------------- assembly
 
 
-def scan(api_base_url: str, auth_path: Path, limits_only: bool, state_db: Path | None = None, force: bool = False) -> dict[str, Any]:
+def scan(auth_path: Path, limits_only: bool, state_db: Path | None = None, force: bool = False) -> dict[str, Any]:
   token = cursor_token(auth_path, state_db)
   if not token:
     if cursor_in_use(auth_path):
       return base_record(ready=True, usageStatusText="Waiting for auth", authHelpText=AUTH_HELP)
     return base_record()
 
-  client = CursorClient(token, api_base_url)
+  client = CursorClient(token)
   account_name = cursor_account_name(token, state_db)
   key = account_key(token)
   cache = limits_cache(key)
@@ -408,11 +409,6 @@ def scan(api_base_url: str, auth_path: Path, limits_only: bool, state_db: Path |
       record["retryAdvised"] = True
     record.update(carried_stats(key, today))
     return record
-
-  # CURSOR_API_ENDPOINT moves the endpoint, never the sign-in onto a
-  # connection anyone on the way can read.
-  if not trusted_endpoint(api_base_url):
-    return failed("" if kept else "Cursor limits unavailable", "CURSOR_API_ENDPOINT must use HTTPS (plain HTTP only for loopback).")
 
   if token_lapsed(token):
     return failed(
@@ -462,12 +458,11 @@ def main() -> int:
   parser.add_argument("--force", action="store_true")
   parser.add_argument("--limits-only", action="store_true")
   parser.add_argument("--auth-path", default=os.environ.get("CURSOR_AUTH_PATH", ""))
-  parser.add_argument("--api-base-url", default=os.environ.get("CURSOR_API_ENDPOINT", API_BASE_URL))
   args = parser.parse_args()
 
   auth_path = Path(args.auth_path).expanduser() if args.auth_path else cursor_auth_path()
   try:
-    record = scan(args.api_base_url, auth_path, args.limits_only, force=args.force)
+    record = scan(auth_path, args.limits_only, force=args.force)
   # scan() keeps the last limits through any failed check; only a failure
   # before it knows the account ends up here.
   except Exception as error:

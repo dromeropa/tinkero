@@ -33,6 +33,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import tomllib
 import urllib.error
@@ -3336,9 +3337,16 @@ class _RefuseRedirects(urllib.request.HTTPRedirectHandler):
     return None
 
 
-# Every collector request goes through urllib.request.urlopen, which the
-# collectors' tests replace, so the refusal is installed where urlopen looks.
-urllib.request.install_opener(urllib.request.build_opener(_RefuseRedirects()))
+class _NoProxyHere(urllib.request.ProxyHandler):
+  # Plain http to this machine is a test's server (provider_url()); a proxy
+  # would get the credential to read. One for https sees only the host's name.
+  def proxy_open(self, req, proxy, type):  # noqa: A002, ANN001
+    return None if req.type == "http" else super().proxy_open(req, proxy, type)
+
+
+# Every collector request goes through urllib.request.urlopen, so both are
+# installed where it looks.
+urllib.request.install_opener(urllib.request.build_opener(_RefuseRedirects(), _NoProxyHere()))
 
 
 class HttpError(Exception):
@@ -3387,7 +3395,32 @@ def _read_by(response: Any, size: int, deadline: float) -> bytes:
 
 
 def open_json(request: urllib.request.Request, timeout: float = 10, limit: int = HTTP_BODY_LIMIT) -> Any:
-  """The JSON a request answers with, or HttpError saying why there's none."""
+  """The JSON a request answers with, or HttpError saying why there's none.
+
+  `timeout` bounds each wait for the server, three times that the whole: the
+  name lookup and headers that drip in have no limit of their own, so the
+  request has a thread, which is left behind when its time is up.
+  """
+  outcome: list[tuple[Any, Exception | None]] = []
+
+  def ask() -> None:
+    try:
+      outcome.append((_open_json(request, timeout, limit), None))
+    except Exception as error:
+      outcome.append((None, error))
+
+  asking = threading.Thread(target=ask, daemon=True)
+  asking.start()
+  asking.join(3 * timeout + 1)
+  if not outcome:
+    raise HttpError(transport=True)
+  answer, error = outcome[0]
+  if error:
+    raise error
+  return answer
+
+
+def _open_json(request: urllib.request.Request, timeout: float, limit: int) -> Any:
   deadline = time.monotonic() + 3 * timeout
   try:
     with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -3431,18 +3464,23 @@ def open_json(request: urllib.request.Request, timeout: float = 10, limit: int =
     raise HttpError() from error
 
 
-def trusted_endpoint(url: str) -> bool:
-  """Whether a credential may go to `url`, an endpoint the environment can
-  move: HTTPS, or plain HTTP to loopback alone, and no credentials of its
-  own in the URL."""
+def provider_url(url: str) -> str:
+  """A provider's address, the only place its sign-in goes to.
+
+  OMARCHY_AGENT_USAGE_TEST_URL puts a test's server in its place, and only one
+  on this machine: plain http to a loopback address, written as numbers, and
+  its port. It is put together anew from the parts that were checked, so
+  nothing else in the variable counts, and any other value is ignored.
+  """
   try:
-    parts = urllib.parse.urlsplit(url)
+    parts = urllib.parse.urlsplit(os.environ.get("OMARCHY_AGENT_USAGE_TEST_URL", ""))
+    host, port = ipaddress.ip_address(parts.hostname or ""), parts.port
   except ValueError:
-    return False
-  if parts.username is not None or parts.password is not None:
-    return False
-  loopback = (parts.hostname or "").lower() in ("localhost", "127.0.0.1", "::1")
-  return parts.scheme == "https" or (parts.scheme == "http" and loopback)
+    return url
+  if parts.scheme != "http" or "@" in parts.netloc or not host.is_loopback or not port:
+    return url
+  name = f"[{host}]" if host.version == 6 else str(host)
+  return urllib.parse.urlsplit(url)._replace(scheme="http", netloc=f"{name}:{port}").geturl()
 
 
 # ---------------------------------------------------------------- sign-ins
@@ -3454,7 +3492,7 @@ def finite(value: Any) -> float:
     return 0.0
   try:
     parsed = float(value or 0)
-  except (TypeError, ValueError):
+  except (TypeError, ValueError, OverflowError):
     return 0.0
   return parsed if math.isfinite(parsed) else 0.0
 
