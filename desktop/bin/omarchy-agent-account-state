@@ -72,6 +72,8 @@ DEFAULT_THRESHOLD = 95
 # first, and the menu's Add Account row is `.add`.
 RESERVED_IDS = {"next", "add", "claude", "codex", "grok", "primary"}
 LOGIN_RECEIPT = ".omarchy-login.json"
+# In a home that is being removed, with the id of the account it goes with.
+REMOVED = ".omarchy-removed"
 
 # Providers whose running sessions follow a switch: Claude Code re-reads its
 # credentials when the file changes, while Codex keeps the account it started as.
@@ -255,6 +257,12 @@ def load(provider: str) -> dict[str, Any]:
   return normalized(provider, read_json(registry_path(provider)))
 
 
+# Everything of the accounts is for their owner alone, the folders too.
+def private_dir(path: Path) -> None:
+  path.mkdir(parents=True, exist_ok=True)
+  os.chmod(path, 0o700)
+
+
 def save(provider: str, registry: dict[str, Any]) -> None:
   # The usage collectors read the registry file directly, and need to know
   # where each login is to read its token.
@@ -262,8 +270,7 @@ def save(provider: str, registry: dict[str, Any]) -> None:
     for account in registry["accounts"]:
       account["login"] = str(login_home(provider, registry, account))
   path = registry_path(provider)
-  path.parent.mkdir(parents=True, exist_ok=True)
-  os.chmod(path.parent, 0o700)
+  private_dir(path.parent)
   fd, tmp = tempfile.mkstemp(prefix=path.name + ".", dir=str(path.parent))
   try:
     with os.fdopen(fd, "w", encoding="utf-8") as handle:
@@ -285,7 +292,7 @@ class Locked:
     self.save_on_exit = save_on_exit
 
   def __enter__(self) -> dict[str, Any]:
-    accounts_root().mkdir(parents=True, exist_ok=True)
+    private_dir(accounts_root())
     self.handle = open(accounts_root() / f".{self.provider}.lock", "w")
     fcntl.flock(self.handle, fcntl.LOCK_EX)
     self.registry = load(self.provider)
@@ -325,8 +332,7 @@ def active(registry: dict[str, Any]) -> dict[str, Any]:
 def link_shared(provider: str, home: Path) -> None:
   spec = PROVIDERS[provider]
   primary = primary_home(provider)
-  home.mkdir(parents=True, exist_ok=True)
-  os.chmod(home, 0o700)
+  private_dir(home)
   for name in spec["shared_dirs"]:
     shared = primary / name
     # A dangling symlink is the person's own setup, such as a dotfiles link
@@ -355,11 +361,7 @@ def carry_settings(provider: str, home: Path) -> None:
   for key in keys:
     if key in source and key not in data:
       data[key] = source[key]
-  fd, tmp = tempfile.mkstemp(prefix=path.name + ".", dir=str(path.parent))
-  with os.fdopen(fd, "w", encoding="utf-8") as handle:
-    json.dump(data, handle, indent=2)
-  os.chmod(tmp, 0o600)
-  os.replace(tmp, path)
+  write_private(path, json.dumps(data, indent=2))
 
 
 # A login in progress gets a scratch home beside the real ones. Its receipt
@@ -386,8 +388,8 @@ def write_receipt(home: Path, receipt: dict[str, Any]) -> None:
 
 def begin(provider: str, label: str = "", owner: int = 0) -> Path:
   pending = accounts_root() / provider / ".pending"
-  pending.mkdir(parents=True, exist_ok=True)
-  os.chmod(pending.parent, 0o700)
+  for folder in (accounts_root(), pending.parent, pending):
+    private_dir(folder)
   home = Path(tempfile.mkdtemp(prefix="login-", dir=str(pending)))
   try:
     link_shared(provider, home)
@@ -398,7 +400,16 @@ def begin(provider: str, label: str = "", owner: int = 0) -> Path:
   return home
 
 
-def register(provider: str, label: str, pending: Path) -> dict[str, Any]:
+# Whether two sign-ins are one and the same, so that the newer can stand in for
+# the older. The number alone doesn't say: everybody in a ChatGPT workspace has
+# the same one, and one Claude person can hold a plan in two organizations.
+def same_login(a: dict[str, Any], b: dict[str, Any]) -> bool:
+  return all(str(a.get(key) or "").lower() == str(b.get(key) or "").lower() for key in ("accountId", "email", "org"))
+
+
+# `renew` puts the sign-in of somebody who is here already in the place of the
+# old one, and the account comes back with `renewed`. A recovered sign-in doesn't: it may be older than the one in use.
+def register(provider: str, label: str, pending: Path, renew: bool = True) -> dict[str, Any]:
   pending = pending.resolve()
   if pending.parent != (accounts_root() / provider / ".pending").resolve():
     raise AccountError(f"{pending} is not a pending {PROVIDERS[provider]['name']} login")
@@ -416,7 +427,13 @@ def register(provider: str, label: str, pending: Path) -> dict[str, Any]:
       account.update(identity(provider, login_home(provider, registry, account)))
     for account in registry["accounts"]:
       if account.get("accountId") == found["accountId"]:
-        shutil.rmtree(pending, ignore_errors=True)
+        try:
+          if renew and same_login(account, found):
+            install_login(provider, registry, account, pending)
+            save(provider, registry)
+            return dict(account, renewed=True, active=registry["active"] == account["id"])
+        finally:
+          shutil.rmtree(pending, ignore_errors=True)
         if found["email"]:
           raise AccountError(tr("omarchy-i18n agents.sameAccountEmail", "That's %1 (%2). Try again, and sign in as the other account in the private window.", account["label"], found["email"]))
         raise AccountError(tr("omarchy-i18n agents.sameAccount", "That's %1 (already added). Try again, and sign in as the other account in the private window.", account["label"]))
@@ -427,6 +444,9 @@ def register(provider: str, label: str, pending: Path) -> dict[str, Any]:
     # A failed write goes back to pending for recovery. The receipt also
     # covers abrupt death between moving the home and saving the registry.
     carry_settings(provider, pending)
+    for name in LOGIN_FILES[provider]:
+      if (pending / name).exists():
+        os.chmod(pending / name, 0o600)
     home = accounts_root() / provider / account_id
     entry = {"id": account_id, "label": label, "home": str(home), "primary": False}
     entry.update(found)
@@ -464,7 +484,7 @@ def recover_home(provider: str, home: Path) -> dict[str, Any] | None:
     return None
   if home.parent == root / ".pending":
     try:
-      return register(provider, str(receipt.get("label") or ""), home)
+      return register(provider, str(receipt.get("label") or ""), home, renew=False)
     except AccountError:
       # Duplicate and unfinished logins are removed by register itself.
       if home.exists():
@@ -474,6 +494,7 @@ def recover_home(provider: str, home: Path) -> dict[str, Any] | None:
   # A crash between moving the home and saving the registry is also
   # recoverable: the receipt holds the exact entry prepared before moving.
   with Locked(provider, save_on_exit=False) as registry:
+    settle(provider, registry)
     # Another recovery or removal may have changed the home while we waited.
     receipt = read_json(home / LOGIN_RECEIPT)
     found = identity(provider, home)
@@ -502,15 +523,37 @@ def recover_home(provider: str, home: Path) -> dict[str, Any] | None:
     return entry
 
 
+# Whether a sign-in was given up without a chance to clean up: Tinkero's side was
+# killed, and no program works in its folder any more. Without a receipt it may be
+# one that begins at this moment.
+def abandoned(provider: str, home: Path) -> bool:
+  if home.parent.name != ".pending":
+    return False
+  receipt = read_json(home / LOGIN_RECEIPT)
+  if not isinstance(receipt, dict):
+    try:
+      return time.time() - home.stat().st_mtime > 600 and not home_in_use(provider, home)
+    except OSError:
+      return False
+  owner = receipt.get("owner")
+  if owner and receipt.get("started") and process_start(owner) == receipt["started"]:
+    return False
+  return not home_in_use(provider, home)
+
+
 def recover(provider: str) -> list[dict[str, Any]]:
   recovered = []
   root = accounts_root() / provider
   candidates = sorted((root / ".pending").glob("login-*")) + sorted(root.glob("*/"))
   for home in candidates:
     try:
+      # Asked first: once nothing works in there, what recover_home finds is final.
+      over = abandoned(provider, home)
       entry = recover_home(provider, home)
       if entry is not None:
         recovered.append(entry)
+      elif over:
+        shutil.rmtree(home, ignore_errors=True)
     except (AccountError, OSError) as error:
       # Keep the receipt for another attempt; one failed candidate must not
       # prevent other accounts and providers from refreshing.
@@ -539,6 +582,8 @@ def rename(provider: str, target: str, label: str) -> dict[str, Any]:
   if not label:
     raise AccountError("Give the account a name")
   with Locked(provider) as registry:
+    # What a killed command left goes by the old id.
+    settle(provider, registry)
     account = find(registry, target)
     if not account:
       raise AccountError(f"No {PROVIDERS[provider]['name']} account named {target}")
@@ -618,6 +663,7 @@ def home_users(provider: str, home: Path) -> list[int]:
 # found by the program they run instead.
 def primary_users(provider: str) -> list[int]:
   wanted = f"{PROVIDERS[provider]['home_env']}=".encode()
+  here = b"HOME=" + os.fsencode(Path.home())
   users = []
   for cmdline in Path("/proc").glob("[0-9]*/cmdline"):
     pid = int(cmdline.parent.name)
@@ -631,6 +677,9 @@ def primary_users(provider: str) -> list[int]:
     if not any(arg and Path(arg.decode(errors="replace")).stem == provider for arg in args):
       continue
     if any(entry.startswith(wanted) and len(entry) > len(wanted) for entry in entries):
+      continue
+    # One in a container of this user has a home folder of its own.
+    if not any(entry == here for entry in entries):
       continue
     users.append(pid)
   return users
@@ -717,17 +766,27 @@ class LockDirs:
     self.held = []
 
 
+# Where a file is written before it takes the place of the old one: always the same
+# name, so what a killed command leaves there is found and removed.
+def draft(path: Path) -> Path:
+  path = path.resolve()
+  return path.with_name(f".{path.name.lstrip('.')}.omarchy-new")
+
+
 def write_private(path: Path, text: str) -> None:
   # A dotfiles symlink stays a symlink; its target is what's replaced.
   path = path.resolve()
-  fd, tmp = tempfile.mkstemp(prefix=path.name + ".", dir=str(path.parent))
+  tmp = draft(path)
+  tmp.unlink(missing_ok=True)
   try:
-    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as handle:
       handle.write(text)
-    os.chmod(tmp, 0o600)
+      # On the disk before the old one goes, so a power cut leaves one of them whole.
+      handle.flush()
+      os.fsync(handle.fileno())
     os.replace(tmp, path)
   except BaseException:
-    Path(tmp).unlink(missing_ok=True)
+    tmp.unlink(missing_ok=True)
     raise
 
 
@@ -742,6 +801,9 @@ def account_config(path: Path) -> dict[str, Any]:
   return data
 
 
+# A home that a login is put away in gets the profile first: with the login first, a
+# kill in between would leave it beside the profile of whoever was there before, and
+# settle would believe that. In ~/.claude it is the login that says who is seated.
 def put_login(home: Path, credentials: str, profile: Any) -> None:
   path = claude_account_file(home)
   config = account_config(path)
@@ -749,8 +811,29 @@ def put_login(home: Path, credentials: str, profile: Any) -> None:
     config.pop("oauthAccount", None)
   else:
     config["oauthAccount"] = profile
-  write_private(home / ".credentials.json", credentials)
-  write_private(path, json.dumps(config, indent=2))
+  files = [(home / ".credentials.json", credentials), (path, json.dumps(config, indent=2))]
+  for target, text in files if home == primary_home("claude") else reversed(files):
+    write_private(target, text)
+
+
+# The files a login is, in an account's home. Claude's has its profile in its account
+# file as well, which holds more than that.
+LOGIN_FILES = {"claude": [".credentials.json"], "codex": ["auth.json"], "grok": ["auth.json", "settings_cache.json"]}
+
+
+# Puts the login of a finished sign-in where the account's login is.
+def install_login(provider: str, registry: dict[str, Any], account: dict[str, Any], pending: Path) -> None:
+  home = login_home(provider, registry, account)
+  if provider in SEATED:
+    if home != primary_home(provider):
+      prepare_store(provider, account)
+    with LockDirs(claude_locks([home])):
+      put_login(home, (pending / ".credentials.json").read_text(encoding="utf-8"), account_config(claude_account_file(pending)).get("oauthAccount"))
+  else:
+    for name in LOGIN_FILES[provider]:
+      if (pending / name).exists():
+        write_private(home / name, (pending / name).read_text(encoding="utf-8"))
+  account.update(identity(provider, home))
 
 
 # Swaps the target's login into ~/.claude under Claude's locks, so no session
@@ -797,9 +880,42 @@ def seat(provider: str, registry: dict[str, Any], target: dict[str, Any]) -> lis
   return []
 
 
+# What a killed command left. Nobody else writes here while the registry is locked.
+def tidy(provider: str, registry: dict[str, Any]) -> None:
+  for home in [primary_home(provider)] + [store_home(provider, a) for a in registry["accounts"]]:
+    for path in [home / name for name in LOGIN_FILES[provider]] + ([claude_account_file(home)] if provider == "claude" else []):
+      draft(path).unlink(missing_ok=True)
+  if provider not in SEATED:
+    # The primary was being removed, and its successor's login is in the primary
+    # home already. Two copies would end both: a refresh token works once.
+    primary = next(a for a in registry["accounts"] if a.get("primary"))
+    login = read_json(primary_home(provider) / "auth.json")
+    twin = next((a for a in registry["accounts"] if login and a is not primary and read_json(account_home(provider, a) / "auth.json") == login), None)
+    if twin and not home_in_use(provider, account_home(provider, twin)):
+      mark_removed([account_home(provider, twin)], primary["id"])
+      twin.update({"home": "", "primary": True})
+      forget(registry, primary, twin)
+      save(provider, registry)
+  for marker in (accounts_root() / provider).glob(f"*/{REMOVED}"):
+    listed = any(a["id"] == marker.read_text(encoding="utf-8") for a in registry["accounts"])
+    keeper = next((a for a in registry["accounts"] if marker.parent in (account_home(provider, a), store_home(provider, a))), None)
+    if listed or keeper:
+      # A folder that an account on the list uses is never removed. Claude's .primary
+      # passes from a removed primary to the next: only the former one's login goes.
+      left = identity(provider, marker.parent)["accountId"]
+      if not listed and keeper.get("primary") and keeper.get("accountId") and left and left != keeper["accountId"]:
+        if home_in_use(provider, marker.parent):
+          continue
+        forget_login(provider, marker.parent)
+      marker.unlink()
+    elif not home_in_use(provider, marker.parent):
+      remove_home(provider, marker.parent)
+
+
 # A move cut short leaves ~/.claude's very token in some home as well: that
 # account is seated, the copy goes, and ~/.claude takes its profile again.
 def settle(provider: str, registry: dict[str, Any]) -> None:
+  tidy(provider, registry)
   if provider not in SEATED:
     return
   primary = primary_home(provider)
@@ -825,29 +941,31 @@ def settle(provider: str, registry: dict[str, Any]) -> None:
     (store / ".credentials.json").unlink(missing_ok=True)
 
 
-# A Claude account signed in again in a scratch home, installed where its login
-# lives under the same locks as a move, and only if it's the same account.
+# An account signed in again in a scratch home, installed where its login lives,
+# and only if it's the same account: until then the old login is untouched.
 def relogin(provider: str, target: str, pending: Path) -> dict[str, Any]:
   pending = pending.resolve()
-  if provider not in SEATED or pending.parent != (accounts_root() / provider / ".pending").resolve():
+  if pending.parent != (accounts_root() / provider / ".pending").resolve():
     raise AccountError(f"{pending} is not a pending {PROVIDERS[provider]['name']} login")
   try:
     found = identity(provider, pending)
-    if not found["accountId"] or not has_login(pending):
+    if not found["accountId"] or (provider == "claude" and not has_login(pending)):
       raise AccountError(tr("omarchy-i18n agents.signInFailed", "The %1 sign-in didn't finish.", PROVIDERS[provider]["name"]))
     with Locked(provider) as registry:
       settle(provider, registry)
       account = find(registry, target)
       if not account:
         raise AccountError(f"No {PROVIDERS[provider]['name']} account named {target}")
-      if account.get("accountId") and account["accountId"] != found["accountId"]:
+      # Who is signed in there now: somebody may have signed out by hand since the list was saved.
+      account.update(identity(provider, login_home(provider, registry, account)))
+      colleague = provider == "codex" and account.get("email") and found["email"] and account["email"].lower() != found["email"].lower()
+      if account.get("accountId") and (account["accountId"] != found["accountId"] or colleague):
         raise AccountError(tr("omarchy-i18n agents.wrongAccount", "That's %1, not %2. Try again, and sign in as %2.", found["email"] or found["accountId"], label_of(account)))
-      home = login_home(provider, registry, account)
-      if home != primary_home(provider):
-        prepare_store(provider, account)
-      with LockDirs(claude_locks([home])):
-        put_login(home, (pending / ".credentials.json").read_text(encoding="utf-8"), account_config(claude_account_file(pending)).get("oauthAccount"))
-      account.update(identity(provider, home))
+      # A signed-out account takes whoever signs in, unless they are here already.
+      for other in registry["accounts"]:
+        if other is not account and identity(provider, login_home(provider, registry, other))["accountId"] == found["accountId"]:
+          raise AccountError(tr("omarchy-i18n agents.wrongAccount", "That's %1, not %2. Try again, and sign in as %2.", label_of(other), label_of(account)))
+      install_login(provider, registry, account, pending)
       return dict(account)
   finally:
     shutil.rmtree(pending, ignore_errors=True)
@@ -867,16 +985,30 @@ def refuse_in_use(provider: str, home: Path, account: dict[str, Any]) -> None:
     raise AccountError(f"A running {PROVIDERS[provider]['name']} session uses {label_of(account)}. Quit it first, then remove the account.")
 
 
+def mark_removed(homes: list[Path], account_id: str) -> None:
+  for home in homes:
+    if home.is_dir():
+      write_private(home / REMOVED, account_id)
+
+
+# Takes an account off the list, and gives what it was chosen for to another.
+def forget(registry: dict[str, Any], account: dict[str, Any], successor: dict[str, Any]) -> None:
+  registry["accounts"] = [a for a in registry["accounts"] if a is not account]
+  if registry["active"] == account["id"]:
+    registry["active"] = successor["id"]
+  registry["alert"] = ""
+  if registry["held"] == account["id"]:
+    registry["held"] = ""
+
+
 # Only an account's own directory goes. Its links point into the primary home,
 # and rmtree removes a link without following it.
 def remove_home(provider: str, home: Path) -> None:
   if home.resolve().parent == (accounts_root() / provider).resolve():
+    # First what matters, and an error about it is said.
+    for name in LOGIN_FILES[provider]:
+      (home / name).unlink(missing_ok=True)
     shutil.rmtree(home, ignore_errors=True)
-
-
-# The files a login is, in a home of Codex or Grok; Claude's is its
-# credentials plus the profile in its account file.
-LOGIN_FILES = {"codex": ["auth.json"], "grok": ["auth.json", "settings_cache.json"]}
 
 
 # Signs a home out here without logging out, which would revoke the sign-in
@@ -917,13 +1049,10 @@ def promote(provider: str, registry: dict[str, Any], old: dict[str, Any], succes
     # Copied, not moved: its own home keeps the login until the registry
     # says the primary home holds it.
     for name in LOGIN_FILES[provider]:
-      target = (primary / name).resolve()
       if (own / name).exists():
-        staged = target.with_name(f".{target.name}.omarchy")
-        shutil.copy2(own / name, staged)
-        os.replace(staged, target)
+        write_private(primary / name, (own / name).read_text(encoding="utf-8"))
       else:
-        target.unlink(missing_ok=True)
+        (primary / name).resolve().unlink(missing_ok=True)
     gone = [own]
   successor.update({"home": "", "primary": True})
   return gone
@@ -965,12 +1094,8 @@ def remove(provider: str, target: str) -> dict[str, Any]:
       home = account_home(provider, account)
       refuse_in_use(provider, home, account)
       gone = [home]
-    registry["accounts"] = others
-    if registry["active"] == account["id"]:
-      registry["active"] = successor["id"]
-    registry["alert"] = ""
-    if registry["held"] == account["id"]:
-      registry["held"] = ""
+    mark_removed(gone, account["id"])
+    forget(registry, account, successor)
     save(provider, registry)
     for home in gone:
       remove_home(provider, home)
