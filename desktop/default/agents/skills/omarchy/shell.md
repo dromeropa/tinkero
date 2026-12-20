@@ -51,7 +51,7 @@ Clone it into the user plugin directory instead:
 
 ```bash
 omarchy plugin clone omarchy.workspaces
-# Edit ~/.config/omarchy/plugins/<username>.workspaces/; saved changes reload automatically.
+# Edit ~/.config/omarchy/plugins/<username>.workspaces/, then: omarchy restart shell
 ```
 
 Cloning switches the bar to the cloned copy (e.g. `<username>.workspaces`),

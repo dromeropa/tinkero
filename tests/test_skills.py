@@ -16,6 +16,7 @@ DESKTOP = os.path.join(ROOT, "desktop")
 SKILLS = os.path.join(DESKTOP, "default/agents/skills")
 HOST = os.path.join(ROOT, "distro/fedora/skills")   # build/install-desktop puts these into the omarchy skill
 PROGRAMS = os.path.join(ROOT, "tests/fixtures/skill-programs.tsv")
+PKGMAP = os.path.join(ROOT, "distro/fedora/pkgmap.tsv")
 
 # What a command takes beyond its "# omarchy:args=" line, or where that line is too short to check
 # by. The words must stand in the command's own file.
@@ -230,6 +231,27 @@ def pieces(line):
     return inner + [re.sub("\x02(\\d+)\x02", lambda m: quoted[int(m[1])], p).strip() for p in parts if p.strip()]
 
 
+def programs_in(words):
+    """The programs and packages one command names: its first word, the command that sudo or pkexec
+    runs, and what dnf and flatpak are told to install or remove. Placeholders are skipped."""
+    found, words = [], list(words)
+    name = r"[a-z][a-z0-9+-]*[a-z0-9]|[a-z]"
+    while words and re.fullmatch(name, words[0]) and not words[0].startswith(("omarchy", "tinkero")):
+        found.append(words[0])
+        first, words = words[0], words[1:]
+        if first in ("sudo", "pkexec"):
+            while words and words[0].startswith("-"):
+                words = words[2:] if words[0] in ("-u", "--user") else words[1:]
+            continue
+        rest = [w for w in words if not w.startswith("-")]
+        if first == "dnf" and rest[:1] in (["install"], ["remove"]):
+            found += [w for w in rest[1:] if re.fullmatch(r"[a-z0-9][a-z0-9._+-]*", w)]
+        if first == "flatpak" and rest[:1] == ["install"]:
+            found += [w for w in rest[1:] if w != "flathub" and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", w)]
+        break
+    return found
+
+
 def our_calls(text):
     """(call, whether it stands in the prose) for every command of ours in a guide, as written there."""
     blocks, spans = code(text)
@@ -384,26 +406,54 @@ class Skills(unittest.TestCase):
         agents = set(re.findall(r"[a-z-]+", self.commands.args["omarchy-default-agent"]))
         for guide, text in self.guides.items():
             blocks, spans = code(text)
-            for part in [p for line in blocks for p in pieces(line)]:
+            for part in [p for line in blocks for p in pieces(line)] + spans:
                 words = re.sub(r"^(?:[A-Z_]+=(?:\"[^\"]*\"|\S*)\s+)+|^\w+=\(", "", part).split()
                 while words and words[0] in ("do", "done", "while", "for", "in"):
                     words = [] if words[0] == "for" else words[1:]
-                if words and re.fullmatch(r"[a-z][a-z0-9+-]*", words[0]) and not words[0].startswith(("omarchy", "tinkero")):
-                    found[words[0]] = guide
-            for span in spans:
-                word = span.split()[0]
-                if re.fullmatch(r"[a-z][a-z0-9+-]*[a-z0-9]|x", word) and not word.startswith(("omarchy", "tinkero")):
+                for word in programs_in(words):
                     found[word] = guide
-                for name in re.findall(r"\b(?:sudo|pkexec) ([a-z][a-z-]+)", span):
-                    found[name] = guide
         return {w: g for w, g in found.items() if w not in WORDS | agents | BUILTINS}
 
     def test_every_program_is_on_the_checked_list(self):
         named = self.named()
+        self.assertGreater(len(named), 40, "the guides name more than this: the reading has gone wrong")
         self.assertEqual({w: g for w, g in named.items() if w not in self.programs}, {},
                          "look each up in a Fedora 45 container and add it to " + os.path.relpath(PROGRAMS, ROOT))
         everything = "\n".join(self.guides.values())
-        self.assertEqual([p for p in self.programs if p not in everything], [], "on the list, in no guide")
+        self.assertEqual([p for p in self.programs if not re.search(r"(?<![\w.+-])%s(?![\w+-])" % re.escape(p), everything)], [],
+                         "on the list, in no guide")
+
+    def test_the_packages_of_omarchy_pkg_are_mapped(self):
+        mapped = {line.split("\t")[0] for line in read(PKGMAP).splitlines() if line and not line.startswith("#")}
+        for guide, text in self.guides.items():
+            blocks, spans = code(text)
+            for part in [p for line in blocks for p in pieces(line)] + spans:
+                words = part.split()
+                if words[:3] in (["omarchy", "pkg", "add"], ["omarchy", "pkg", "drop"], ["omarchy-pkg-add"], ["omarchy-pkg-drop"]) or \
+                        words[:1] in (["omarchy-pkg-add"], ["omarchy-pkg-drop"]):
+                    names = words[1:] if words[0].startswith("omarchy-") else words[3:]
+                    for name in names:
+                        if re.fullmatch(r"[a-z0-9][a-z0-9.+_-]*", name):
+                            self.assertIn(name, mapped, "%s: omarchy pkg knows no '%s' (distro/fedora/pkgmap.tsv)" % (guide, name))
+
+    def test_the_check_of_programs_itself(self):
+        """What the reading of a command finds, for the shapes that hide a name behind another."""
+        cases = {
+            "sudo apt-get install foo": {"sudo", "apt-get"},
+            "sudo dnf install -y nonexistent": {"sudo", "dnf", "nonexistent"},
+            "pkexec dnf remove -y a b": {"pkexec", "dnf", "a", "b"},
+            "dnf install <package>": {"dnf"},
+            "flatpak install flathub org.example.App": {"flatpak", "org.example.App"},
+            "sudo -u alice ls": {"sudo", "ls"},
+        }
+        for line, want in cases.items():
+            self.assertEqual(set(programs_in(line.split())), want, line)
+
+    def test_no_promise_of_hot_reload(self):
+        """The bar runs the code it first read from a plugin: an edit needs omarchy restart shell."""
+        for guide, text in self.guides.items():
+            for words in ("reload automatically", "reloads automatically", "reloadPlugins", "hot-reload on save"):
+                self.assertNotIn(words, text, guide)
 
     def test_nothing_of_arch(self):
         for guide, text in self.guides.items():
