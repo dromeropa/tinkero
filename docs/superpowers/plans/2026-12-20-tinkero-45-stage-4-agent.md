@@ -176,3 +176,4 @@ This task triggers `copr-build` for `tinkero`, Fedora 45 only, and for another p
 - Task 3: one variable, `OMARCHY_AGENT_USAGE_TEST_URL`, points all readers at a test address, not one each, and only at a loopback address written as a number. The three older variables and one option that took any https address are gone, since they could send a token anywhere.
 - Task 3: when a reader itself breaks, `omarchy-agent-usage-update` keeps its last numbers and marks them old. Before, they went on looking fresh.
 - Task 3: in the VM a small server on its own loopback stands for the providers, and the firewall drops everything else, so that the panel is seen with what the readers really write.
+- Task 3: an answer that lacks a limit which the same account had is a failed check, and the last numbers stay, marked old, until that limit's window resets (a week without a reset time, 32 days at most). A renamed field and a dropped limit look the same.

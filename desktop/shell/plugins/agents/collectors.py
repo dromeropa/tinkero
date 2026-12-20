@@ -3327,6 +3327,72 @@ class LimitsCache:
     return exclusive_lock(self.lock_path)
 
 
+# One rule for every answer with limits in it. A field that is there and can't
+# be read is a failed check (BadAnswer), which leaves the last good numbers,
+# marked stale. A section that is null, or a field that is missing, is a limit
+# the account doesn't have, and require_known() fails the check when it had
+# it a moment ago. Nothing is made up for either.
+
+
+class BadAnswer(Exception):
+  """An answer whose limits can't be taken at their word."""
+
+
+def answer_amount(value: Any) -> float:
+  """A number out of an answer, zero or more."""
+  try:
+    amount = math.nan if isinstance(value, bool) else float(value)
+  except (TypeError, ValueError, OverflowError):
+    amount = math.nan
+  if not (math.isfinite(amount) and amount >= 0):
+    raise BadAnswer("The answer holds a number that couldn't be read.")
+  return amount
+
+
+def answer_share(value: Any) -> float:
+  """A percentage out of an answer as 0..1. More than all of it is all of it."""
+  return min(1.0, answer_amount(value) / 100)
+
+
+def answer_section(holder: dict[str, Any], key: str, shape: type = dict) -> Any:
+  """The object (or list) under `key`, empty when there is none."""
+  section = holder.get(key)
+  if section is None:
+    return shape()
+  if not isinstance(section, shape):
+    raise BadAnswer("The answer has a form that couldn't be read.")
+  return section
+
+
+def answer_reset(value: Any, read: Callable[[Any], str]) -> str:
+  """A reset time as `read` gives it, "" when the answer names none."""
+  if value is None or value == "" or (value == 0 and not isinstance(value, bool)):
+    return ""
+  at = read(value)
+  if not at:
+    raise BadAnswer("The answer holds a reset time that couldn't be read.")
+  return at
+
+
+def require_known(cache: LimitsCache, limits: list[dict[str, Any]], gone: Iterable[str] = (), name: Callable[[dict[str, Any]], str] | None = None) -> None:
+  """Fail the check when a limit of the last good answer is missing.
+
+  Only while the window it measured still runs, so a limit the provider
+  dropped for good is let go at its reset, when the kept number would be zero
+  anyway: a week after it was measured when it has no reset time, and 32 days
+  at the very most. `gone` names the limits the answer itself says are none.
+  """
+  name = name or (lambda entry: str(entry.get("title") or entry.get("label") or ""))
+  now = datetime.now(timezone.utc)
+  kept = cache.data.get("limits")
+  missed = {
+    name(entry) for entry in (kept if isinstance(kept, list) else [])
+    if isinstance(entry, dict) and limit_window_open(entry, now) and cache.younger_than(86400 * (32 if entry.get("resetsAt") else 7))
+  }
+  if missed - {name(entry) for entry in limits} - set(gone):
+    raise BadAnswer("The answer lacks a limit that it had before.")
+
+
 # -------------------------------------------------------------------- http
 
 

@@ -40,7 +40,6 @@ from collectors import (  # noqa: E402
   emit,
   empty_bucket,
   empty_stats,
-  finite,
   number,
   open_json,
   provider_url,
@@ -48,6 +47,12 @@ from collectors import (  # noqa: E402
   scan_cache_paths,
   scan_max_age,
   token_lapsed,
+  BadAnswer,
+  answer_amount,
+  answer_reset,
+  answer_section,
+  answer_share,
+  require_known,
 )
 
 AGENT_ID = "cursor"
@@ -65,11 +70,6 @@ class CursorError(Exception):
     self.auth = auth
     # Nothing answered at all, so the panel should try again soon.
     self.transport = transport
-
-
-def fraction(value: Any) -> float:
-  # Cursor reports whole percentages; the panel's meters take 0..1.
-  return min(1.0, max(0.0, finite(value) / 100))
 
 
 # The Cursor CLI keeps its config beside auth.json and in ~/.cursor, the editor
@@ -275,19 +275,6 @@ def week_stats(client: CursorClient, today: date, key: str, max_age_seconds: flo
 # ------------------------------------------------------------------ limits
 
 
-# One section of the period reply. Connect's JSON leaves an empty message out
-# (or sends null), so a missing section is a plan with nothing in it; one of
-# another type is a reply this doesn't read, which must not pass for no meters
-# and replace the known limits.
-def usage_section(period: dict[str, Any], key: str) -> dict[str, Any]:
-  section = period.get(key)
-  if section is None:
-    return {}
-  if not isinstance(section, dict):
-    raise CursorError("Cursor's dashboard sent usage in a form this doesn't read.")
-  return section
-
-
 # PlanInfo.included_usage_period says whether the included allowance runs on
 # the billing cycle or resets each week, at included_usage_resets_at. The
 # enum may arrive as its number or its name, prefixed or not.
@@ -320,12 +307,13 @@ def summarize_limits(period: dict[str, Any], plan_info: dict[str, Any] | None = 
   """
   if not any(period.get(key) is not None for key in ("planUsage", "spendLimitUsage", "billingCycleEnd")):
     raise CursorError("Cursor's dashboard sent usage in a form this doesn't read.")
-  plan = usage_section(period, "planUsage")
-  spend = usage_section(period, "spendLimitUsage")
-  resets_at = iso(period.get("billingCycleEnd"))
+  # Connect's JSON leaves an empty message out, or sends null.
+  plan = answer_section(period, "planUsage")
+  spend = answer_section(period, "spendLimitUsage")
+  resets_at = answer_reset(period.get("billingCycleEnd"), iso)
   window, included_resets_at = "Monthly", resets_at
   if weekly_included(plan_info):
-    window, included_resets_at = "Weekly", weekly_reset((plan_info or {}).get("includedUsageResetsAt"))
+    window, included_resets_at = "Weekly", answer_reset((plan_info or {}).get("includedUsageResetsAt"), weekly_reset)
   limits = []
 
   for label, title, key in (
@@ -334,11 +322,11 @@ def summarize_limits(period: dict[str, Any], plan_info: dict[str, Any] | None = 
     ("Named models", f"Named models {window}", "apiPercentUsed"),
   ):
     if key in plan:
-      limits.append({"label": label, "title": title, "percent": fraction(plan.get(key)), "resetsAt": included_resets_at})
+      limits.append({"label": label, "title": title, "percent": answer_share(plan[key]), "resetsAt": included_resets_at})
 
-  limit_cents = number(spend.get("individualLimit"))
-  if limit_cents > 0:
-    used_cents = number(spend.get("individualUsed"))
+  limit_cents = answer_amount(spend["individualLimit"]) if "individualLimit" in spend else 0
+  if limit_cents > 0 and "individualUsed" in spend:
+    used_cents = answer_amount(spend["individualUsed"])
     limits.append(dict(on_demand_names(used_cents, limit_cents), percent=min(1.0, used_cents / limit_cents), resetsAt=resets_at, onDemandLimitCents=limit_cents))
   return limits
 
@@ -348,6 +336,18 @@ def summarize_limits(period: dict[str, Any], plan_info: dict[str, Any] | None = 
 def on_demand_names(used_cents: float, limit_cents: float) -> dict[str, str]:
   label = f"On-demand ${used_cents / 100:.2f} / ${limit_cents / 100:.2f}"
   return {"label": label, "title": f"{label} Monthly"}
+
+
+# What a meter is called whatever it stands at: the on-demand one names its
+# dollars.
+def meter(entry: dict[str, Any]) -> str:
+  return "On-demand" if entry.get("onDemandLimitCents") else str(entry.get("label") or "")
+
+
+# A person who turns on-demand usage off gets a budget of zero, which is an
+# answer and not a missing field.
+def without_budget(period: dict[str, Any]) -> tuple[str, ...]:
+  return ("On-demand",) if answer_section(period, "spendLimitUsage").get("individualLimit") in (0, "0") else ()
 
 
 def limits_cache(key: str) -> LimitsCache:
@@ -434,6 +434,9 @@ def scan(auth_path: Path, limits_only: bool, state_db: Path | None = None, force
     if plan is None and cache.data.get("weekly") is True:
       raise CursorError("Cursor's plan couldn't be checked.")
     limits = summarize_limits(period, plan)
+    require_known(cache, limits, gone=without_budget(period), name=meter)
+  except BadAnswer as error:
+    return failed("" if kept else "Cursor limits unavailable", str(error))
   except CursorError as error:
     if error.auth:
       return failed("Sign-in expired", "Cursor refused the saved sign-in. " + AUTH_HELP)

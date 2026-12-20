@@ -9,6 +9,7 @@ import http.server
 import importlib.util
 import json
 import os
+import queue
 import re
 import shutil
 import subprocess
@@ -55,6 +56,8 @@ GOOD = {
     "/zen/go/v1/usage": {"usage": {"rolling": {"percent": 50, "resetsAt": SOON}}},
 }
 
+CODEX = {"rateLimits": {"planType": "plus", "primary": {"usedPercent": 50, "windowDurationMins": 300, "resetsAt": int(NOW + 7200)}}}
+
 # codex, agy, gh and secret-tool: each writes down that it was started, and $MODE is how it goes.
 STUB = r'''#!/usr/bin/python3
 import json, os, sys, time
@@ -77,10 +80,92 @@ for line in sys.stdin:
     if mode == "500": answer = {"error": {"code": -32603, "message": failed + "GET https://chatgpt.com/backend-api/wham/usage failed: 500 Internal Server Error; content-type=text/html; body=" + os.environ["HTML"]}}
     elif mode == "401": answer = {"error": {"code": -32603, "message": failed + "GET https://chatgpt.com/backend-api/wham/usage failed: 401 Unauthorized; content-type=text/html; body=no"}}
     elif mode == "unreachable": answer = {"error": {"code": -32603, "message": failed + "error sending request for url (https://chatgpt.com/backend-api/wham/usage)"}}
-    else: answer = {"result": {"rateLimits": {"planType": "plus", "primary": {"usedPercent": 50, "windowDurationMins": 300, "resetsAt": int(time.time()) + 7200}}}}
+    else: answer = {"result": json.loads(os.environ["CODEX"])}
     if shape: answer = {"result": json.loads(shape)}
   print(json.dumps({"id": ask["id"], **answer}), flush=True)
 '''
+
+
+# Starting Python, its modules and a reader takes half a second, hundreds of times over. This one process has them
+# loaded and forks a reader for each run: a line on its input is one run, a line of its output how that one ended.
+# The tests of omarchy-agent-usage-update start the readers as they are.
+STARTER = r'''
+import argparse, json, os, sys, traceback, types
+where, *files = sys.argv[1:]
+sys.path.insert(0, where)
+import collectors
+del sys.modules["collectors"]
+sys.path.remove(where)
+code = {file: compile(open(file).read(), file, "exec") for file in files}
+for line in sys.stdin:
+  run = json.loads(line)
+  if os.fork(): continue
+  child = os.fork()
+  if child:
+    status = os.waitstatus_to_exitcode(os.waitpid(child, 0)[1])
+    os.write(1, (json.dumps([run["id"], status]) + "\n").encode())
+    os._exit(0)
+  for fd, path in ((0, "/dev/null"), (1, run["out"]), (2, run["err"])):
+    os.dup2(os.open(path, os.O_RDWR | os.O_CREAT | os.O_TRUNC, 0o600), fd)
+  os.environ.clear()
+  os.environ.update(run["env"])
+  sys.argv = run["argv"]
+  main = sys.modules["__main__"] = types.ModuleType("__main__")
+  main.__file__ = sys.argv[0]
+  status = 0
+  try:
+    exec(code[sys.argv[0]], main.__dict__)
+  except SystemExit as end:
+    status = end.code or 0
+  except BaseException:
+    traceback.print_exc()
+    status = 1
+  sys.stdout.flush()
+  sys.stderr.flush()
+  os._exit(status)
+'''
+
+
+class Starter:
+    def __init__(self):
+        readers = [f"{BIN}/omarchy-agent-usage-{r}" for r in READERS if r != "agy-pi"]
+        self.process = subprocess.Popen([sys.executable, "-B", "-c", STARTER, f"{DESKTOP}/shell/plugins/agents", *readers], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.lock, self.waiting, self.count = threading.Lock(), {}, 0
+        self.listener = threading.Thread(target=self.listen, daemon=True)
+        self.listener.start()
+
+    def listen(self):
+        for line in self.process.stdout:
+            number, status = json.loads(line)
+            self.waiting.pop(number).put(status)
+
+    def run(self, argv, env, folder):
+        """(status, standard output, standard error)"""
+        answer = queue.Queue()
+        with self.lock:
+            self.count += 1
+            number, out, err = self.count, f"{folder}/out{self.count}", f"{folder}/err{self.count}"
+            self.waiting[number] = answer
+            self.process.stdin.write(json.dumps({"id": number, "argv": argv, "env": env, "out": out, "err": err}) + "\n")
+            self.process.stdin.flush()
+        status = answer.get(timeout=100)
+        with open(out) as handle, open(err) as errors:
+            return status, handle.read(), errors.read()
+
+    def stop(self):
+        self.process.stdin.close()
+        self.process.wait(10)
+        self.listener.join(10)
+        self.process.stdout.close()
+
+
+def setUpModule():
+    global STARTED
+    STARTED = Starter()
+
+
+def tearDownModule():
+    STARTED.stop()
 
 
 class Server:
@@ -140,11 +225,11 @@ class Server:
             self.send(handler, options["status"], b"", [("Location", options["to"])])
         elif mode == "shape":
             self.send(handler, 200, options["body"].encode())
-        elif mode != "good":
+        elif mode not in ("good", "answers"):
             self.send(handler, int(mode), HTML.encode(), [("Content-Type", "text/html"), ("Retry-After", "60")])
         else:
             path = handler.path.split("?")[0]
-            found = next((v for k, v in GOOD.items() if path.endswith(k)), None)
+            found = next((v for k, v in [*options.get("answers", {}).items(), *GOOD.items()] if path.endswith(k)), None)
             self.send(handler, 404 if found is None else 200, json.dumps(found).encode())
 
 
@@ -213,19 +298,18 @@ class Home:
 
     def env(self, proxy, **more):
         return {"HOME": self.dir, "PATH": f"{self.dir}/bin", "OMARCHY_PATH": DESKTOP, "LANG": "C.UTF-8", "CALLS": self.calls, "PYTHONDONTWRITEBYTECODE": "1",
-                "QUOTA": json.dumps(QUOTA), "HTML": HTML, "https_proxy": proxy, "http_proxy": proxy, **more}
+                "QUOTA": json.dumps(QUOTA), "CODEX": json.dumps(CODEX), "HTML": HTML, "https_proxy": proxy, "http_proxy": proxy, **more}
 
     def read(self, reader, outside, *args, **more):
         """One run: (status, record or None, standard output and error, seconds)."""
         start = time.monotonic()
-        run = subprocess.run([sys.executable, f"{BIN}/omarchy-agent-usage-{reader.split('-')[0]}", *args], env=self.env(outside.url, **more),
-                             stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=100)
+        status, out, err = STARTED.run([f"{BIN}/omarchy-agent-usage-{reader.split('-')[0]}", *args], self.env(outside.url, **more), self.dir)
         took = time.monotonic() - start
         try:
-            record = json.loads(run.stdout, parse_constant=lambda word: 1 / 0)
+            record = json.loads(out, parse_constant=lambda word: 1 / 0)
         except (ValueError, ZeroDivisionError):
             record = None
-        return run.returncode, record, run.stdout + run.stderr, took
+        return status, record, out + err, took
 
     def started(self):
         with open(self.calls) as handle:
@@ -329,6 +413,24 @@ class OpenJson(unittest.TestCase):
                 self.assertEqual(self.c.provider_url(real), real)
 
 
+class RequireKnown(unittest.TestCase):
+    def test_a_missing_limit_is_let_go(self):
+        """With its window, and without a known end after a week, and after 32 days whatever the provider said."""
+        c, day = collectors(), 86400
+        far = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW + 900 * day))
+        past = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW - 60))
+        with tempfile.TemporaryDirectory() as folder:
+            for reset, days, missed in ((SOON, 1, True), (past, 1, False), ("", 6, True), ("", 8, False), (far, 31, True), (far, 33, False)):
+                with self.subTest(reset=reset, days=days):
+                    write(f"{folder}/kept.json", {"fetchedAtMs": int((NOW - days * day) * 1000), "limits": [{"label": "Weekly", "percent": 0.5, "resetsAt": reset}]})
+                    cache = c.LimitsCache.at(c.Path(f"{folder}/kept.json"))
+                    c.require_known(cache, [{"label": "Weekly"}])
+                    if missed:
+                        self.assertRaises(c.BadAnswer, c.require_known, cache, [])
+                    else:
+                        c.require_known(cache, [])
+
+
 class Readers(unittest.TestCase):
     def check(self, reader, run, home, status=0):
         code, record, said, _ = run
@@ -366,9 +468,11 @@ class Readers(unittest.TestCase):
         with Server() as good, Server("500") as broken, Server("silent") as silent, Server() as outside:
             def work(case):
                 reader, mode, kept = case
-                with Home(reader) as home:
+                with Home(reader) as home, Home(reader) as other:
+                    # What a run takes here and now when the provider answers: the machine's share of the time.
+                    first = (home if kept else other).read(reader, outside, **{VARIABLE: good.url}) if kept or mode == "silent" else None
                     if kept:
-                        record = self.check(reader, home.read(reader, outside, **{VARIABLE: good.url}), home)
+                        record = self.check(reader, first, home)
                         self.assertEqual((record["limitsStale"], record["authHelpText"], record["usageStatusText"]), (False, "", ""))
                         self.assertEqual(record["limits"][0]["percent"], 0.5)
                         self.assertTrue(record["ready"])
@@ -383,9 +487,10 @@ class Readers(unittest.TestCase):
                     else:
                         self.assertEqual(record["limits"], [])
                         self.assertNotEqual(record["usageStatusText"], "")
-                    # Python's own start and the local scan come on top, also on a slow machine.
-                    self.assertLess(run[3], READERS[reader] + 6)
-            self.each(work, [(r, m, k) for r in LIMITED for m in ("500", "silent") for k in (True, False)])
+                    if mode == "silent":
+                        self.assertLess(run[3] - first[3], READERS[reader] + 4)
+            for mode in ("500", "silent"):
+                self.each(work, [(r, mode, kept) for r in sorted(LIMITED, key=READERS.get, reverse=True) for kept in (True, False)])
             self.assertEqual(outside.asked, [])
             for _, path, headers, _ in good.asked:
                 self.assertIn(SECRET, headers["Authorization"], path)
@@ -411,24 +516,174 @@ class Readers(unittest.TestCase):
                     self.assertEqual((record["limitsStale"], record["limits"][0]["percent"]), (True, 0.5))
             self.each(work, [r for r in LIMITED if r != "agy"])
 
+    def odd(self, reader, home, outside, answers):
+        """One run against `answers`, by the end of their path, which stand before the good ones."""
+        with Server("answers", answers=answers) as provider:
+            shape = {}
+            if reader in ("codex", "agy"):
+                shape["SHAPE"] = json.dumps(answers[""])
+            return self.check(reader, home.read(reader, outside, "--force", **shape, **{VARIABLE: provider.url}), home)
+
+    def is_old(self, record):
+        self.assertEqual((record["limitsStale"], [e["percent"] for e in record["limits"]][:1]), (True, [0.5]), record["limits"])
+        self.assertNotEqual(record["authHelpText"], "")
+
     def test_another_shape(self):
-        """No answer of a new shape breaks a reader, and the numbers from before stay, as old."""
-        bodies = ["[]", "{}", "null", '"text"', "7", '{"new": {"shape": 50}}', HTML] + [json.dumps({k: v for answer in GOOD.values() for k, v in answer.items()} | {key: value for answer in GOOD.values() for key in answer})
-                                                             for value in ([], {}, "x", [[1]], -1, True, 10 ** 400)]
-        # A number too large for a float, in the place of every half used limit.
-        bodies.append(json.dumps({k: v for answer in GOOD.values() for k, v in answer.items()}).replace(": 50", f": {10 ** 400}").replace(": 0.5", f": {10 ** 400}").replace(": 500", f": {10 ** 400}"))
+        """An answer that is something else altogether: the numbers from before stay, as old."""
+        bodies = [[], {}, None, "text", 7, {"new": {"shape": 50}}] + [{key: value for answer in [CODEX, *GOOD.values()] for key in answer} for value in ([], "x", [[1]], -1, True, 10 ** 400)]
+        with Server() as good, Server() as outside:
+            def work(reader):
+                with Home(reader) as home:
+                    home.read(reader, outside, **{VARIABLE: good.url})
+                    for body in bodies:
+                        try:
+                            self.is_old(self.odd(reader, home, outside, {"": body}))
+                        except AssertionError as error:
+                            raise AssertionError(f"{str(body)[:60]}: {error}") from None
+                    if reader not in ("codex", "agy"):
+                        with Server("shape", body=HTML) as page:
+                            self.is_old(self.check(reader, home.read(reader, outside, "--force", **{VARIABLE: page.url}), home))
+            self.each(work, LIMITED)
+
+    # What each reader is told, by the end of its path. "" is the answer of a program.
+    TOLD = {"claude": ["/api/oauth/usage"], "codex": [""], "grok": ["/v1/billing"], "cursor": ["/GetCurrentPeriodUsage"], "copilot": ["/copilot_internal/user"],
+            "muse": ["/muse-code/key"], "agy": [""], "agy-pi": [":retrieveUserQuotaSummary"], "opencode": ["/zen/go/v1/usage"]}
+    # The changes that leave the numbers right, so they stay current: (the field, the changes or None for all of them).
+    HARMLESS = [
+        # The name of the plan says nothing about how much is used.
+        ("copilot_plan", None), ("subs_tier_name", None), ("planType", None),
+        # A limit without a reset time is an answer of every provider: the percentage counts, the time is left out.
+        (r"(resets_at|resetsAt|resetTime|billingCycleEnd|quota_reset_date_utc)", ("null", "renamed")),
+        # Muse's word on the subscription counts only when there are no limits beside it.
+        ("is_subs_active", None),
+    ]
+
+    def changes(self, answer, path=()):
+        """Every field of an answer, at every depth, changed in one way at a time: (path, change, the new answer)."""
+        for key in answer if isinstance(answer, dict) else range(len(answer)):
+            value, here = answer[key], (*path, key)
+            odd = {"null": None, "text": "x", "object": {}, "negative": -1}
+            if isinstance(value, (dict, list)):
+                del odd["negative"]
+            for change, new in odd.items():
+                copy = json.loads(json.dumps(answer))
+                copy[key] = new
+                yield here, change, copy
+            if isinstance(key, str):
+                yield here, "renamed", {key + "New" if k == key else k: v for k, v in answer.items()}
+            if isinstance(value, (dict, list)):
+                for where, change, inner in self.changes(value, here):
+                    copy = json.loads(json.dumps(answer))
+                    copy[key] = inner
+                    yield where, change, copy
+
+    def test_one_field_changed(self):
+        """A field that cannot be read, or is gone, never passes for a current number: the last ones stay, as old."""
+        good_by = {"codex": CODEX, "agy": QUOTA, **{r: GOOD[t[0]] for r, t in self.TOLD.items() if t[0]}}
         with Server() as good, Server() as outside:
             def work(case):
-                reader, body = case
-                with Home(reader) as home, Server("shape", body=body) as odd:
+                reader, part = case
+                wrong = []
+                with Home(reader) as home:
+                    first = self.check(reader, home.read(reader, outside, **{VARIABLE: good.url}), home)
+                    for where, change, answer in list(self.changes(good_by[reader]))[part::3]:
+                        harmless = any(re.fullmatch(field, str(where[-1])) and (ways is None or change in ways) for field, ways in self.HARMLESS)
+                        told = {"status": "SUCCESS", "command": {"data": answer}} if reader == "agy" else answer
+                        record = self.odd(reader, home, outside, {self.TOLD[reader][0]: told})
+                        percents = [e["percent"] for e in record["limits"]]
+                        current = (record["limitsStale"], record["authHelpText"]) == (False, "")
+                        right = percents == [e["percent"] for e in first["limits"]]
+                        if not right or current != harmless or not (current or record["limitsStale"] and record["authHelpText"]):
+                            wrong.append(f"{'.'.join(map(str, where))} {change}: {percents} stale={record['limitsStale']} {record['authHelpText']!r}")
+                            home.read(reader, outside, "--force", **{VARIABLE: good.url})
+                self.assertEqual(wrong, [])
+            self.each(work, [(r, part) for r in LIMITED for part in range(3)])
+
+    # The good answer without its first limit, as a provider sends it that has no such limit.
+    WITHOUT = {"claude": {"five_hour": None, "seven_day": {"utilization": 20, "resets_at": SOON}},
+               "codex": {"rateLimits": {"planType": "plus", "primary": None, "secondary": {"usedPercent": 20, "windowDurationMins": 10080, "resetsAt": int(NOW + 7200)}}},
+               "cursor": {"billingCycleEnd": str(int(NOW + 7200) * 1000), "planUsage": {"autoPercentUsed": 20}},
+               "muse": {"is_subs_active": True, "subs_usage": {"weekly": {"used_percent": 20, "resets_at": int(NOW + 7200)}}},
+               "agy": {"status": "SUCCESS", "command": {"data": {"groups": [{"displayName": "Gemini", "buckets": [{"window": "weekly", "remainingFraction": 0.8, "resetTime": SOON}]}]}}},
+               "opencode": {"usage": {"weekly": {"percent": 20, "resetsAt": SOON}}}}
+
+    def end_windows(self, home, reader):
+        """Every kept limit's window has ended."""
+        caches, ended = f"{home.dir}/.cache/omarchy/agent-usage", 0
+        for name in os.listdir(caches):
+            with open(f"{caches}/{name}") as handle:
+                text = handle.read()
+            if name.startswith(reader) and '"limits"' in text:
+                kept = json.loads(text)
+                for entry in kept["limits"]:
+                    entry["resetsAt"] = "2026-01-01T00:00:00+00:00"
+                    ended += 1
+                write(f"{caches}/{name}", kept)
+        self.assertGreater(ended, 0)
+
+    def test_codex_accounts_do_not_stay_old(self):
+        """Every account lets a limit go that is no more, and an API key after a plan has none to miss."""
+        told = {"": self.WITHOUT["codex"]}
+        with Server() as outside, Home("codex") as home:
+            with open(f"{home.dir}/.codex/auth.json") as handle:
+                login = handle.read()
+            write(f"{home.dir}/work/auth.json", login.replace('"one"', '"two"'))
+            write(f"{home.dir}/.local/state/omarchy/agents/accounts/codex.json", {"active": "main", "accounts": [
+                {"id": "main", "label": "Main", "primary": True}, {"id": "work", "label": "Work", "home": f"{home.dir}/work"}]})
+            accounts = lambda record: [(a["stale"], [e["percent"] for e in a["limits"]], a["authHelpText"] != "") for a in record["accounts"]]
+            home.read("codex", outside)
+            self.assertEqual(accounts(self.odd("codex", home, outside, told)), [(True, [0.5], True)] * 2)
+            self.end_windows(home, "codex")
+            self.assertEqual(accounts(self.odd("codex", home, outside, told)), [(False, [0.2], False)] * 2)
+        with Server() as outside, Home("codex") as home:
+            home.read("codex", outside)
+            with open(f"{home.dir}/.codex/auth.json") as handle:
+                write(f"{home.dir}/.codex/auth.json.new", json.loads(handle.read()) | {"auth_mode": "apikey", "OPENAI_API_KEY": "TkSecret-key"})
+            os.replace(f"{home.dir}/.codex/auth.json.new", f"{home.dir}/.codex/auth.json")
+            record = self.check("codex", home.read("codex", outside, "--force"), home)
+            self.assertEqual((record["limitsStale"], record["limits"]), (False, []))
+
+    def test_cursors_budget_turned_off(self):
+        """A budget of zero is an answer; one that is gone is not."""
+        usage = GOOD["/GetCurrentPeriodUsage"]
+        with Server() as outside, Home("cursor") as home:
+            first = self.odd("cursor", home, outside, {"/GetCurrentPeriodUsage": usage | {"spendLimitUsage": {"individualLimit": 1000, "individualUsed": 100}}})
+            self.assertEqual([e["percent"] for e in first["limits"]], [0.5, 0.1])
+            self.is_old(self.odd("cursor", home, outside, {"/GetCurrentPeriodUsage": usage}))
+            record = self.odd("cursor", home, outside, {"/GetCurrentPeriodUsage": usage | {"spendLimitUsage": {"individualLimit": 0}}})
+            self.assertEqual((record["limitsStale"], [e["percent"] for e in record["limits"]]), (False, [0.5]))
+
+    def test_a_limit_that_is_gone(self):
+        """One that was never there is no trouble, and one that was is missed only until its window ends."""
+        with Server() as good, Server() as outside:
+            def work(reader):
+                told = {self.TOLD[reader][0]: self.WITHOUT[reader]}
+                with Home(reader) as home:
+                    record = self.odd(reader, home, outside, told)
+                    self.assertEqual((record["limitsStale"], [e["percent"] for e in record["limits"]], record["authHelpText"]), (False, [0.2], ""))
+                with Home(reader) as home:
                     home.read(reader, outside, **{VARIABLE: good.url})
-                    shape = {} if body == HTML else {"SHAPE": body}
-                    record = self.check(reader, home.read(reader, outside, "--force", **shape, **{VARIABLE: odd.url}), home)
-                    # To Google's service, nothing at all is a plan without quotas.
-                    if body in bodies[:6] and not (body == "{}" and reader.startswith("agy")):
-                        self.assertEqual((record["limitsStale"], [e["percent"] for e in record["limits"]][:1]), (True, [0.5]))
-                        self.assertNotEqual(record["authHelpText"], "")
-            self.each(work, [(r, b) for r in LIMITED for b in bodies if not (b == HTML and r in ("codex", "agy"))])
+                    self.is_old(self.odd(reader, home, outside, told))
+                    self.end_windows(home, reader)
+                    record = self.odd(reader, home, outside, told)
+                    self.assertEqual((record["limitsStale"], [e["percent"] for e in record["limits"]], record["authHelpText"]), (False, [0.2], ""))
+            self.each(work, list(self.WITHOUT))
+
+    def test_a_zero_that_is_left_out(self):
+        """Grok's and Google's answers leave a zero out: it counts as one only beside nothing that is new."""
+        bucket = {"window": "5h", "resetTime": SOON}
+        period = {"currentPeriod": {"type": "USAGE_PERIOD_TYPE_WEEKLY", "end": SOON}}
+        cases = [("grok", {"config": period}, 0), ("agy-pi", {"groups": [{"displayName": "Gemini", "buckets": [bucket]}]}, 1),
+                 ("agy", {"status": "SUCCESS", "command": {"data": {"groups": [{"displayName": "Gemini", "buckets": [bucket]}]}}}, 1)]
+        with Server() as outside:
+            for reader, answer, percent in cases:
+                with self.subTest(reader), Home(reader) as home:
+                    record = self.odd(reader, home, outside, {self.TOLD[reader][0]: answer})
+                    self.assertEqual((record["limitsStale"], [e["percent"] for e in record["limits"]]), (False, [percent]))
+                with self.subTest(reader, new=True), Home(reader) as home:
+                    new = json.loads(json.dumps(answer).replace('"end"', '"news": 1, "end"').replace('"window"', '"news": 1, "window"').replace('{"config": {', '{"config": {"news": 1, '))
+                    record = self.odd(reader, home, outside, {self.TOLD[reader][0]: new})
+                    self.assertEqual([e["percent"] for e in record["limits"]], [])
 
     def test_several_accounts(self):
         """Each is asked with its own sign-in, and each says when its numbers are old."""
@@ -498,18 +753,20 @@ class Update(unittest.TestCase):
         return run, records
 
     def test_nothing_is_asked_for_an_agent_nobody_uses(self):
-        with Home() as home, Server() as outside:
-            # As Tinkero leaves a home without an agent, on a computer with the gh command signed in.
-            home.program("gh")
-            write(f"{home.dir}/.config/gh/hosts.yml", "github.com:\n    user: dee\n")
-            for path in (".agents", ".claude", ".codex", ".pi/agent", ".gemini/config", ".hermes"):
-                os.makedirs(f"{home.dir}/{path}/skills")
-            for flag in ([], ["--limits-only"], ["--force"]):
-                run, records = self.update(home, outside, *flag)
-                self.assertEqual((run.returncode, run.stderr), (0, ""))
-                self.assertEqual(sorted(records), [f"{r}.json" for r in sorted(READERS) if r != "agy-pi"])
-                self.assertFalse(any(record["ready"] for record in records.values()))
-            self.assertEqual((outside.asked, home.started()), ([], []))
+        with Server() as outside:
+            def work(flag):
+                with Home() as home:
+                    # As Tinkero leaves a home without an agent, on a computer with the gh command signed in.
+                    home.program("gh")
+                    write(f"{home.dir}/.config/gh/hosts.yml", "github.com:\n    user: dee\n")
+                    for path in (".agents", ".claude", ".codex", ".pi/agent", ".gemini/config", ".hermes"):
+                        os.makedirs(f"{home.dir}/{path}/skills")
+                    run, records = self.update(home, outside, *flag)
+                    return run.returncode, run.stderr, sorted(records), any(record["ready"] for record in records.values()), home.started()
+            for flag, got in at_once(work, [(), ("--limits-only",), ("--force",)]).items():
+                with self.subTest(flag):
+                    self.assertEqual(got, (0, "", [f"{r}.json" for r in sorted(READERS) if r != "agy-pi"], False, []))
+            self.assertEqual(outside.asked, [])
 
     def test_a_reader_that_breaks_leaves_the_numbers_marked_as_old(self):
         with Home() as home, Server() as outside:
@@ -536,8 +793,8 @@ class Readme(unittest.TestCase):
         with open(f"{ROOT}/README.md") as handle:
             section = handle.read().split("\n## What the agents panel asks\n")[1].split("\n## ")[0]
         named = set(re.findall(r"`([a-z0-9-]+(?:\.[a-z0-9-]+)+)`", section))
-        # The two that ask through their own programs, whose addresses are not in the readers.
-        self.assertEqual(named - {"chatgpt.com"}, set(HOSTS.values()))
+        # Codex asks through its own program, whose addresses are not in the readers.
+        self.assertEqual(named, set(HOSTS.values()))
         code = ""
         for name in os.listdir(BIN):
             if name.startswith("omarchy-agent-usage-"):

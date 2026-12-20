@@ -23,7 +23,6 @@ JSON this prints.
 
 import argparse
 import json
-import math
 import os
 import re
 import shutil
@@ -59,6 +58,11 @@ from collectors import (  # noqa: E402
   scan_max_age,
   scan_opencode,
   scan_pi_sessions,
+  BadAnswer,
+  answer_amount,
+  answer_reset,
+  answer_section,
+  require_known,
 )
 
 AGENT_ID = "agy"
@@ -252,7 +256,12 @@ def extract_tier(data):
   return ""
 
 
-# How much of a bucket is spent, or None when its fraction isn't a number.
+# What a bucket is known to hold. A remainder left out is a zero only beside
+# nothing else: next to a field that is new, it may have a new name.
+BUCKET_FIELDS = {"bucketId", "id", "displayName", "name", "description", "window", "disabled", "modelId", "model_id", "tokenType", "resetTime", "reset_time"}
+
+
+# How much of a bucket is spent, or None when it doesn't say.
 # A bucket's remainder is either a fraction or an amount, which gives no
 # share of the whole to show unless it's zero, and either arrives even when
 # it is zero. Proto3 JSON leaves zero values out of answers without that
@@ -261,26 +270,31 @@ def extract_tier(data):
 def used(bucket):
   if bucket.get("disabled") is True:
     return None
-  remaining = bucket.get("remainingFraction", bucket.get("remaining_fraction"))
-  amount = bucket.get("remainingAmount", bucket.get("remaining_amount"))
-  if remaining is None and amount is not None:
-    return 1.0 if amount in (0, "0") and not isinstance(amount, bool) else None
-  if remaining is None and reset_of(bucket):
-    return 1.0
-  if remaining is None or isinstance(remaining, bool):
-    return None
-  try:
-    remaining = float(remaining)
-  except (TypeError, ValueError, OverflowError):
-    return None
-  if not math.isfinite(remaining):
-    return None
-  return round(max(0.0, min(1.0, 1.0 - remaining)), 4)
+  for key in ("remainingFraction", "remaining_fraction"):
+    if key in bucket:
+      remaining = answer_amount(bucket[key])
+      if remaining > 1:
+        raise BadAnswer("The answer holds a number that couldn't be read.")
+      return round(1.0 - remaining, 4)
+  for key in ("remainingAmount", "remaining_amount"):
+    if key in bucket:
+      return None if answer_amount(bucket[key]) > 0 else 1.0
+  return 1.0 if reset_of(bucket) and not bucket.keys() - BUCKET_FIELDS else None
 
 
 def reset_of(bucket):
-  parsed = parse_time(bucket.get("resetTime") or bucket.get("reset_time"))
-  return parsed.isoformat() if parsed else ""
+  def read(value):
+    parsed = parse_time(value)
+    return parsed.isoformat() if parsed else ""
+  return answer_reset(bucket.get("resetTime", bucket.get("reset_time")), read)
+
+
+# The buckets of a list, which are objects, every one.
+def buckets_of(holder, key="buckets"):
+  buckets = answer_section(holder, key, list)
+  if not all(isinstance(bucket, dict) and isinstance(bucket.get("window", ""), str) for bucket in buckets):
+    raise BadAnswer("The answer has a form that couldn't be read.")
+  return buckets
 
 
 # The quota summary is asked for the project the plan's answer names, as agy
@@ -304,27 +318,31 @@ def listed(data, key):
 # groups stand in for Gemini — collect_limits falls back to retrieveUserQuota
 # for Gemini's own 5-hour bucket. An answer of
 # another shape (not an object, an error, groups or the Gemini buckets that
-# aren't a list) is None, a failed check rather than a plan without quotas;
-# another group's buckets of the wrong shape skip that group.
+# aren't a list, a number that can't be read) is None, a failed check rather
+# than a plan without quotas.
 def extract_limits(data):
-  if not isinstance(data, dict) or "error" in data or not listed(data, "groups") or not listed(data, "buckets"):
+  try:
+    return read_limits(data)
+  except BadAnswer:
+    return None
+
+
+def read_limits(data):
+  if not isinstance(data, dict) or "error" in data:
     return None
   # Nothing at all is a plan without quotas; something unknown is not.
   if data and "groups" not in data and "buckets" not in data:
     return None
-  groups = [g for g in data.get("groups") or [] if isinstance(g, dict)]
-  if not groups and data.get("buckets"):
+  groups = buckets_of(data, "groups")
+  if not groups and buckets_of(data):
     groups = [{"displayName": "Gemini", "buckets": data["buckets"]}]
   if not groups:
     return []
   gemini = next((g for g in groups if "gemini" in str(g.get("displayName") or g.get("name") or "").lower()), None)
-  if gemini and not listed(gemini, "buckets"):
-    return None
-
   limits = []
   session = weekly = None
-  for bucket in (gemini or {}).get("buckets") or []:
-    if not isinstance(bucket, dict) or used(bucket) is None:
+  for bucket in buckets_of(gemini or {}):
+    if used(bucket) is None:
       continue
     window = str(bucket.get("window") or "").lower()
     bucket_id = str(bucket.get("bucketId") or bucket.get("id") or "").lower()
@@ -343,9 +361,8 @@ def extract_limits(data):
       continue
     group_name = str(group.get("displayName") or group.get("name") or "").strip()
     short = "Claude/GPT" if "claude" in group_name.lower() else (group_name or "3P")
-    buckets = group.get("buckets")
-    for bucket in buckets if isinstance(buckets, list) else []:
-      if isinstance(bucket, dict) and (used(bucket) or 0) > 0:
+    for bucket in buckets_of(group):
+      if (used(bucket) or 0) > 0:
         title = f"{short} {'Weekly' if 'week' in str(bucket.get('window') or '').lower() else 'Session'}"
         limits.append({"label": title, "title": title, "percent": used(bucket), "resetsAt": reset_of(bucket)})
   return limits
@@ -356,13 +373,18 @@ def extract_limits(data):
 # constrained one when models don't share a pool — and drop the rolling now+5h
 # reset Google sends on untouched (0% used) buckets.
 def extract_model_limits(data):
-  if not isinstance(data, dict) or "error" in data or not listed(data, "buckets"):
+  try:
+    return read_model_limits(data)
+  except BadAnswer:
+    return None
+
+
+def read_model_limits(data):
+  if not isinstance(data, dict) or "error" in data:
     return None
   best_pct = None
   best_reset = None
-  for bucket in data.get("buckets") or []:
-    if not isinstance(bucket, dict):
-      continue
+  for bucket in buckets_of(data):
     model = str(bucket.get("modelId") or bucket.get("model_id") or "").strip().lower()
     if model.startswith("models/"):
       model = model[7:]
@@ -480,9 +502,22 @@ def collect_limits(entries, force):
     else:
       result.update(limits=[], tierLabel="", accountName=account_name, fetchedAtMs=0)
 
+  def failed(info):
+    entry, help_text, transport = info
+    keep(entry)
+    result.update(authHelpText=help_text, retryAdvised=transport)
+    if not result["limits"]:
+      result["usageStatusText"] = "Gemini limits unavailable"
+    return result
+
   def answered(entry, tier, limits):
     # A plan with no quota windows to report is healthy, with no meters.
     cache = limits_cache(entry)
+    if cache:
+      try:
+        require_known(cache, limits)
+      except BadAnswer as error:
+        return failed((entry, str(error), False))
     fetched = cache.save(limits, tierLabel=tier) if cache else now_ms()
     result.update(limits=limits, tierLabel=tier, accountName=str((entry or {}).get("email") or ""), live=True, fetchedAtMs=fetched)
     return result
@@ -553,14 +588,6 @@ def collect_limits(entries, force):
       break
     return answered(entry, tier, limits)
 
-  def failed(info):
-    entry, help_text, transport = info
-    keep(entry)
-    result.update(authHelpText=help_text, retryAdvised=transport)
-    if not result["limits"]:
-      result["usageStatusText"] = "Gemini limits unavailable"
-    return result
-
   if failure:
     return failed(failure)
 
@@ -615,10 +642,13 @@ def omp_usage(omp):
     if key in seen:
       continue
     seen.add(key)
-    fraction = amount.get("usedFraction")
-    if isinstance(fraction, bool) or not isinstance(fraction, (int, float)):
+    if "usedFraction" not in amount:
       continue
-    groups.setdefault(label, []).append({"window": str(window.get("id") or ""), "remainingFraction": 1.0 - fraction, "resetTime": window.get("resetsAt")})
+    try:
+      fraction = answer_amount(amount["usedFraction"])
+    except BadAnswer:
+      return None
+    groups.setdefault(label, []).append({"window": str(window.get("id") or ""), "remainingFraction": max(0.0, 1.0 - fraction), "resetTime": window.get("resetsAt")})
   metadata = reports[0].get("metadata") if isinstance(reports[0].get("metadata"), dict) else {}
   quota = {"groups": [{"displayName": name, "buckets": buckets} for name, buckets in groups.items()]}
   return quota, str(metadata.get("email") or "")
@@ -645,7 +675,8 @@ def omp_answer(omp, entries):
       tier = extract_tier(post("loadCodeAssist", entry["accessToken"]))
     except HttpError:
       pass
-  return entry, tier, extract_limits(quota)
+  limits = extract_limits(quota)
+  return None if limits is None else (entry, tier, limits)
 
 
 # A transcript step's tokens as (input, output, cache read, cache write).
