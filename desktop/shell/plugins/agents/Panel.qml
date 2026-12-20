@@ -2082,8 +2082,8 @@ Panel {
     Item {
       id: sectionHead
       width: parent.width
-      // Where the line's text has to stop: before its buttons.
-      readonly property real textEnd: sectionActions.x - Style.space(8)
+      // Where the line's text has to stop: before its note and its buttons.
+      readonly property real textEnd: sectionActions.x - Style.space(8) - (sectionNote.visible ? sectionNote.implicitWidth + Style.space(8) : 0)
       implicitHeight: Math.max(sectionMark.height, sectionName.implicitHeight)
       // Lit for the keyboard, and as the drop spot while an agent is dragged.
       readonly property bool lit: root.dragProviderId !== "" ? root.dragTarget === section.providerIndex : root.hasKey("provider", section.providerIndex)
@@ -2228,7 +2228,8 @@ Panel {
       }
 
       UsageNote {
-        anchors.left: sectionPlan.visible ? sectionPlan.right : sectionName.right
+        id: sectionNote
+        anchors.left: sectionPlan.visible && sectionPlan.width > 0 ? sectionPlan.right : sectionAccount.visible ? sectionAccount.right : sectionName.right
         anchors.leftMargin: Style.space(8)
         anchors.verticalCenter: sectionName.verticalCenter
         visible: !section.editingName && !section.noteInRow && message !== ""
