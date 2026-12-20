@@ -28,7 +28,7 @@ You need Fedora 45 Workstation on an x86_64 computer, with its own login screen 
 curl -fsSLO https://raw.githubusercontent.com/dromeropa/tinkero/v45.0/install.sh && bash install.sh
 ```
 
-The script first checks the computer and changes nothing. Then it shows what it will do and asks, twice: before it adds the repository and the packages, and before it writes settings into your home folder. `sudo` asks for your password, and `dnf` asks too: whether to enable the repository, perhaps how to treat packages from different sources (press `Enter` for its suggestion), then whether to install the packages it lists, and whether to import the repository's key. A no to any of these stops the script, which says what was done until then. After a no to the last one, choosing Tinkero at the login screen still creates its settings, as it does for any user. A settings file you already have is never overwritten.
+The script first checks the computer and changes nothing. Then it shows what it will do and asks, twice: before it adds the repository and the packages, and before it writes settings into your home folder. `sudo` asks for your password, and `dnf` asks too: whether to enable the repository, perhaps how to treat packages from different sources (press `Enter` for its suggestion), then whether to install the packages it lists, and whether to import the repository's key. A no to any of these stops the script, which says what was done until then. After a no to the question about your settings, choosing Tinkero at the login screen still creates its settings, as it does for any user. A settings file you already have is never overwritten.
 
 If it stops halfway, it says what failed. Run it again: it goes on from there. On a finished installation it changes nothing.
 

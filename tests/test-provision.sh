@@ -416,7 +416,7 @@ mkdir -p "$HOME"/.local/state/omarchy/{clipboard-images,notifications,agents/acc
 echo '[]' > "$HOME/.local/state/omarchy/clipboard-history.json"; echo '[]' > "$HOME/.local/state/omarchy/notifications/history.json"; echo k > "$HOME/.local/state/omarchy/agents/accounts/claude/two/.credentials.json"
 for f in plugins/alice.counter/a.qml backgrounds/nord/a.png themes/mine/colors.toml defaults/agent; do echo x > "$HOME/.config/omarchy/$f"; done
 echo old > "$HOME/.config/hypr/hyprland.lua.bak.1797720566"
-mkdir -p "$HOME/.local/state/Omarchy/omasnap/recent" "$HOME/.local/state/omarchy/current/theme" "$HOME/.config/btop/themes"; echo png > "$HOME/.local/state/Omarchy/omasnap/recent/1.png"
+mkdir -p "$HOME/.local/state/Omarchy/omasnap/recent" "$HOME/.local/state/omarchy/current/theme" "$HOME/.config/btop/themes"; echo png > "$HOME/.local/state/Omarchy/omasnap/recent/1.png"; echo x > "$HOME/.local/state/omarchy/current/theme/btop.theme"
 echo "-- $HOME/.local/state/omarchy/current/theme" >> "$HOME/.config/hypr/hyprland.lua"; ln -sfn "$HOME/.local/state/omarchy/current/theme/btop.theme" "$HOME/.config/btop/themes/current.theme"
 out=$("$T" --remove 2>&1)
 said=$(grep -F 'kept (yours to delete): .local/state/omarchy, with' <<<"$out")
