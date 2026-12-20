@@ -50,6 +50,7 @@ from collectors import (  # noqa: E402
   number,
   obj,
   open_json,
+  provider_url,
   opencode_db,
   pi_session_roots,
   read_json,
@@ -60,12 +61,17 @@ from collectors import (  # noqa: E402
   scan_pi_sessions,
   today as today_string,
   warn,
+  BadAnswer,
+  answer_reset,
+  answer_section,
+  answer_share,
+  require_known,
 )
 
 AGENT_ID = "claude"
 AGENT_NAME = "Claude"
 AUTH_HELP = "Run `claude auth login` to restore authoritative usage."
-USAGE_ENDPOINT = "https://api.anthropic.com/api/oauth/usage"
+USAGE_ENDPOINT = provider_url("https://api.anthropic.com/api/oauth/usage")
 # Anthropic rate-limits its usage endpoint readily. A refused re-check of
 # numbers this recent still describes the account; only older ones are
 # reported as stale.
@@ -429,21 +435,11 @@ def plan_label(tier: str, subscription: str) -> str:
   return (plan or "Max") + " " + match.group(1)
 
 
-def parse_utilization(value: Any) -> float:
-  try:
-    return float(str(value).strip().replace("%", ""))
-  except Exception:
-    return float("nan")
-
-
 # Every utilization and percent this endpoint answers is a percentage: Claude
 # Code's own /usage renders each as `${Math.floor(utilization)}% used`, so 0.6
 # is 0.6%, not 60%.
-def normalize_utilization(value: Any) -> float:
-  n = parse_utilization(value)
-  if not (n >= 0):
-    return -1.0
-  return min(1.0, n / 100.0)
+def utilization(value: Any) -> float:
+  return answer_share(value.strip().removesuffix("%") if isinstance(value, str) else value)
 
 
 def normalize_reset_at(value: Any) -> str:
@@ -459,17 +455,12 @@ def normalize_reset_at(value: Any) -> str:
     try:
       return dt.datetime.fromtimestamp(ts / 1000, dt.timezone.utc).isoformat()
     except Exception:
-      return raw
+      return ""
   try:
     parsed = dt.datetime.fromisoformat(raw.replace("Z", "+00:00"))
     return parsed.isoformat()
   except Exception:
-    return raw
-
-
-def usage_bucket(payload: dict[str, Any], key: str) -> dict[str, Any] | None:
-  bucket = payload.get(key)
-  return bucket if isinstance(bucket, dict) else None
+    return ""
 
 
 # An entry's `kind` names its window the way the flat buckets' keys do
@@ -498,14 +489,12 @@ def scoped_window(kind: str) -> str:
 # only the pair of model and window tells them apart, so both make the title
 # and both make the key that keeps a repeat out.
 def scoped_limits(payload: dict[str, Any]) -> list[dict[str, Any]]:
-  entries = payload.get("limits")
-  if not isinstance(entries, list):
-    return []
+  entries = answer_section(payload, "limits", list)
   out: list[dict[str, Any]] = []
   seen: set[tuple[str, str]] = set()
   for entry in entries:
     if not isinstance(entry, dict):
-      continue
+      raise BadAnswer("The answer has a form that couldn't be read.")
     scope = entry.get("scope")
     model = scope.get("model") if isinstance(scope, dict) else None
     if not isinstance(model, dict):
@@ -514,11 +503,9 @@ def scoped_limits(payload: dict[str, Any]) -> list[dict[str, Any]]:
     # still names a window worth showing.
     name = str(model.get("display_name") or model.get("id") or "").strip()
     kind = str(entry.get("kind") or "").strip()
-    if name == "" or (name, kind) in seen:
+    if name == "" or (name, kind) in seen or "percent" not in entry:
       continue
-    percent = normalize_utilization(entry.get("percent"))
-    if percent < 0:
-      continue
+    percent = utilization(entry["percent"])
     seen.add((name, kind))
     window = scoped_window(kind)
     title = name + " " + window if window else name
@@ -526,13 +513,13 @@ def scoped_limits(payload: dict[str, Any]) -> list[dict[str, Any]]:
       "label": title,
       "title": title,
       "percent": percent,
-      "resetsAt": normalize_reset_at(entry.get("resets_at")),
+      "resetsAt": answer_reset(entry.get("resets_at"), normalize_reset_at),
     })
   return out
 
 
 
-def probe_limits(access_token: str) -> dict[str, Any]:
+def probe_limits(access_token: str, cache: LimitsCache, identified: bool) -> dict[str, Any]:
   request = urllib.request.Request(
     USAGE_ENDPOINT,
     headers={
@@ -575,26 +562,26 @@ def probe_limits(access_token: str) -> dict[str, Any]:
   # The account's week is `seven_day`, the row Claude Code's own /usage titles
   # "Current week (all models)". `seven_day_oauth_apps` is a side bucket it
   # groups with cowork and omelette and never shows as the weekly limit.
-  weekly = usage_bucket(payload, "seven_day")
-  session = usage_bucket(payload, "five_hour")
-
   limits = []
-  if session is not None:
-    percent = normalize_utilization(session.get("utilization"))
-    if percent >= 0:
-      limits.append({"label": "Session (5-hour)", "percent": percent, "resetsAt": normalize_reset_at(session.get("resets_at"))})
-  if weekly is not None:
-    percent = normalize_utilization(weekly.get("utilization"))
-    if percent >= 0:
-      limits.append({"label": "Weekly (7-day)", "percent": percent, "resetsAt": normalize_reset_at(weekly.get("resets_at"))})
-  limits.extend(scoped_limits(payload))
+  try:
+    for key, label in (("five_hour", "Session (5-hour)"), ("seven_day", "Weekly (7-day)")):
+      bucket = answer_section(payload, key)
+      if "utilization" in bucket:
+        limits.append({"label": label, "percent": utilization(bucket["utilization"]), "resetsAt": answer_reset(bucket.get("resets_at"), normalize_reset_at)})
+    limits.extend(scoped_limits(payload))
+    # A sign-in that doesn't say whose it is may be somebody else's by now,
+    # whose plan never had those limits.
+    if limits and identified:
+      require_known(cache, limits)
+  except BadAnswer as error:
+    return {"ok": False, "helpText": f"{error} Local Claude Code stats are still shown."}
 
   if not limits:
     return {"ok": False, "helpText": "Anthropic's usage endpoint returned no limits. Local Claude Code stats are still shown."}
   return {"ok": True, "limits": limits}
 
 
-def collect_limits(access_token: str, expires_at_ms: int, refresh_expires_at_ms: int, force: bool, cache_name: str = "claude-limits.json") -> dict[str, Any]:
+def collect_limits(access_token: str, expires_at_ms: int, refresh_expires_at_ms: int, force: bool, cache_name: str, identified: bool) -> dict[str, Any]:
   # `live` says the numbers came from Anthropic just now (or within the reuse
   # window) rather than from a cache kept past a failed or impossible probe.
   # `fetchedAtMs` says when they were measured, so a stale account can say
@@ -652,7 +639,7 @@ def collect_limits(access_token: str, expires_at_ms: int, refresh_expires_at_ms:
     result["authHelpText"] = ""
     return result
 
-  probe = probe_limits(access_token)
+  probe = probe_limits(access_token, cache, identified)
   if probe["ok"]:
     result["limits"] = probe["limits"]
     result["live"] = True
@@ -736,7 +723,7 @@ def account_limits(account: dict[str, Any], login: dict[str, Any], force: bool) 
     cache_name = "claude-limits.json"
   else:
     cache_name = f"claude-limits-{key}.json"
-  limits = collect_limits(*login["token"], force, cache_name)
+  limits = collect_limits(*login["token"], force, cache_name, bool(identity))
   extra = {"email": login["email"]} if login["email"] else {}
   return account_entry(account, limits, login["plan"], **extra)
 
@@ -775,7 +762,7 @@ def main() -> int:
     # and registering the home later keeps its cache.
     identity = re.sub(r"[^A-Za-z0-9_-]", "", current_account_id(claude_dir))
     cache_name = f"claude-limits-{identity}.json" if identity else "claude-limits.json"
-    limits = collect_limits(access_token, expires_at_ms, refresh_expires_at_ms, args.force, cache_name)
+    limits = collect_limits(access_token, expires_at_ms, refresh_expires_at_ms, args.force, cache_name, bool(identity))
     stale, fetched_at = not limits["live"] and bool(limits["limits"]), limits["fetchedAtMs"]
     # Asking for a sign-in only makes sense where Claude Code is in use: its
     # config home or profile exists, or there is local usage. A machine that

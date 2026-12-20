@@ -94,6 +94,9 @@ assert_eq "$(jq -r '.barWidget.defaults.providers | keys | join(" ")' "$S/plugin
 lacks "$(cat "$P" "$S/plugins/agents/Main.qml")" '[lL]ocalModel|[tT]ailscale|--provider|/etc/omarchy/region' "agents: no local models, Tailscale or region"
 kinds=$(sed -nE 's/.*label: .*kind: "([a-z]+)".*/\1/p' "$P"); assert_contains "$kinds" theme "agents: the starters are read"
 for k in $kinds; do if grep -qE "^$k\) prompt=" "$R/omarchy-agent-make"; then ok "agents: omarchy-agent-make knows '$k'"; else not_ok "agents: omarchy-agent-make knows '$k'"; fi; done
+# the mark that says why numbers are old stands after the last word of its line, and before the buttons
+assert_contains "$(grep -A1 'id: sectionNote' "$P")" 'sectionPlan.visible && sectionPlan.width > 0 ? sectionPlan.right : sectionAccount.visible ? sectionAccount.right : sectionName.right' "agents: the mark follows the plan, else the account's name, else the agent's"
+assert_contains "$(grep 'property real textEnd:' "$P")" '(sectionNote.visible ? sectionNote.implicitWidth + Style.space(8) : 0)' "agents: the line's text leaves the mark its place before the buttons"
 
 # --- a session's first shell, and the ones after it
 # the launcher covers the startup until the shell has marked the session; both name one file

@@ -119,7 +119,21 @@ The desktop portal asks what to record, and nothing else. The recorder's authors
 
 ## What the agents panel asks
 
-The agents panel in the bar shows how much of your plans is used. For every agent you are signed in to, it asks that agent's own provider: Anthropic for Claude Code, OpenAI for Codex, xAI for Grok, Cursor, GitHub for Copilot, Meta for Muse, Google for Antigravity, and OpenCode for its Go plan. The question carries your sign-in and nothing of your conversations. To count tokens the panel also reads the sessions these agents, Qwen Code, Pi and omp keep on this computer, and those counts stay here.
+The agents panel in the bar shows how much of your plans is used. For every agent you are signed in to, it asks that agent's own provider. Every question carries your sign-in there, and nothing of your conversations:
+
+| Agent | Who is asked | What is sent besides the sign-in |
+|---|---|---|
+| Claude Code | Anthropic, `api.anthropic.com` | Nothing |
+| Codex | OpenAI, by Codex's own program, which the panel starts for a moment and which chooses the address | What Codex sends when it starts: it may renew the sign-in and fetch its list of plugins |
+| Grok Build | xAI, `cli-chat-proxy.grok.com` | Nothing |
+| Cursor | Cursor, `api2.cursor.sh` | The last seven days, as dates, because the token counts come from there too |
+| Copilot | GitHub, `api.github.com`, once there is a `~/.copilot` | Nothing. The sign-in is the one of the `gh` command, or a token in `COPILOT_QUOTA_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN` |
+| Muse Code | Meta, `api.meta.ai` | Nothing. The answer holds a key for Muse's models, which Tinkero does not keep |
+| Antigravity | Google, by the program `agy`. Without it, or when you signed in to Antigravity in omp, Pi or opencode, the panel asks `daily-cloudcode-pa.googleapis.com` | The Google project that the first answer names. A lapsed sign-in of omp is renewed by `omp usage` |
+| opencode, for its Go plan | OpenCode, `opencode.ai` | The id of your workspace, if you signed in to the OpenCode Console. The key is opencode's, Pi's or omp's, or the one in `OPENCODE_API_KEY` or `OPENCODE_GO_API_KEY` |
+| Qwen Code | Nobody | |
+
+For an agent without a sign-in nothing is asked. What the panel asks by itself goes only to the address in its row, with the sign-in, also when the answer points elsewhere. Codex's program, `agy` and omp, which the panel starts for this, also contact their own sign-in and plugin servers, which are not listed here. To count tokens the panel also reads the sessions these agents, Pi and omp keep on this computer, and those counts stay here.
 
 It asks at login, every 15 minutes, and when you open the panel. With several accounts of one agent it asks every 3 minutes while the one in use is nearly used up. A provider that cannot be reached is asked again after half a minute. In a terminal in the Tinkero session:
 
@@ -134,6 +148,8 @@ Dictation needs [voxtype](https://github.com/peteonrails/voxtype), which Tinkero
 ## Web searches of Pi
 
 Tinkero gives the agent Pi, if you install it, a web search. Pi sends its web searches to [Exa](https://exa.ai), without an account, unless `SEARXNG_URL`, `TAVILY_API_KEY`, `BRAVE_API_KEY` or `EXA_API_KEY` names another service.
+
+When it starts for the first time, Pi also downloads the program [`fd`](https://github.com/sharkdp/fd), which finds files, from GitHub into `~/.pi/agent/bin`, unless `fd` is installed.
 
 ## Branding
 

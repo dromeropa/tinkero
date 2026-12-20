@@ -71,6 +71,7 @@ from collectors import (  # noqa: E402
   local_day,
   number,
   open_json,
+  provider_url,
   read_json,
   scan_max_age,
   stamp,
@@ -85,7 +86,7 @@ AUTH_HELP = (
 )
 
 ULTRA_SECONDS = 1_000_000_000
-QUOTA_URL = "https://api.github.com/copilot_internal/user"
+QUOTA_URL = provider_url("https://api.github.com/copilot_internal/user")
 REMOTE_TIMEOUT = 6.0
 
 # Plan names as the quota endpoint spells them.
@@ -648,7 +649,7 @@ def quota_amount(value: Any) -> float | None:
     return None
   try:
     amount = float(value)
-  except ValueError:
+  except (ValueError, OverflowError):
     return None
   return amount if math.isfinite(amount) and amount >= 0 else None
 
@@ -703,14 +704,15 @@ def ask_quota(token: str) -> dict[str, Any]:
       used = max(0.0, entitlement - remaining)
     elif percent_remaining is not None:
       used = entitlement * max(0.0, 100.0 - percent_remaining) / 100.0
-  if not unlimited and (entitlement is None or used is None):
+  resets_at = payload.get("quota_reset_date_utc")
+  if (not unlimited and (entitlement is None or used is None)) or (resets_at not in (None, "") and parse_event_time(resets_at) is None):
     return {"available": False, "reason": "bad-payload"}
   return {
     "available": True,
     "unlimited": unlimited,
     "entitlement": entitlement or 0.0,
     "used": used or 0.0,
-    "resetsAt": str(payload.get("quota_reset_date_utc") or ""),
+    "resetsAt": str(resets_at or ""),
     "planLabel": API_PLAN_LABELS.get(str(payload.get("copilot_plan") or "").strip().lower(), ""),
   }
 

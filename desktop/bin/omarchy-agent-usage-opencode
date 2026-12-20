@@ -14,7 +14,6 @@ reads the JSON this prints.
 
 import argparse
 import json
-import math
 import os
 import sqlite3
 import sys
@@ -41,9 +40,15 @@ from collectors import (  # noqa: E402
   open_json,
   opencode_db,
   pi_session_roots,
+  provider_url,
   scan_max_age,
   scan_opencode,
   scan_pi_sessions,
+  BadAnswer,
+  answer_reset,
+  answer_section,
+  answer_share,
+  require_known,
 )
 
 AGENT_ID = "opencode"
@@ -53,7 +58,7 @@ AGENT_NAME = "OpenCode"
 # no usage endpoint. Limits are per-account, so they come from the same key
 # regardless of which provider id a given run used. A Console session asks
 # Console's own endpoint for the same numbers.
-API_BASE_URL = "https://opencode.ai"
+API_BASE_URL = provider_url("https://opencode.ai")
 USAGE_PATH = "/zen/go/v1/usage"
 CONSOLE_USAGE_PATH = "/inference/go/v1/usage"
 CONSOLE_ORG_HEADER = "x-opencode-org-id"
@@ -68,18 +73,6 @@ NO_PLAN_RECHECK_SECONDS = 3600
 # gateway and "opencode-go" for the Go plan. Both spend the same account and
 # both appear in pi sessions and in opencode's own database.
 PROVIDERS = ("opencode", "opencode-go")
-
-
-# Usage percentages arrive as 0-100; the record contract wants 0-1. An
-# unreadable value returns -1 so the caller can drop the window.
-def fraction(value):
-  if isinstance(value, bool):
-    return -1.0
-  try:
-    percent = float(value) / 100.0
-  except (TypeError, ValueError):
-    return -1.0
-  return percent if math.isfinite(percent) else -1.0
 
 
 def model_name(raw):
@@ -246,30 +239,26 @@ def iso_reset(value):
 # "usagePercent" and "resetInSec". Both are read, so the collector doesn't
 # depend on which one answers.
 def parse_usage(payload):
-  usage = payload.get("usage") if isinstance(payload, dict) else None
-  usage = usage if isinstance(usage, dict) else (payload if isinstance(payload, dict) else {})
+  usage = answer_section(payload, "usage") or payload
   limits = []
   for name, label in (("rolling", "Rolling (5h)"), ("weekly", "Weekly (7-day)"), ("monthly", "Monthly")):
-    window = usage.get(name)
-    if not isinstance(window, dict):
-      window = payload.get(name + "Usage") if isinstance(payload, dict) else None
-    if not isinstance(window, dict):
+    window = answer_section(usage, name) or answer_section(payload, name + "Usage")
+    key = next((key for key in ("percent", "usagePercent") if key in window), "")
+    if not key:
       continue
-    percent = fraction(window.get("percent", window.get("usagePercent")))
-    if percent < 0:
-      continue
+    percent = answer_share(window[key])
     # A rate-limited window is spent until it resets, whatever it reads.
     if str(window.get("status") or "") == "rate-limited":
       percent = 1.0
     limits.append({
       "label": label,
-      "percent": max(0.0, min(1.0, percent)),
-      "resetsAt": iso_reset(window.get("resetsAt")) or reset_from_seconds(window.get("resetInSec")),
+      "percent": percent,
+      "resetsAt": answer_reset(window.get("resetsAt"), iso_reset) or answer_reset(window.get("resetInSec"), reset_from_seconds),
     })
   return limits
 
 
-def probe_limits(credential):
+def probe_limits(credential, cache):
   request = urllib.request.Request(credential.url, headers={
     "Authorization": "Bearer " + credential.token,
     "Accept": "application/json",
@@ -302,7 +291,12 @@ def probe_limits(credential):
 
   if not isinstance(payload, dict) or not payload:
     return {"ok": False, "helpText": "OpenCode's usage endpoint returned no data. Local OpenCode stats are still shown."}
-  limits = parse_usage(payload)
+  try:
+    limits = parse_usage(payload)
+    if limits:
+      require_known(cache, limits)
+  except BadAnswer as error:
+    return {"ok": False, "helpText": f"{error} Local OpenCode stats are still shown."}
   if not limits:
     return {"ok": False, "helpText": "OpenCode's usage endpoint returned no quota windows. Local OpenCode stats are still shown."}
   return {"ok": True, "limits": limits}
@@ -344,7 +338,7 @@ def collect_limits(force):
     if cache.fresh(force):
       return answer(fallback, fetched_at, False)
 
-    probe = probe_limits(candidate)
+    probe = probe_limits(candidate, cache)
     if probe.get("ok"):
       return answer(probe["limits"], cache.save(probe["limits"], only_if_newer=True), False)
 

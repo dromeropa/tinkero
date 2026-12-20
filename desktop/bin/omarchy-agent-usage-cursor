@@ -40,20 +40,25 @@ from collectors import (  # noqa: E402
   emit,
   empty_bucket,
   empty_stats,
-  finite,
   number,
   open_json,
+  provider_url,
   read_json,
   scan_cache_paths,
   scan_max_age,
   token_lapsed,
-  trusted_endpoint,
+  BadAnswer,
+  answer_amount,
+  answer_reset,
+  answer_section,
+  answer_share,
+  require_known,
 )
 
 AGENT_ID = "cursor"
 AGENT_NAME = "Cursor"
 AUTH_HELP = "Sign in to the Grok Build editor, or run `cursor-agent login`."
-API_BASE_URL = "https://api2.cursor.sh"
+API_BASE_URL = provider_url("https://api2.cursor.sh")
 SERVICE = "aiserver.v1.DashboardService"
 REQUEST_TIMEOUT = 20
 RECENT_DAYS = 7
@@ -65,11 +70,6 @@ class CursorError(Exception):
     self.auth = auth
     # Nothing answered at all, so the panel should try again soon.
     self.transport = transport
-
-
-def fraction(value: Any) -> float:
-  # Cursor reports whole percentages; the panel's meters take 0..1.
-  return min(1.0, max(0.0, finite(value) / 100))
 
 
 # The Cursor CLI keeps its config beside auth.json and in ~/.cursor, the editor
@@ -101,13 +101,12 @@ def base_record(**overrides: Any) -> dict[str, Any]:
 
 
 class CursorClient:
-  def __init__(self, token: str, api_base_url: str) -> None:
+  def __init__(self, token: str) -> None:
     self.token = token
-    self.api_base_url = api_base_url.rstrip("/")
 
   def call(self, method: str, payload: dict[str, Any]) -> dict[str, Any]:
     request = urllib.request.Request(
-      f"{self.api_base_url}/{SERVICE}/{method}",
+      f"{API_BASE_URL}/{SERVICE}/{method}",
       data=json.dumps(payload).encode("utf-8"),
       headers={
         "Content-Type": "application/json",
@@ -276,19 +275,6 @@ def week_stats(client: CursorClient, today: date, key: str, max_age_seconds: flo
 # ------------------------------------------------------------------ limits
 
 
-# One section of the period reply. Connect's JSON leaves an empty message out
-# (or sends null), so a missing section is a plan with nothing in it; one of
-# another type is a reply this doesn't read, which must not pass for no meters
-# and replace the known limits.
-def usage_section(period: dict[str, Any], key: str) -> dict[str, Any]:
-  section = period.get(key)
-  if section is None:
-    return {}
-  if not isinstance(section, dict):
-    raise CursorError("Cursor's dashboard sent usage in a form this doesn't read.")
-  return section
-
-
 # PlanInfo.included_usage_period says whether the included allowance runs on
 # the billing cycle or resets each week, at included_usage_resets_at. The
 # enum may arrive as its number or its name, prefixed or not.
@@ -319,12 +305,15 @@ def summarize_limits(period: dict[str, Any], plan_info: dict[str, Any] | None = 
   panel attaches them to that row rather than showing four rows that each
   read "Monthly". The on-demand budget always runs on the billing cycle.
   """
-  plan = usage_section(period, "planUsage")
-  spend = usage_section(period, "spendLimitUsage")
-  resets_at = iso(period.get("billingCycleEnd"))
+  if not any(period.get(key) is not None for key in ("planUsage", "spendLimitUsage", "billingCycleEnd")):
+    raise CursorError("Cursor's dashboard sent usage in a form this doesn't read.")
+  # Connect's JSON leaves an empty message out, or sends null.
+  plan = answer_section(period, "planUsage")
+  spend = answer_section(period, "spendLimitUsage")
+  resets_at = answer_reset(period.get("billingCycleEnd"), iso)
   window, included_resets_at = "Monthly", resets_at
   if weekly_included(plan_info):
-    window, included_resets_at = "Weekly", weekly_reset((plan_info or {}).get("includedUsageResetsAt"))
+    window, included_resets_at = "Weekly", answer_reset((plan_info or {}).get("includedUsageResetsAt"), weekly_reset)
   limits = []
 
   for label, title, key in (
@@ -333,11 +322,11 @@ def summarize_limits(period: dict[str, Any], plan_info: dict[str, Any] | None = 
     ("Named models", f"Named models {window}", "apiPercentUsed"),
   ):
     if key in plan:
-      limits.append({"label": label, "title": title, "percent": fraction(plan.get(key)), "resetsAt": included_resets_at})
+      limits.append({"label": label, "title": title, "percent": answer_share(plan[key]), "resetsAt": included_resets_at})
 
-  limit_cents = number(spend.get("individualLimit"))
-  if limit_cents > 0:
-    used_cents = number(spend.get("individualUsed"))
+  limit_cents = answer_amount(spend["individualLimit"]) if "individualLimit" in spend else 0
+  if limit_cents > 0 and "individualUsed" in spend:
+    used_cents = answer_amount(spend["individualUsed"])
     limits.append(dict(on_demand_names(used_cents, limit_cents), percent=min(1.0, used_cents / limit_cents), resetsAt=resets_at, onDemandLimitCents=limit_cents))
   return limits
 
@@ -347,6 +336,18 @@ def summarize_limits(period: dict[str, Any], plan_info: dict[str, Any] | None = 
 def on_demand_names(used_cents: float, limit_cents: float) -> dict[str, str]:
   label = f"On-demand ${used_cents / 100:.2f} / ${limit_cents / 100:.2f}"
   return {"label": label, "title": f"{label} Monthly"}
+
+
+# What a meter is called whatever it stands at: the on-demand one names its
+# dollars.
+def meter(entry: dict[str, Any]) -> str:
+  return "On-demand" if entry.get("onDemandLimitCents") else str(entry.get("label") or "")
+
+
+# A person who turns on-demand usage off gets a budget of zero, which is an
+# answer and not a missing field.
+def without_budget(period: dict[str, Any]) -> tuple[str, ...]:
+  return ("On-demand",) if answer_section(period, "spendLimitUsage").get("individualLimit") in (0, "0") else ()
 
 
 def limits_cache(key: str) -> LimitsCache:
@@ -371,14 +372,14 @@ def kept_limits(cache: LimitsCache) -> list[dict[str, Any]]:
 # ---------------------------------------------------------------- assembly
 
 
-def scan(api_base_url: str, auth_path: Path, limits_only: bool, state_db: Path | None = None, force: bool = False) -> dict[str, Any]:
+def scan(auth_path: Path, limits_only: bool, state_db: Path | None = None, force: bool = False) -> dict[str, Any]:
   token = cursor_token(auth_path, state_db)
   if not token:
     if cursor_in_use(auth_path):
       return base_record(ready=True, usageStatusText="Waiting for auth", authHelpText=AUTH_HELP)
     return base_record()
 
-  client = CursorClient(token, api_base_url)
+  client = CursorClient(token)
   account_name = cursor_account_name(token, state_db)
   key = account_key(token)
   cache = limits_cache(key)
@@ -409,11 +410,6 @@ def scan(api_base_url: str, auth_path: Path, limits_only: bool, state_db: Path |
     record.update(carried_stats(key, today))
     return record
 
-  # CURSOR_API_ENDPOINT moves the endpoint, never the sign-in onto a
-  # connection anyone on the way can read.
-  if not trusted_endpoint(api_base_url):
-    return failed("" if kept else "Cursor limits unavailable", "CURSOR_API_ENDPOINT must use HTTPS (plain HTTP only for loopback).")
-
   if token_lapsed(token):
     return failed(
       "Limits paused",
@@ -438,6 +434,9 @@ def scan(api_base_url: str, auth_path: Path, limits_only: bool, state_db: Path |
     if plan is None and cache.data.get("weekly") is True:
       raise CursorError("Cursor's plan couldn't be checked.")
     limits = summarize_limits(period, plan)
+    require_known(cache, limits, gone=without_budget(period), name=meter)
+  except BadAnswer as error:
+    return failed("" if kept else "Cursor limits unavailable", str(error))
   except CursorError as error:
     if error.auth:
       return failed("Sign-in expired", "Cursor refused the saved sign-in. " + AUTH_HELP)
@@ -462,12 +461,11 @@ def main() -> int:
   parser.add_argument("--force", action="store_true")
   parser.add_argument("--limits-only", action="store_true")
   parser.add_argument("--auth-path", default=os.environ.get("CURSOR_AUTH_PATH", ""))
-  parser.add_argument("--api-base-url", default=os.environ.get("CURSOR_API_ENDPOINT", API_BASE_URL))
   args = parser.parse_args()
 
   auth_path = Path(args.auth_path).expanduser() if args.auth_path else cursor_auth_path()
   try:
-    record = scan(args.api_base_url, auth_path, args.limits_only, force=args.force)
+    record = scan(auth_path, args.limits_only, force=args.force)
   # scan() keeps the last limits through any failed check; only a failure
   # before it knows the account ends up here.
   except Exception as error:

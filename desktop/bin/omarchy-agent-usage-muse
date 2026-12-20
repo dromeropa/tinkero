@@ -66,14 +66,20 @@ from collectors import (  # noqa: E402
   open_json,
   opencode_db,
   pi_session_roots,
+  provider_url,
   read_json,
   scan_max_age,
   scan_opencode,
   scan_pi_sessions,
   token_count,
-  trusted_endpoint,
   warn,
   write_json,
+  BadAnswer,
+  answer_amount,
+  answer_reset,
+  answer_section,
+  answer_share,
+  require_known,
 )
 
 AGENT_ID = "muse"
@@ -94,20 +100,7 @@ MAX_SESSION_BYTES = 512 * 1024 * 1024
 CACHE_SCHEMA_VERSION = 7
 
 
-def key_endpoint() -> str:
-  # Overridable for tests, which point it at a local stub instead of Meta's
-  # key service.
-  return os.environ.get("MUSE_KEY_ENDPOINT") or "https://api.meta.ai/muse-code/key"
-
-
-def percent_number(value):
-  if isinstance(value, bool):
-    return -1.0
-  try:
-    parsed = float(value)
-  except (TypeError, ValueError):
-    return -1.0
-  return min(1.0, max(0.0, parsed / 100.0)) if math.isfinite(parsed) else -1.0
+KEY_ENDPOINT = provider_url("https://api.meta.ai/muse-code/key")
 
 
 def model_name(raw):
@@ -555,13 +548,9 @@ def normalize_reset_at(value) -> str:
     return ""
 
 
-def probe_key(access_token: str) -> dict:
-  # MUSE_KEY_ENDPOINT moves the endpoint, never the token onto a connection
-  # anyone on the way can read.
-  if not trusted_endpoint(key_endpoint()):
-    return {"ok": False, "helpText": "MUSE_KEY_ENDPOINT must use HTTPS (plain HTTP only for loopback). Local Muse stats are still shown."}
+def probe_key(access_token: str, cache) -> dict:
   request = urllib.request.Request(
-    key_endpoint(),
+    KEY_ENDPOINT,
     data=json.dumps({}).encode(),
     method="POST",
     headers={
@@ -586,8 +575,16 @@ def probe_key(access_token: str) -> dict:
     # failure. No retryAdvised — re-asking won't fix the parser.
     return {"ok": False, "helpText": "Muse's usage endpoint returned an unreadable response. Local Muse stats are still shown."}
 
-  usage = payload.get("subs_usage") if isinstance(payload, dict) else None
-  if not isinstance(usage, dict):
+  try:
+    return read_key(payload, cache)
+  except BadAnswer as error:
+    return {"ok": False, "helpText": f"{error} Local Muse stats are still shown."}
+
+
+def read_key(payload, cache) -> dict:
+  if isinstance(payload, dict) and payload.get("subs_usage") is not None:
+    usage = answer_section(payload, "subs_usage")
+  else:
     # PAYG account: key mints fine but there is no subscription window to
     # meter (live shape: is_subs_active=false, subs_tier_name=null, no
     # subs_usage). Local metering is the whole story — stay silent, not an
@@ -599,6 +596,8 @@ def probe_key(access_token: str) -> dict:
     # That is the steady answer, not a snapshot about to appear: keep the
     # tier, show local metering only, stay silent like PAYG.
     if isinstance(payload, dict) and payload.get("is_subs_active") is True:
+      if cache is not None:
+        require_known(cache, [])
       tier_hint = str(payload.get("subs_tier_name") or "")
       return {"ok": False, "silent": True, "tierLabel": tier_hint}
     tier_hint = str(payload.get("subs_tier_name") or "") if isinstance(payload, dict) else ""
@@ -606,26 +605,24 @@ def probe_key(access_token: str) -> dict:
             "helpText": "Muse's usage endpoint returned no usage. Local Muse stats are still shown."}
 
   limits = []
-  window = usage.get("window") or {}
-  if isinstance(window, dict) and window.get("used_percent") is not None:
-    percent = percent_number(window.get("used_percent"))
-    if percent >= 0:
-      mins = number(window.get("window_duration_mins"))
-      if mins >= 60 and mins % 60 == 0:
-        label = f"Session ({mins // 60}-hour)"
-      else:
-        label = f"Session ({mins}m)" if mins > 0 else "Session"
-      limits.append({"label": label, "percent": percent, "resetsAt": normalize_reset_at(window.get("resets_at"))})
-  weekly = usage.get("weekly") or {}
-  if isinstance(weekly, dict) and weekly.get("used_percent") is not None:
-    percent = percent_number(weekly.get("used_percent"))
-    if percent >= 0:
-      limits.append({"label": "Weekly (7-day)", "percent": percent, "resetsAt": normalize_reset_at(weekly.get("resets_at"))})
+  window = answer_section(usage, "window")
+  if "used_percent" in window:
+    mins = number(answer_amount(window["window_duration_mins"])) if "window_duration_mins" in window else 0
+    if mins >= 60 and mins % 60 == 0:
+      label = f"Session ({mins // 60}-hour)"
+    else:
+      label = f"Session ({mins}m)" if mins > 0 else "Session"
+    limits.append({"label": label, "percent": answer_share(window["used_percent"]), "resetsAt": answer_reset(window.get("resets_at"), normalize_reset_at)})
+  weekly = answer_section(usage, "weekly")
+  if "used_percent" in weekly:
+    limits.append({"label": "Weekly (7-day)", "percent": answer_share(weekly["used_percent"]), "resetsAt": answer_reset(weekly.get("resets_at"), normalize_reset_at)})
 
   if not limits:
     tier_hint = str(payload.get("subs_tier_name") or "") if isinstance(payload, dict) else ""
     return {"ok": False, "tierLabel": tier_hint,
             "helpText": "Muse's usage endpoint returned no limits. Local Muse stats are still shown."}
+  if cache is not None:
+    require_known(cache, limits)
   tier = ""
   if isinstance(payload, dict):
     tier = str(payload.get("subs_tier_name") or "")
@@ -673,7 +670,7 @@ def collect_limits(force: bool) -> dict:
     result["fetchedAtMs"] = fetched_at if fallback else 0
     return result
 
-  probe = probe_key(access_token)
+  probe = probe_key(access_token, probe_cache)
   if probe["ok"]:
     result["limits"] = probe["limits"]
     result["tierLabel"] = probe.get("tierLabel") or result["tierLabel"]
@@ -698,9 +695,10 @@ def collect_limits(force: bool) -> dict:
   if probe.get("expired"):
     result["usageStatusText"] = "Sign-in expired"
     result["authHelpText"] = probe["helpText"]
-  elif not fallback:
+    return result
+  result["authHelpText"] = probe["helpText"]
+  if not fallback:
     result["usageStatusText"] = "Muse limits unavailable"
-    result["authHelpText"] = probe["helpText"]
     result["tierLabel"] = probe.get("tierLabel") or result["tierLabel"]
   return result
 

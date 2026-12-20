@@ -33,6 +33,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import tomllib
 import urllib.error
@@ -3326,6 +3327,72 @@ class LimitsCache:
     return exclusive_lock(self.lock_path)
 
 
+# One rule for every answer with limits in it. A field that is there and can't
+# be read is a failed check (BadAnswer), which leaves the last good numbers,
+# marked stale. A section that is null, or a field that is missing, is a limit
+# the account doesn't have, and require_known() fails the check when it had
+# it a moment ago. Nothing is made up for either.
+
+
+class BadAnswer(Exception):
+  """An answer whose limits can't be taken at their word."""
+
+
+def answer_amount(value: Any) -> float:
+  """A number out of an answer, zero or more."""
+  try:
+    amount = math.nan if isinstance(value, bool) else float(value)
+  except (TypeError, ValueError, OverflowError):
+    amount = math.nan
+  if not (math.isfinite(amount) and amount >= 0):
+    raise BadAnswer("The answer holds a number that couldn't be read.")
+  return amount
+
+
+def answer_share(value: Any) -> float:
+  """A percentage out of an answer as 0..1. More than all of it is all of it."""
+  return min(1.0, answer_amount(value) / 100)
+
+
+def answer_section(holder: dict[str, Any], key: str, shape: type = dict) -> Any:
+  """The object (or list) under `key`, empty when there is none."""
+  section = holder.get(key)
+  if section is None:
+    return shape()
+  if not isinstance(section, shape):
+    raise BadAnswer("The answer has a form that couldn't be read.")
+  return section
+
+
+def answer_reset(value: Any, read: Callable[[Any], str]) -> str:
+  """A reset time as `read` gives it, "" when the answer names none."""
+  if value is None or value == "" or (value == 0 and not isinstance(value, bool)):
+    return ""
+  at = read(value)
+  if not at:
+    raise BadAnswer("The answer holds a reset time that couldn't be read.")
+  return at
+
+
+def require_known(cache: LimitsCache, limits: list[dict[str, Any]], gone: Iterable[str] = (), name: Callable[[dict[str, Any]], str] | None = None) -> None:
+  """Fail the check when a limit of the last good answer is missing.
+
+  Only while the window it measured still runs, so a limit the provider
+  dropped for good is let go at its reset, when the kept number would be zero
+  anyway: a week after it was measured when it has no reset time, and 32 days
+  at the very most. `gone` names the limits the answer itself says are none.
+  """
+  name = name or (lambda entry: str(entry.get("title") or entry.get("label") or ""))
+  now = datetime.now(timezone.utc)
+  kept = cache.data.get("limits")
+  missed = {
+    name(entry) for entry in (kept if isinstance(kept, list) else [])
+    if isinstance(entry, dict) and limit_window_open(entry, now) and cache.younger_than(86400 * (32 if entry.get("resetsAt") else 7))
+  }
+  if missed - {name(entry) for entry in limits} - set(gone):
+    raise BadAnswer("The answer lacks a limit that it had before.")
+
+
 # -------------------------------------------------------------------- http
 
 
@@ -3336,9 +3403,16 @@ class _RefuseRedirects(urllib.request.HTTPRedirectHandler):
     return None
 
 
-# Every collector request goes through urllib.request.urlopen, which the
-# collectors' tests replace, so the refusal is installed where urlopen looks.
-urllib.request.install_opener(urllib.request.build_opener(_RefuseRedirects()))
+class _NoProxyHere(urllib.request.ProxyHandler):
+  # Plain http to this machine is a test's server (provider_url()); a proxy
+  # would get the credential to read. One for https sees only the host's name.
+  def proxy_open(self, req, proxy, type):  # noqa: A002, ANN001
+    return None if req.type == "http" else super().proxy_open(req, proxy, type)
+
+
+# Every collector request goes through urllib.request.urlopen, so both are
+# installed where it looks.
+urllib.request.install_opener(urllib.request.build_opener(_RefuseRedirects(), _NoProxyHere()))
 
 
 class HttpError(Exception):
@@ -3387,7 +3461,32 @@ def _read_by(response: Any, size: int, deadline: float) -> bytes:
 
 
 def open_json(request: urllib.request.Request, timeout: float = 10, limit: int = HTTP_BODY_LIMIT) -> Any:
-  """The JSON a request answers with, or HttpError saying why there's none."""
+  """The JSON a request answers with, or HttpError saying why there's none.
+
+  `timeout` bounds each wait for the server, three times that the whole: the
+  name lookup and headers that drip in have no limit of their own, so the
+  request has a thread, which is left behind when its time is up.
+  """
+  outcome: list[tuple[Any, Exception | None]] = []
+
+  def ask() -> None:
+    try:
+      outcome.append((_open_json(request, timeout, limit), None))
+    except Exception as error:
+      outcome.append((None, error))
+
+  asking = threading.Thread(target=ask, daemon=True)
+  asking.start()
+  asking.join(3 * timeout + 1)
+  if not outcome:
+    raise HttpError(transport=True)
+  answer, error = outcome[0]
+  if error:
+    raise error
+  return answer
+
+
+def _open_json(request: urllib.request.Request, timeout: float, limit: int) -> Any:
   deadline = time.monotonic() + 3 * timeout
   try:
     with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -3431,18 +3530,23 @@ def open_json(request: urllib.request.Request, timeout: float = 10, limit: int =
     raise HttpError() from error
 
 
-def trusted_endpoint(url: str) -> bool:
-  """Whether a credential may go to `url`, an endpoint the environment can
-  move: HTTPS, or plain HTTP to loopback alone, and no credentials of its
-  own in the URL."""
+def provider_url(url: str) -> str:
+  """A provider's address, the only place its sign-in goes to.
+
+  OMARCHY_AGENT_USAGE_TEST_URL puts a test's server in its place, and only one
+  on this machine: plain http to a loopback address, written as numbers, and
+  its port. It is put together anew from the parts that were checked, so
+  nothing else in the variable counts, and any other value is ignored.
+  """
   try:
-    parts = urllib.parse.urlsplit(url)
+    parts = urllib.parse.urlsplit(os.environ.get("OMARCHY_AGENT_USAGE_TEST_URL", ""))
+    host, port = ipaddress.ip_address(parts.hostname or ""), parts.port
   except ValueError:
-    return False
-  if parts.username is not None or parts.password is not None:
-    return False
-  loopback = (parts.hostname or "").lower() in ("localhost", "127.0.0.1", "::1")
-  return parts.scheme == "https" or (parts.scheme == "http" and loopback)
+    return url
+  if parts.scheme != "http" or "@" in parts.netloc or not host.is_loopback or not port:
+    return url
+  name = f"[{host}]" if host.version == 6 else str(host)
+  return urllib.parse.urlsplit(url)._replace(scheme="http", netloc=f"{name}:{port}").geturl()
 
 
 # ---------------------------------------------------------------- sign-ins
@@ -3454,7 +3558,7 @@ def finite(value: Any) -> float:
     return 0.0
   try:
     parsed = float(value or 0)
-  except (TypeError, ValueError):
+  except (TypeError, ValueError, OverflowError):
     return 0.0
   return parsed if math.isfinite(parsed) else 0.0
 
