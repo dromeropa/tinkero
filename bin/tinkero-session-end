@@ -13,7 +13,7 @@ proc=${TINKERO_PROC:-/proc}
 say() { echo "tinkero-session-end: $*"; }
 
 # live: somebody is logged in, or logging in. A new Tinkero session makes its environment, and the link
-# below with it, in uwsm's wayland-wm-env@ unit, some time before graphical-session.target is active.
+# below with it, in uwsm's wayland-wm-env@.service, some time before graphical-session.target is active.
 # The unit of the session that ended is not counted: uwsm's shutdown target, which this comes after,
 # conflicts with it and waits until it has stopped.
 live() {

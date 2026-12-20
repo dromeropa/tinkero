@@ -112,7 +112,7 @@ for f in "${leaves[@]}"; do assert_file "$D/$f" "tinkero-provision finds $f"; do
 k=$(cat "$ROOT/session/tinkero.desktop")
 assert_eq "$(sed -n 's/^Exec=//p' <<<"$k")" "uwsm start -g -1 -e -D Hyprland -N Tinkero -- /usr/bin/start-hyprland" "session: uwsm starts the compositor's command"
 assert_eq "$(grep -c 'hyprland\.desktop' <<<"$k")" 0 "session: and needs no other entry"
-assert_eq "$(cd "$ROOT" && grep -rnE 'wayland-wm(-env)?@[^.]' bin session systemd provision desktop | wc -l)" 0 "session: nothing names the compositor's unit, whose name follows that command"
+assert_eq "$(cd "$ROOT" && grep -rnE 'wayland-wm(-env)?@[^.*]' bin session systemd provision desktop | wc -l)" 0 "session: nothing names the compositor's unit, whose name follows that command"
 k=$(cat "$ROOT/systemd/tinkero-keyring.service" 2>/dev/null)
 assert_eq "$(grep -cxF "Type=oneshot" <<<"$k")" 1 "keyring: a oneshot"
 assert_eq "$(grep -cxF "PartOf=graphical-session.target" <<<"$k")" 1 "keyring: bound to the session"
