@@ -324,6 +324,23 @@ done <<'T'
 139|see the log in /tmp/agent.log\nSegmentation fault
 1|the argument '--auto' is no longer supported. Please sign in
 139|Please sign in
+1|Please sign in. at run (/opt/x/cli.js:12:7)
+1|panic: no API key
+1|thread 'main' panicked at src/main.rs:4:2: no API key
+T
+# and a missing sign-in is no crash, however it is said
+while IFS= read -r text; do
+  judge "printf '%b\\n' \"$text\"; exit 1"; assert_contains "$rc:$out" "0:ok"$'\t'"crush"$'\t'"1.2.3"$'\t'"start: sign-in" "check-agents: '$text': is a sign-in"
+done <<'T'
+Error: OPENAI_API_KEY is not set
+Set GEMINI_API_KEY or ANTHROPIC_API_KEY to continue
+Please authenticate first. Run 'agent login'
+Missing authentication. Run: omp login
+You are not authorized
+Unauthorized: invalid credentials
+no auth configured; run 'x auth login'
+Token expired at 10:30:15. Please sign in
+Don't panic. Please sign in
 T
 judge 'echo "Segmentation fault"; exit 139'; assert_contains "$rc:$out" "start: ended with 139: Segmentation fault" "check-agents: nor a program that just ends"
 began=$SECONDS; judge 'exec python3 -c "

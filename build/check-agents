@@ -48,14 +48,15 @@ REFUSED = re.compile(
 # What a program leaves when it crashes. It counts once the program has ended.
 CRASHED = re.compile(
     r"\b(Type|Reference|Syntax|Range)Error\b|cannot find (module|package)|Traceback \(most recent"
-    r"|\bpanic(ked)?\b|segmentation fault|core dumped|while loading shared libraries"
-    r"|\bat [^\n]{0,200}?:\d+:\d+\b", re.I)
+    r"|\bpanic:|\bpanicked at\b|segmentation fault|core dumped|while loading shared libraries"
+    r"|(\.[a-z]{1,4}|\bnode:[\w/]+):\d+:\d+\b", re.I)  # a line of a stack: file.js:12:7
 # A question to sign in or a missing key, not any text with "login" or "credentials" in it.
 SIGN_IN = re.compile(
     r"\bsign(ed)?[ -]?in\b|(?<!the )(?<!a )(?<!this )(?<!its )\blog(ged)?[ -]in\b"
-    r"|\blogin (flow|method|cancelled|required)|(?<!\S)/login\b(?![./])|not authenticated"
-    r"|authentication required|\bapi[ _-]key\b|no (providers?|models?) (configured|available)"
-    r"|(no|missing) credentials", re.I)
+    r"|\blogin (flow|method|cancelled|required)|(?<!\S)/login\b(?![./])|\bauth login\b"
+    r"|not authenticated|please authenticate|authentication required|missing authentication"
+    r"|no auth configured|not authori[sz]ed|\bunauthori[sz]ed|api[ _-]key\b"
+    r"|no (providers?|models?) (configured|available)|(no|missing|invalid) credentials", re.I)
 NO_SESSION = re.compile(
     r"(no|not|cannot|could not|couldn't|invalid|unknown)\b[^\n]{0,60}\b(session|conversation|thread|chat)"
     r"|(session|conversation|thread|chat)\b[^\n]{0,60}\b(not found|does not exist|invalid)"
