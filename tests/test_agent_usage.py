@@ -272,6 +272,7 @@ class Home:
         home, token, later = self.dir, f"{SECRET}-{reader}", (NOW + 86400) * 1000
         if reader == "claude":
             write(f"{home}/.claude/.credentials.json", {"claudeAiOauth": {"accessToken": token, "refreshToken": token, "expiresAt": later, "subscriptionType": "max"}})
+            write(f"{home}/.claude.json", {"oauthAccount": {"accountUuid": "dee"}})
         elif reader == "codex":
             self.program("codex")
             who = jwt(email="dee@example.invalid", **{"https://api.openai.com/auth": {"chatgpt_user_id": "dee"}})
@@ -652,6 +653,39 @@ class Readers(unittest.TestCase):
             self.is_old(self.odd("cursor", home, outside, {"/GetCurrentPeriodUsage": usage}))
             record = self.odd("cursor", home, outside, {"/GetCurrentPeriodUsage": usage | {"spendLimitUsage": {"individualLimit": 0}}})
             self.assertEqual((record["limitsStale"], [e["percent"] for e in record["limits"]]), (False, [0.5]))
+
+    def test_a_sign_in_that_does_not_say_whose_it_is(self):
+        """Somebody else may have signed in since, so their answer is not held against the numbers from before."""
+        unified = {"currentPeriod": {"type": "USAGE_PERIOD_TYPE_WEEKLY", "end": SOON}, "isUnifiedBillingUser": True, "monthlyLimit": 1000, "used": 200, "billingPeriodEnd": SOON}
+        told = {"claude": self.WITHOUT["claude"], "grok": {"config": unified}}
+        with Server() as good, Server() as outside:
+            def work(case):
+                reader, registered = case
+                with Home(reader) as home:
+                    if reader == "claude":
+                        os.remove(f"{home.dir}/.claude.json")
+                    file = f"{home.dir}/.{reader}/{'.credentials.json' if reader == 'claude' else 'auth.json'}"
+                    with open(file) as handle:
+                        login = handle.read().replace('"user_id": "dee", ', "")
+                    write(file, login)
+                    if registered:
+                        write(f"{home.dir}/work/{os.path.basename(file)}", login)
+                        write(f"{home.dir}/.local/state/omarchy/agents/accounts/{reader}.json", {"active": "main", "accounts": [
+                            {"id": "main", "label": "Main", "primary": True}, {"id": "work", "label": "Work", "home": f"{home.dir}/work", "accountId": "dee"}]})
+                    first = self.check(reader, home.read(reader, outside, **{VARIABLE: good.url}), home)
+                    self.assertEqual(first["limits"][0]["percent"], 0.5)
+                    record = self.odd(reader, home, outside, {self.TOLD[reader][0]: told[reader]})
+                    for entry in [{**record, "stale": record["limitsStale"]}, *record.get("accounts", [])]:
+                        self.assertEqual((entry["stale"], [e["percent"] for e in entry["limits"]]), (False, [0.2]))
+            self.each(work, [(r, registered) for r in told for registered in (False, True)])
+
+    def test_groks_quota_arrives(self):
+        """A new account's empty week stands in for a quota of zero, and is not missed once there is one."""
+        new = {"currentPeriod": {"type": "USAGE_PERIOD_TYPE_WEEKLY", "end": SOON}, "isUnifiedBillingUser": True, "monthlyLimit": 0, "used": 0, "billingPeriodEnd": SOON}
+        with Server() as outside, Home("grok") as home:
+            for config, limit in ((new, ("Weekly", 0)), (new | {"monthlyLimit": 1000, "used": 200}, ("Monthly", 0.2))):
+                record = self.odd("grok", home, outside, {"/v1/billing": {"config": config}})
+                self.assertEqual((record["limitsStale"], [(e["label"], e["percent"]) for e in record["limits"]], record["authHelpText"]), (False, [limit], ""))
 
     def test_a_limit_that_is_gone(self):
         """One that was never there is no trouble, and one that was is missed only until its window ends."""

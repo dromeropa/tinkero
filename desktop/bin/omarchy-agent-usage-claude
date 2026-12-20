@@ -519,7 +519,7 @@ def scoped_limits(payload: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 
-def probe_limits(access_token: str, cache: LimitsCache) -> dict[str, Any]:
+def probe_limits(access_token: str, cache: LimitsCache, identified: bool) -> dict[str, Any]:
   request = urllib.request.Request(
     USAGE_ENDPOINT,
     headers={
@@ -569,7 +569,9 @@ def probe_limits(access_token: str, cache: LimitsCache) -> dict[str, Any]:
       if "utilization" in bucket:
         limits.append({"label": label, "percent": utilization(bucket["utilization"]), "resetsAt": answer_reset(bucket.get("resets_at"), normalize_reset_at)})
     limits.extend(scoped_limits(payload))
-    if limits:
+    # A sign-in that doesn't say whose it is may be somebody else's by now,
+    # whose plan never had those limits.
+    if limits and identified:
       require_known(cache, limits)
   except BadAnswer as error:
     return {"ok": False, "helpText": f"{error} Local Claude Code stats are still shown."}
@@ -579,7 +581,7 @@ def probe_limits(access_token: str, cache: LimitsCache) -> dict[str, Any]:
   return {"ok": True, "limits": limits}
 
 
-def collect_limits(access_token: str, expires_at_ms: int, refresh_expires_at_ms: int, force: bool, cache_name: str = "claude-limits.json") -> dict[str, Any]:
+def collect_limits(access_token: str, expires_at_ms: int, refresh_expires_at_ms: int, force: bool, cache_name: str, identified: bool) -> dict[str, Any]:
   # `live` says the numbers came from Anthropic just now (or within the reuse
   # window) rather than from a cache kept past a failed or impossible probe.
   # `fetchedAtMs` says when they were measured, so a stale account can say
@@ -637,7 +639,7 @@ def collect_limits(access_token: str, expires_at_ms: int, refresh_expires_at_ms:
     result["authHelpText"] = ""
     return result
 
-  probe = probe_limits(access_token, cache)
+  probe = probe_limits(access_token, cache, identified)
   if probe["ok"]:
     result["limits"] = probe["limits"]
     result["live"] = True
@@ -721,7 +723,7 @@ def account_limits(account: dict[str, Any], login: dict[str, Any], force: bool) 
     cache_name = "claude-limits.json"
   else:
     cache_name = f"claude-limits-{key}.json"
-  limits = collect_limits(*login["token"], force, cache_name)
+  limits = collect_limits(*login["token"], force, cache_name, bool(identity))
   extra = {"email": login["email"]} if login["email"] else {}
   return account_entry(account, limits, login["plan"], **extra)
 
@@ -760,7 +762,7 @@ def main() -> int:
     # and registering the home later keeps its cache.
     identity = re.sub(r"[^A-Za-z0-9_-]", "", current_account_id(claude_dir))
     cache_name = f"claude-limits-{identity}.json" if identity else "claude-limits.json"
-    limits = collect_limits(access_token, expires_at_ms, refresh_expires_at_ms, args.force, cache_name)
+    limits = collect_limits(access_token, expires_at_ms, refresh_expires_at_ms, args.force, cache_name, bool(identity))
     stale, fetched_at = not limits["live"] and bool(limits["limits"]), limits["fetchedAtMs"]
     # Asking for a sign-in only makes sense where Claude Code is in use: its
     # config home or profile exists, or there is local usage. A machine that

@@ -291,7 +291,7 @@ def collect_limits(home, key, force):
     return result
 
   headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
-  limits = []
+  limits, stand_in = [], False
   try:
     credits = open_json(urllib.request.Request(CREDITS_URL, headers=headers), timeout=8)
     weekly = credits_limit(credits)
@@ -301,7 +301,7 @@ def collect_limits(home, key, force):
       # weekly window, with nothing used yet, is the limit it has. Any other
       # answer that can't be read is no answer, keeping the last as stale.
       if amount(monthly["config"]["monthlyLimit"]) <= 0:
-        limits = [credits_limit(credits, unified=False)]
+        limits, stand_in = [credits_limit(credits, unified=False)], True
       else:
         limits = [monthly_limit(monthly)]
     else:
@@ -314,7 +314,10 @@ def collect_limits(home, key, force):
           limits.append(monthly_limit(open_json(urllib.request.Request(MONTHLY_URL, headers=headers), timeout=8)))
         except Exception:
           pass
-    require_known(cache, limits)
+    # A sign-in that doesn't say whose it is may be somebody else's by now,
+    # and the empty week of an account without a quota was only a stand-in.
+    if signed_in_as(home):
+      require_known(cache, limits, gone=["Weekly"] if cache.data.get("standIn") is True else [])
   except BadAnswer as error:
     limits = []
     result["authHelpText"] = f"{error} Local Grok stats are still shown."
@@ -337,7 +340,7 @@ def collect_limits(home, key, force):
     result["authHelpText"] = "Grok's usage endpoint answered without a usable limit. Local Grok stats are still shown."
 
   if limits:
-    result.update(limits=limits, live=True, fetchedAtMs=cache.save(limits), authHelpText="")
+    result.update(limits=limits, live=True, fetchedAtMs=cache.save(limits, standIn=stand_in), authHelpText="")
   else:
     result["limits"] = fallback
     if not result["usageStatusText"] and not result["limits"]:
@@ -351,9 +354,12 @@ def home_of(account):
 
 # Keyed by who the home is signed in as, so a home signed in to someone else
 # never shows the last one's numbers.
+def signed_in_as(home):
+  return re.sub(r"[^A-Za-z0-9_-]", "", str(login(home).get("user_id") or ""))
+
+
 def cache_key(home, fallback):
-  user = str(login(home).get("user_id") or "")
-  return re.sub(r"[^A-Za-z0-9_-]", "", user) or fallback
+  return signed_in_as(home) or fallback
 
 
 def account_limits(account, force):

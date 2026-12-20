@@ -206,7 +206,7 @@ The Go meters read `OPENCODE_API_KEY` or `OPENCODE_GO_API_KEY` first, then the k
 
 ### A limit that is gone
 
-`require_known()` in `collectors.py` fails a check whose answer lacks a limit that the same account had, because a provider that renames a field looks the same as one that drops a limit. All of the account's numbers then stay as they were, marked old. This ends by itself when the missing limit's window resets: at most five hours later for a session, a week for a weekly one, the rest of the billing period for a monthly one. Without a reset time it is a week after the last good answer, and never more than 32 days. To end it at once, delete that agent's files `~/.cache/omarchy/agent-usage/<id>-limits*.json` and refresh the panel.
+`require_known()` in `collectors.py` fails a check whose answer lacks a limit that the same account had, because a provider that renames a field looks the same as one that drops a limit. All of the account's numbers then stay as they were, marked old. It is skipped when the sign-in does not say whose it is (Claude without an account file, Grok without a user id), because it may be somebody else's by then. This ends by itself when the missing limit's window resets: at most five hours later for a session, a week for a weekly one, the rest of the billing period for a monthly one. Without a reset time it is a week after the last good answer, and never more than 32 days. To end it at once, delete that agent's files `~/.cache/omarchy/agent-usage/<id>-limits*.json` and refresh the panel.
 
 ### Tests
 
