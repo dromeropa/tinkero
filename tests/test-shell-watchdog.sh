@@ -5,7 +5,19 @@
 # `omarchy plugin disable` works while nothing answers. Stubs stand for Quickshell, its IPC and the
 # rest; `sleep` is short, so the watchdog's five seconds pass at once.
 source "$(dirname "$0")/lib.sh"
-d=$(mktmp); trap 'touch "$d/stop"; rm -rf "$d"' EXIT
+d=$(mktmp)
+# stubs ACTION: the stub shells of this test that are still running, and kill them.
+# Read from /proc: the CI image has no pgrep.
+stubs() {
+  local p c
+  for p in /proc/[0-9]*; do
+    c=$(tr '\0' ' ' 2>/dev/null < "$p/cmdline") || continue
+    [[ $c == *"$d/bin/quickshell "* ]] || continue
+    [[ $1 == kill ]] && kill -9 "${p#/proc/}" 2>/dev/null
+    echo "${p#/proc/}"
+  done
+}
+trap 'stubs kill >/dev/null; rm -rf "$d"' EXIT
 R=$ROOT/desktop/bin D=$ROOT/desktop
 export LOG=$d/log Q=$d/answers XDG_RUNTIME_DIR=$d/run HYPRLAND_INSTANCE_SIGNATURE=sig OMARCHY_PATH=$D HOME=$d/home
 unset OMARCHY_SESSION_ID
@@ -37,7 +49,7 @@ a=$(head -n1 "$Q"); sed -i 1d "$Q"
 case $a in
   up) echo ok ;;
   slow) /usr/bin/sleep 0.3; echo ok ;;
-  end) touch "$(dirname "$LOG")/stop"; echo ok ;;
+  end) echo "answered=$(cat "$XDG_RUNTIME_DIR/omarchy/shell.answered" 2>/dev/null)" >> "$LOG"; touch "$(dirname "$LOG")/stop"; echo ok ;;
   *) echo "omarchy-shell is not responding" >&2; exit 1 ;;
 esac'
 }
@@ -48,7 +60,11 @@ launch() {
   printf '%s\n' "$@" > "$Q"; : > "$LOG"; : > "$d/started"; rm -f "$d/stop"; rm -rf "${XDG_RUNTIME_DIR:?}/omarchy"
   timeout 20 bash "$R/omarchy-launch-shell" >/dev/null 2>&1; rc=$?
   touch "$d/stop"
+  # Each stub sees the stop before the next launch takes it away, or is killed.
+  for _ in {1..100}; do [[ -z $(stubs list) ]] && break; /usr/bin/sleep 0.02; done
+  stubs kill >/dev/null
 }
+uptime_ms() { awk '{ printf "%d", $1 * 1000 }' /proc/uptime; }
 pings_before_kill() { awk '/stopped answering/ { print n; exit } /shell ping/ { n++ }' "$LOG"; }
 shells() { grep -c "^quickshell -n -p $D/shell$" "$LOG"; }
 off() { cat "$XDG_RUNTIME_DIR/omarchy/plugins-off" 2>/dev/null | paste -sd' '; }
@@ -62,6 +78,14 @@ assert_eq "$(grep -c '^notify ' "$LOG")" 1 "a hung shell: one notification"
 assert_contains "$(grep '^notify ' "$LOG")" "shell.pluginsOff" "a hung shell: which says what happened"
 assert_eq "$(grep 'shell ping' "$LOG" | grep -vc 'timeout=2s$')" 0 "every ping waits two seconds for its answer"
 assert_no_path "$XDG_RUNTIME_DIR/omarchy/shell.pid" "the pid of a shell that is gone is not kept"
+launch up up end
+a=$(sed -n 's/^answered=//p' "$LOG"); now=$(uptime_ms)
+if [[ $a =~ ^[0-9]+$ ]] && (( now - a >= 0 && now - a < 60000 )); then ok "the watchdog keeps when the shell last answered, on the uptime clock"
+else not_ok "the watchdog keeps when the shell last answered, on the uptime clock" "answered=$a, uptime $now"; fi
+# An NTP step at login must not kill a starting shell: the watchdog counts on the uptime clock only.
+w=$(grep -vE '^[[:space:]]*#' "$R/omarchy-launch-shell")
+assert_contains "$w" "/proc/uptime" "the watchdog's clock is /proc/uptime"
+assert_eq "$(grep -oE 'EPOCHREALTIME|EPOCHSECONDS|date \+%s' <<<"$w" | sort -u | paste -sd,)" "" "and no wall clock"
 
 launch up no no up no no up end
 assert_eq "$(pings_before_kill)" "" "one or two misses in a row: not killed"
@@ -131,19 +155,28 @@ assert_fails "disable: a shell that answers 'unknown' is still believed" omarchy
 # shellcheck disable=SC2016  # the stub expands these when it runs
 stub omarchy-shell '[[ $1 == -q ]] && shift; echo "omarchy-shell $*" >> "$LOG"; case ${MODE:-} in hung) /usr/bin/sleep 5 ;; locking) [[ $2 == status ]] && echo "{\"requested\":true}" ;; esac; exit 0'
 stub omarchy-hyprland-monitor-clamshell 'exit 0'; stub busctl 'exit 1'
-sleep_lock() { # MODE, with a shell whose pid is kept or not
+sleep_lock() { # MODE [MS since the shell last answered | unknown]
   rm -rf "$XDG_RUNTIME_DIR/omarchy"; mkdir -p "$XDG_RUNTIME_DIR/omarchy"; rm -f "$d/stop"; : > "$LOG"
-  quickshell -n -p "$D/shell" & qs=$!; disown "$qs"
-  [[ ${2:-} == unknown ]] || echo "$qs" > "$XDG_RUNTIME_DIR/omarchy/shell.pid"
+  # Not a job of this shell: started in a new session, its pid read back.
+  # shellcheck disable=SC2016  # the inner shell expands these
+  qs=$(setsid bash -c '"$1" -n -p "$2" >/dev/null 2>&1 & echo $!' _ "$d/bin/quickshell" "$D/shell")
+  if [[ ${2:-} != unknown ]]; then
+    echo "$qs" > "$XDG_RUNTIME_DIR/omarchy/shell.pid"
+    echo $(( $(uptime_ms) - ${2:-20000} )) > "$XDG_RUNTIME_DIR/omarchy/shell.answered"
+  fi
   MODE=$1 omarchy-system-sleep-lock 4500 >/dev/null 2>&1; rc=$?
-  alive=$(kill -0 "$qs" 2>/dev/null && echo alive || echo killed); touch "$d/stop"
+  alive=$(kill -0 "$qs" 2>/dev/null && echo alive || echo killed)
+  kill -9 "$qs" 2>/dev/null; while kill -0 "$qs" 2>/dev/null; do /usr/bin/sleep 0.02; done
 }
-sleep_lock hung
+sleep_lock hung 20000
 assert_eq "$alive" killed "sleep: a shell that answers nothing is killed, so that it is started again"
 assert_eq "$(off)" "sig hung" "sleep: and comes back without plugins"
 assert_contains "$(cat "$LOG")" "stopped answering" "sleep: and the journal says why"
+sleep_lock hung 1000
+assert_eq "$alive" alive "sleep: a shell that answered the watchdog a moment ago is slow, not hung: left to lock"
 sleep_lock locking
 assert_eq "$alive" alive "sleep: a shell that answers, but is slow to lock, is not"
 sleep_lock hung unknown
 assert_eq "$alive:$rc" alive:1 "sleep: a shell that never answered since it started is not either, and the failure is told as before"
+assert_eq "$(stubs list | paste -sd' ')" "" "no stub of this test is left running"
 finish

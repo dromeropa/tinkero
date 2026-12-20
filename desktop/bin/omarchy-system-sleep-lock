@@ -101,13 +101,20 @@ lock_state() {
 # shell needs about 10 seconds to lock, more than logind's default 5 second
 # window leaves (Tinkero ships no logind drop-in), so then the machine still
 # sleeps unlocked, and the notice below goes to no shell; on waking the new
-# shell says that it was started again without plugins. Only a shell that has
-# answered since it started (the launcher keeps its pid then): one that is still
-# starting is not hung.
+# shell says that it was started again without plugins.
+# Lid close is also when Hyprland IPC stalls, so silence here alone proves
+# nothing: only a shell the watchdog had already seen silent before this began.
+# It pings every 5 seconds and waits 2 for each answer, so a last answer older
+# than 8 seconds means at least one ping went unanswered. A shell that is still
+# starting has no last answer, and is not hung either.
 hang_ms=$((budget_ms / 2))
+missed_ms=8000
 stop_hung_shell() {
-  local pid
-  pid=$(cat "${XDG_RUNTIME_DIR:-/run/user/$UID}/omarchy/shell.pid" 2>/dev/null) || return 0
+  local state=${XDG_RUNTIME_DIR:-/run/user/$UID}/omarchy pid answered
+  pid=$(cat "$state/shell.pid" 2>/dev/null) || return 0
+  answered=$(cat "$state/shell.answered" 2>/dev/null) || return 0
+  [[ $answered =~ ^[0-9]+$ ]] || return 0
+  (( deadline_ms - budget_ms - answered >= missed_ms )) || return 0
   omarchy-shell-stop-hung "$pid" "no answer to the lock before suspend" >/dev/null 2>&1 || true
 }
 

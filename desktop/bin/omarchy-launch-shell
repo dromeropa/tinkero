@@ -46,7 +46,7 @@ run_shell() {
 
   kill "$watcher" 2>/dev/null
   wait "$watcher" 2>/dev/null
-  [[ $(cat "$state_dir/shell.pid" 2>/dev/null) != "$shell_pid" ]] || rm -f "$state_dir/shell.pid"
+  [[ $(cat "$state_dir/shell.pid" 2>/dev/null) != "$shell_pid" ]] || rm -f "$state_dir/shell.pid" "$state_dir/shell.answered"
   shell_pid=""
   return $status
 }
@@ -70,27 +70,39 @@ shell_answers() {
 first_answer_limit=${OMARCHY_SHELL_FIRST_ANSWER_LIMIT:-45}
 [[ $first_answer_limit =~ ^[0-9]+$ ]] || first_answer_limit=45
 
-now_us() { echo "${EPOCHREALTIME/[.,]/}"; }
+# Milliseconds on the uptime clock, which an NTP step at login does not move.
+uptime_ms() {
+  local up
+  read -r up _ </proc/uptime
+  echo $((10#${up/./} * 10))
+}
+
+# When the shell last answered, for omarchy-system-sleep-lock: a shell that the
+# watchdog has seen silent may be stopped before a suspend, a slow one not.
+answered() {
+  uptime_ms > "$state_dir/shell.answered.tmp" && mv "$state_dir/shell.answered.tmp" "$state_dir/shell.answered"
+}
 
 watch_shell() {
   local pid=$1 misses=0 started
-  started=$(now_us)
+  started=$(uptime_ms)
   trap - HUP INT TERM
 
   until shell_answers; do
     kill -0 "$pid" 2>/dev/null || return 0
-    if (( $(now_us) - started >= first_answer_limit * 1000000 )); then
+    if (( $(uptime_ms) - started >= first_answer_limit * 1000 )); then
       omarchy-shell-stop-hung "$pid" "no answer within $first_answer_limit seconds of its start"
       return 0
     fi
     sleep 1
   done
-  mkdir -p "$state_dir" && echo "$pid" > "$state_dir/shell.pid"
+  mkdir -p "$state_dir" && answered && echo "$pid" > "$state_dir/shell.pid"
   tell_plugins_off
 
   while sleep 5 && kill -0 "$pid" 2>/dev/null; do
     if shell_answers; then
       misses=0
+      answered
     elif kill -0 "$pid" 2>/dev/null && (( ++misses >= 3 )); then
       omarchy-shell-stop-hung "$pid" "three pings unanswered"
       return 0
