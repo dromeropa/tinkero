@@ -82,6 +82,8 @@ case "$*" in
   wait) rm -f "$login"; echo $$ > "$D/at"; while [[ ! -e $D/go ]]; do sleep 0.05; done; sign_in ;;
   # A helper that does not end when asked to, and writes its file late.
   stubborn) rm -f "$login"; (trap '' TERM; sleep 0.4; sign_in) & echo $$ > "$D/at"; wait ;;
+  # The same helper after a child that ended and was not waited for, or with a command line of one word.
+  zombie | oneword) rm -f "$login"; export home login; exec python3 "$D/helpers.py" "$MODE" ;;
   *) sign_in ;;
   esac ;;
 chat)
@@ -90,6 +92,21 @@ chat)
 who) whose ;;
 esac
 S
+cat > "$d/helpers.py" <<'P'
+import os, sys, time
+def child(work):
+  if not os.fork(): work()
+late = 'trap "" TERM; echo $$ > "$D/helper"; sleep 0.4; mkdir -p "$home"; echo late > "$login"'
+def helper():
+  if sys.argv[1] == "zombie": os.execv("/bin/bash", ["bash", "-c", late])
+  out, into = os.pipe(); os.write(into, late.encode()); os.close(into); os.dup2(out, 0)
+  os.execv("/bin/bash", ["helper"])
+if sys.argv[1] == "zombie": child(lambda: os._exit(0)); time.sleep(0.1)
+child(helper)
+while not os.path.exists(os.environ["D"] + "/helper"): time.sleep(0.02)
+open(os.environ["D"] + "/at", "w").write(f"{os.getpid()}\n")
+time.sleep(30)
+P
 chmod +x "$d/bin"/* "$d/tools"/* "$d/agent"
 export PATH=$d/bin:$R:$d/tools OMARCHY_PATH=$ROOT/desktop PYTHONDONTWRITEBYTECODE=1 LANG=C.UTF-8 XDG_RUNTIME_DIR=$d
 unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME MISE_DATA_DIR CLAUDE_CONFIG_DIR CODEX_HOME GROK_HOME BROWSER \
@@ -182,9 +199,9 @@ for p in $agents; do
     read -ra words <<<"$how"
     MODE=fail add "${words[@]}"; assert_eq "$rc:$(state "$p"):$(pending)" "1:$before:" "$p, $how: a sign-in that fails changes nothing"
     # the panel sends TERM, Ctrl+C INT, and a terminal that is closed HUP
-    for end in "wait TERM" "wait INT" "wait HUP" "stubborn TERM"; do
+    for end in "wait TERM" "wait INT" "wait HUP" "stubborn TERM" "zombie TERM" "oneword TERM"; do
       read -r mode signal <<<"$end"; [[ $end == *TERM || $how == dee* ]] || continue
-      rm -f "$d/at"; MODE=$mode WHO=${words[0]} env --default-signal=INT omarchy-agent-account-add --events "${words[@]:1}" < /dev/null >> "$OUTS" 2>&1 & job=$!
+      rm -f "$d/at" "$d/helper"; MODE=$mode WHO=${words[0]} env --default-signal=INT omarchy-agent-account-add --events "${words[@]:1}" < /dev/null >> "$OUTS" 2>&1 & job=$!
       until_file "$d/at"; kill -"$signal" "$job" 2>/dev/null; wait "$job"; sleep 0.6
       assert_eq "$(state "$p"):$(pending):$(secrets)" "$before::$were" "$p, $how: cancelled ($mode, $signal), every account is as it was"
       pending | xargs -r rm -rf

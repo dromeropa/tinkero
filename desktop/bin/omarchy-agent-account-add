@@ -196,7 +196,10 @@ descendants() {
   # A child is listed under the thread that started it.
   for child in $(cat "/proc/$1/task/"*/children 2>/dev/null); do
     # What a program opens the page with, by a copy of its own if it brings one.
+    # One that ended and wasn't waited for has no words, and they are unset then.
+    words=()
     mapfile -d '' -t -n 2 words 2>/dev/null <"/proc/$child/cmdline"
+    words=("${words[0]:-}" "${words[1]:-}")
     [[ " ${words[0]##*/} ${words[1]##*/} " =~ \ (xdg-open|omarchy-launch-browser)\  ]] && continue
     echo "$child"
     descendants "$child"
