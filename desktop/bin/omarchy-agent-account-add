@@ -180,15 +180,42 @@ fail() {
 }
 
 # Cancelling from the panel stops the CLI's login too, and leaves no
-# half-made home behind.
+# half-made home behind. The CLI and every helper it started have to be gone
+# before the home is: one that is still ending would write its login into a new
+# folder there.
 home=""
 browser=""
+job=""
 cleanup() {
   [[ -n $browser ]] && rm -f "$browser"
   [[ -n $home && -d $home && $home == */.pending/* ]] && rm -rf "$home"
 }
+descendants() {
+  local child
+  # A child is listed under the thread that started it.
+  for child in $(cat "/proc/$1/task/"*/children 2>/dev/null); do
+    echo "$child"
+    descendants "$child"
+  done
+}
+cancel() {
+  trap '' TERM INT HUP
+  local try pid pids=($job) alive
+  for try in {1..20}; do
+    alive=()
+    for pid in $(printf '%s\n' "${pids[@]}" $(for pid in "${pids[@]}"; do descendants "$pid"; done) | sort -u); do
+      kill -0 "$pid" 2>/dev/null && alive+=("$pid")
+    done
+    pids=("${alive[@]}")
+    (( ${#pids[@]} )) || break
+    (( try == 1 )) && kill -TERM "${pids[@]}" 2>/dev/null
+    (( try > 10 )) && kill -KILL "${pids[@]}" 2>/dev/null
+    sleep 0.05
+  done
+  exit 130
+}
 trap cleanup EXIT
-trap 'pkill -TERM -P $$; exit 130' TERM INT
+trap cancel TERM INT HUP
 
 # Bash holds a trap until a foreground command finishes, and a login waits on
 # the browser for as long as it takes. Running it in the background behind a
@@ -196,7 +223,11 @@ trap 'pkill -TERM -P $$; exit 130' TERM INT
 # panel sends a pasted code.
 interruptible() {
   "$@" <&0 &
-  wait $!
+  job=$!
+  wait "$job"
+  local status=$?
+  job=""
+  return $status
 }
 
 # Each agent's CLI is installed the first time it's needed. Signing in is often
@@ -257,17 +288,29 @@ login() {
   interruptible env -u CLAUDE_CONFIG_DIR -u CODEX_HOME -u GROK_HOME "OMARCHY_AGENT_${provider^^}_HOME=" "${login_command[@]}" 2>&1
 }
 
+# Signed out where the CLI looks, with other accounts here: that account is signed
+# in again, rather than a second one made of a person who is here already.
+homes=$(omarchy-agent-account-state homes "$provider")
+if [[ -z $reauth ]] && (( $(wc -l <<<"$homes") > 1 )) && ! primary_signed_in "$provider"; then
+  reauth=$(awk -F'\t' -v home="$HOME/.$provider" '$2 == home { print $1; exit }' <<<"$homes")
+fi
+
 # Signing an account that's already here in again: the primary through the
 # normal browser, an added one through a private window. Its home is never
 # recreated or removed.
 if [[ -n $reauth ]]; then
-  found=$(omarchy-agent-account-state homes "$provider" | awk -F'\t' -v id="$reauth" '$1 == id || (id == ":primary" && $4 == "1")' | head -1)
+  found=$(awk -F'\t' -v id="$reauth" '$1 == id || (id == ":primary" && $4 == "1")' <<<"$homes" | head -1)
   account_home=$(cut -f2 <<<"$found")
   [[ -n $account_home ]] || fail "$(omarchy-i18n agents.noAccountNamed "$name" "$reauth")"
 
-  # A Claude login can move while the browser is open, so it signs in to a
-  # scratch home and is installed wherever the account's login is by then.
-  if [[ $provider == "claude" ]]; then
+  # It signs in to a scratch home and is installed wherever the account's login is
+  # by then: until it's done the old sign-in stays, whatever becomes of this one.
+  # Only where there is none to lose, and nobody else it could be, is it the CLI's own.
+  scratch=true
+  if [[ $provider != "claude" && $account_home == "$HOME/.$provider" ]] && (( $(wc -l <<<"$homes") == 1 )) && ! primary_signed_in "$provider"; then
+    scratch=false
+  fi
+  if [[ $scratch == "true" ]]; then
     home=$(omarchy-agent-account-state begin "$provider" "" "$$") || fail "$(omarchy-i18n agents.homeFailed)"
     target="$home"
   else
@@ -284,7 +327,7 @@ if [[ -n $reauth ]]; then
     private_browser
     interruptible "${where[@]}" BROWSER="$browser" "${login_command[@]}" 2>&1 || fail "$(omarchy-i18n agents.signInFailed "$name")"
   fi
-  if [[ $provider == "claude" ]]; then
+  if [[ $scratch == "true" ]]; then
     installed=$(omarchy-agent-account-state relogin "$provider" "$(cut -f1 <<<"$found")" "$home" 2>&1) || fail "$installed"
   fi
 
