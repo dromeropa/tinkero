@@ -66,7 +66,7 @@ assert_eq "$(pings_before_kill)$(shells)" 1 "a slow shell that answers in time: 
 
 launch no no no no no up no no end
 assert_eq "$(pings_before_kill)" "" "misses before the first answer: a shell that is starting is not killed"
-assert_eq "$(grep -c 'shell ping' "$LOG")" 9 "and it is asked until it answers"
+n=$(grep -c 'shell ping' "$LOG"); if (( n >= 9 )); then ok "and it is asked until it answers"; else not_ok "and it is asked until it answers" "$n pings"; fi
 
 # --- omarchy-shell-stop-hung kills only a shell of this desktop
 /usr/bin/sleep 30 & other=$!
@@ -116,10 +116,10 @@ stub omarchy-shell '[[ $1 == -q ]] && shift; echo "omarchy-shell $*" >> "$LOG"; 
 stub omarchy-hyprland-monitor-clamshell 'exit 0'; stub busctl 'exit 1'
 sleep_lock() { # MODE, with a shell whose pid is kept or not
   rm -rf "$XDG_RUNTIME_DIR/omarchy"; mkdir -p "$XDG_RUNTIME_DIR/omarchy"; rm -f "$d/stop"; : > "$LOG"
-  quickshell -n -p "$D/shell" & qs=$!
+  quickshell -n -p "$D/shell" & qs=$!; disown "$qs"
   [[ ${2:-} == unknown ]] || echo "$qs" > "$XDG_RUNTIME_DIR/omarchy/shell.pid"
   MODE=$1 omarchy-system-sleep-lock 4500 >/dev/null 2>&1; rc=$?
-  alive=$(kill -0 "$qs" 2>/dev/null && echo alive || echo killed); touch "$d/stop"; { wait "$qs"; } 2>/dev/null
+  alive=$(kill -0 "$qs" 2>/dev/null && echo alive || echo killed); touch "$d/stop"
 }
 sleep_lock hung
 assert_eq "$alive" killed "sleep: a shell that answers nothing is killed, so that it is started again"

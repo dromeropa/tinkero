@@ -94,13 +94,17 @@ lock_state() {
          else "idle" end' <<<"$reply" 2>/dev/null
 }
 
-# A shell that answers nothing for this long has hung, most likely on a plugin,
-# and a hung shell never locks. The watchdog in omarchy-launch-shell would take
-# 15 to 20 seconds to see it, past the budget, so stop it here: the launcher
-# starts it again without plugins, and the loop below asks the new one to lock.
-# Only a shell that has answered since it started (the launcher keeps its pid
-# then): one that is still starting is not hung.
-hang_ms=3000
+# A shell that answers nothing for half the budget has hung, most likely on a
+# plugin, and a hung shell never locks. The watchdog in omarchy-launch-shell
+# would take 15 to 20 seconds to see it, so stop it here: the launcher starts it
+# again without plugins, and the loop below asks the new one to lock. A new
+# shell needs about 10 seconds to lock, more than logind's default 5 second
+# window leaves (Tinkero ships no logind drop-in), so then the machine still
+# sleeps unlocked, and the notice below goes to no shell; on waking the new
+# shell says that it was started again without plugins. Only a shell that has
+# answered since it started (the launcher keeps its pid then): one that is still
+# starting is not hung.
+hang_ms=$((budget_ms / 2))
 stop_hung_shell() {
   local pid
   pid=$(cat "${XDG_RUNTIME_DIR:-/run/user/$UID}/omarchy/shell.pid" 2>/dev/null) || return 0
@@ -136,8 +140,7 @@ sync_clamshell
 
 # The trailing sleep can overshoot the deadline by one interval, which is well
 # inside the reserve derive_budget_ms already held back for logind.
-read_uptime_ms
-last_answer_ms=$REPLY stopped=0
+last_answer_ms=$((deadline_ms - budget_ms)) stopped=0
 while (( $(remaining_ms) > 0 )); do
   state=$(lock_state)
   read_uptime_ms
