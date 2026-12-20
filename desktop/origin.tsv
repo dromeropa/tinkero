@@ -10,7 +10,6 @@ applications/omarchy-terminal.desktop	applications/omarchy-terminal.desktop	v4.6
 bin/omarchy	bin/omarchy	v4.6.1	7fa22b7b839087be1edc814dc1c35e088908a90bb787bd0576539e1b60dcff2e
 bin/omarchy-agent	bin/omarchy-agent	v4.6.1	8d379aa8589007cf1cc71fe7204bc842bab7cbc94783d0027bc71237d9210522
 bin/omarchy-agent-account-add	bin/omarchy-agent-account-add	v4.6.1	3011b98d438715024a14bee234cc84d427b52a665735b5d6c66711255d71c239
-bin/omarchy-agent-account-copy	bin/omarchy-agent-account-copy	v4.6.1	7673c9d43cd66f44a083c8ddb0f9414bcde784ec6b93cda34df343b5da9ce6da
 bin/omarchy-agent-account-dispatch	bin/omarchy-agent-account-dispatch	v4.6.1	f3ec7fd3917cb3f1606a9a3b2077adaf0465c1522e0c3b63b841314f9745bedb
 bin/omarchy-agent-account-exec	bin/omarchy-agent-account-exec	v4.6.1	2c3286a962348d403b924d4a235e2a23728e190c5a7babd63279d609acc37647
 bin/omarchy-agent-account-home	bin/omarchy-agent-account-home	v4.6.1	eb15790f3e70927fa4c5553ebe4d7022f462e1a4dc916b2ba46f756eac08d5bd
@@ -19,7 +18,6 @@ bin/omarchy-agent-account-remove	bin/omarchy-agent-account-remove	v4.6.1	d1fe5c0
 bin/omarchy-agent-account-rename	bin/omarchy-agent-account-rename	v4.6.1	85ce82a16bab40857b2479db16dbd4e3ff9653333896720cdf9ea187fa38bdd6
 bin/omarchy-agent-account-state	bin/omarchy-agent-account-state	v4.6.1	332ff6d36df0dcdf6dbcfe7f8c56c86c147d1d915ec36c06d7b30c853c04c14d
 bin/omarchy-agent-account-threshold	bin/omarchy-agent-account-threshold	v4.6.1	9d4d259e00cec33a5c31996b99953bec0503c46739972b617a03c8d486499953
-bin/omarchy-agent-account-transfer	bin/omarchy-agent-account-transfer	v4.6.1	35237c038b8f6f88bf774c0b4f7df37e9bbb59bd04c996fee77467ecf6d70c35
 bin/omarchy-agent-account-use	bin/omarchy-agent-account-use	v4.6.1	ff9a8c8c95ba6cc4319ab5a6b8bbbd0699e7c483814f30e2750175a60b65dbd5
 bin/omarchy-agent-crash	bin/omarchy-agent-crash	v4.6.1	016e30db8f7c9af6d8aea80e69825ed761da5e3ab696ed22c184f79e26bad3e6
 bin/omarchy-agent-instructions	bin/omarchy-agent-instructions	v4.6.1	482f883b07148180c14701da03edecbad764a28945b2c7b24ac1b4265434cb8c
