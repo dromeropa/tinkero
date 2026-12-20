@@ -94,6 +94,9 @@ Plan:
                                                  (a tmpfiles.d entry, so that the lock screen can count
                                                  your wrong passwords)
   user stage (you):     tinkero-provision        (your settings; its own plan is shown and confirmed first)
+                        One file of the package is read by GNOME too:
+                        /usr/share/xdg-terminal-exec/gnome-xdg-terminals.list keeps GNOME's own terminal
+                        its default, because foot is installed along
   Nothing else changes in the system: no other repository, no versionlock, no Flathub.
   GNOME stays as it is. The two desktops share your home folder, and some programs' settings with it:
   https://github.com/dromeropa/tinkero/blob/$TINKERO_REF/README.md#what-tinkero-shares-with-gnome
@@ -130,7 +133,7 @@ EOF
   not_set_up="Tinkero is installed, but setting up your user did not finish; what went wrong is above. Run this script again, or only tinkero-provision, to continue"
   tinkero-provision --plan || die "$not_set_up"
   echo
-  confirm "Create the files above and append the guarded line to ~/.bashrc?" "stopped; the tinkero package is installed, run tinkero-provision when you are ready"
+  confirm "Create the files above and append the guarded line to ~/.bashrc?" "stopped; the tinkero package is installed. Run tinkero-provision when you are ready; choosing Tinkero at the login screen creates these files too, without the line in ~/.bashrc"
   tinkero-provision --yes || die "$not_set_up"
   say "done. Log out and choose Tinkero at the GDM login screen."
 }

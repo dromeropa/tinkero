@@ -73,6 +73,7 @@ assert_contains "$plan" "dnf install tinkero " "plan: names the package"
 assert_contains "$plan" "tinkero-pam-sync   " "plan: names the lock screen's PAM file step"
 assert_contains "$plan" "tinkero-pam-sync --tally tinkerotest" "plan: names the faillock tally step and its user"
 assert_contains "$plan" "tinkero-provision " "plan: names the provisioning"
+assert_contains "$plan" "/usr/share/xdg-terminal-exec/gnome-xdg-terminals.list" "plan: names the one file that GNOME reads too"
 link=$(grep -oE 'https://github.com/[^ ]+' <<<"$plan")
 assert_eq "$link" "https://github.com/dromeropa/tinkero/blob/v$(sed -n 's/^version=//p' "$ROOT/versions.lock")/README.md#what-tinkero-shares-with-gnome" "plan: links to what is shared with GNOME, at the script's own tag"
 if grep -qx '## What Tinkero shares with GNOME' "$ROOT/README.md"; then ok "plan: the README has that section"; else not_ok "plan: the README has that section"; fi
