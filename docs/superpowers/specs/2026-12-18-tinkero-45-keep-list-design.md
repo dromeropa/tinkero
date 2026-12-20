@@ -1,6 +1,6 @@
 # Tinkero 45: a desktop made of what we choose
 
-**Status:** approved by Diego, 2026-12-18, after an independent review (section 12). Corrected on 2026-12-19 where stage 0 proved it wrong; each change points to `docs/research/tinkero-45-stage-0-findings.md` ("findings"). Brought up to date on 2026-12-20 with what stage 2 decided and found; its plan's Deviations have the reasons.
+**Status:** approved by Diego, 2026-12-18, after an independent review (section 12). Corrected on 2026-12-19 where stage 0 proved it wrong; each change points to `docs/research/tinkero-45-stage-0-findings.md` ("findings"). Brought up to date on 2026-12-20 with what stage 2 decided and found; its plan's Deviations have the reasons. Stages 0 to 3 are done: 45.0 was published on 2026-12-20 (`docs/research/tinkero-45-stage-3-vm-check.md`).
 **Replaces:** in `2026-09-17-tinkero-design.md`, the parts that make Tinkero a patched copy of a pinned Omarchy tag (4.2 to 4.5, 4.12, 4.13's build-time machinery), the Fedora 44 target, and the package names in its 4.1 and 6 where section 5 here differs. Everything that document says about the host (4.6 to 4.9, section 5) stays binding unless this one says otherwise.
 **How to read it:** "Decided" means Diego said so in the 2026-12-18 discussion. "Call" means the writer filled it in and gives the reason; correct any of them.
 
