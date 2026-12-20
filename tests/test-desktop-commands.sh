@@ -566,6 +566,11 @@ glassy; echo 'a { }' > "$css"; omarchy-theme-set-glass
 power set ac balanced >/dev/null; : > "$LOG"; timeout 20 omarchy-powerprofiles-init >/dev/null 2>&1; assert_eq "$?:$(cat "$POWER")" 0:power-saver "power: a restart from within the session waits until the profile is back"
 assert_eq "$(cat "$css")" 'a { }' "power: and until the glassy look is out of the gtk.css that GNOME reads"
 assert_contains "$(cat "$LOG")" "--what=shutdown --mode=delay" "power: with a delay, which is no veto"
+# logind waits five seconds at most, and the service may be going down itself: what is ours alone comes first.
+mv "$d/bin/busctl" "$d/busctl.power"; printf '#!/bin/bash\n[[ ! -e %q ]] || exec sleep 8\nexec %q "$@"\n' "$d/going" "$d/busctl.power" > "$d/bin/busctl"; chmod +x "$d/bin/busctl"
+stub dbus-monitor ": > '$d/going'; printf '   boolean true\\n'; exec tail -f /dev/null"; echo 'a { }' > "$css"; omarchy-theme-set-glass
+timeout 4 omarchy-powerprofiles-init >/dev/null 2>&1; assert_eq "$(cat "$css")" 'a { }' "power: a service that hangs does not keep the glassy look in gtk.css"
+mv "$d/busctl.power" "$d/bin/busctl"; rm "$d/going"
 stub dbus-monitor ''
 assert_eq "$(cat "$d/power-real" 2>/dev/null; echo balanced > "$POWER"; omarchy-powerprofiles-list --active-state | paste -sd,)" $'power-saver\t0,balanced\t1,performance\t0' "power: the list comes from the service, whichever package offers it"
 assert_eq "$(cd "$D" && grep -rl powerprofilesctl bin shell default | paste -sd' ')" "" "power: nothing needs powerprofilesctl, which stock Fedora does not have"

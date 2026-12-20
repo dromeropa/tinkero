@@ -5,13 +5,14 @@
 # A restart stops everything side by side: the profile from before could not go
 # back any more, and the end of the session is cut off before the glassy look is
 # out of the gtk.css that GNOME reads too. Hence the delay, held until logind
-# says that the computer is about to go down.
+# says that the computer is about to go down. It waits five seconds at most, so
+# the file comes first, and then the service, which may not answer any more.
 if [[ ${1:-} == "--inhibited" ]]; then
   exec {events}< <(exec dbus-monitor --system \
     "type='signal',sender='org.freedesktop.login1',interface='org.freedesktop.login1.Manager',member='PrepareForShutdown'")
   monitor=$!
   while IFS= read -r line <&"$events"; do
-    [[ $line != *"boolean true"* ]] || { omarchy-powerprofiles-set restore; omarchy-theme-set-glass --clear-gtk; break; }
+    [[ $line != *"boolean true"* ]] || { omarchy-theme-set-glass --clear-gtk; omarchy-powerprofiles-set restore; break; }
   done
   kill "$monitor" 2>/dev/null
   exit 0
