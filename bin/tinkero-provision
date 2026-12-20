@@ -624,11 +624,19 @@ do_remove() {
   for p in Work .cache/omarchy; do
     if [[ -e $HOME/$p ]]; then say "kept (yours to delete): $p"; fi
   done
+  # The agents, and whatever else mise installed, also for programs other than Tinkero's.
+  p=${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}
+  if [[ -n $(find "$p/shims" -mindepth 1 -print -quit 2>/dev/null) ]]; then
+    say "kept (yours to delete): $(rel_of "$p"), the agents and tools that mise installed, with their commands in its folder shims"
+  fi
+  p=${MISE_CONFIG_DIR:-$config_home/mise}/config.toml
+  if [[ -f $p ]]; then say "kept (yours to delete): $(rel_of "$p"), mise's list of them"; fi
   say_data "$state_home/omarchy" \
     "clipboard-history.json clipboard-images" "what you copied" \
     notifications "the notifications you got" \
     agents/accounts "the sign-ins of the agent accounts you added" \
     agents/usage "the token counts of your agents" \
+    agent-accounts/bin "the commands that start an agent as its chosen account" \
     current "the theme that a file above still names"
   say_data "$config_home/omarchy" \
     plugins "plugins" backgrounds "wallpapers" themes "themes" hooks "hooks" \

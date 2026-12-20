@@ -49,7 +49,7 @@ If it stops halfway, it says what failed. Run it again: it goes on from there. O
 | `Super` + `Ctrl` + `L` | lock the screen |
 | `Super` + `Escape` | lock, log out, restart, shut down |
 
-A coding agent is installed from the menu, under Install > AI > CLI. The default browser, terminal and editor are under Setup > Defaults, and count in Tinkero only. Your own keys go into `~/.config/hypr/bindings.lua`.
+A coding agent is installed from the menu, under Install > AI > CLI. [The agents](docs/guides/agents.md) says how Tinkero starts each one, what it may then do without asking, and where it keeps its sign-in. The default browser, terminal and editor are under Setup > Defaults, and count in Tinkero only. Your own keys go into `~/.config/hypr/bindings.lua`.
 
 If something goes wrong, log into GNOME: it is as you left it. After a crash, Hyprland starts once in a safe mode without your settings; `Super` + `M` leaves it.
 
@@ -73,11 +73,12 @@ Log into GNOME first. Then, in this order:
 
 What stays in a home folder is yours to delete, and the command lists it:
 
-- **`~/.local/state/omarchy`, which holds private data:** what you copied (the last 500 entries, with pictures), the notifications you got, the sign-ins of agent accounts you added in Tinkero, and the token counts of your agents.
+- **`~/.local/state/omarchy`, which holds private data:** what you copied (the last 500 entries, with pictures), the notifications you got, the sign-ins of agent accounts you added in Tinkero, and the token counts of your agents. The commands in `agent-accounts/bin`, which start Claude Code, Codex and Grok as the account you chose, are there too; they do nothing without Tinkero.
 - **`~/.local/state/Omarchy`,** with a capital O: copies of your last screenshots, which Omasnap keeps. The command does not look there, and says so.
 - **`~/.config/omarchy`:** plugins, wallpapers, themes and hooks you added, and your choices, such as the default agent.
 - Settings files you changed, and backups of them with `.bak.` and a number in their names.
-- `~/Work`, and the commands in `~/.local/bin` of agents and tools that mise installed.
+- `~/Work`.
+- `~/.local/share/mise`, the agents and tools that mise installed, with their commands in `~/.local/share/mise/shims`, and `~/.config/mise/config.toml`, mise's list of them. If you used mise before Tinkero, your own tools are in there as well.
 
 To delete the first three, with everything in them:
 
@@ -87,7 +88,7 @@ rm -rf ~/.local/state/omarchy ~/.local/state/Omarchy ~/.config/omarchy
 
 Two things to know before that. With several accounts of one agent, the sign-in you had first may be in there, so you may have to sign in again. And if the command listed a terminal's settings as changed, take out the line in them that names `~/.local/state/omarchy`.
 
-Not listed, and left too: programs you installed from the menu, what mise itself keeps in `~/.local/share/mise` and `~/.local/state/mise`, the files that Fcitx writes for itself in `~/.config/fcitx5` and `~/.config/fcitx`, Hyprland's `~/.local/share/hyprland/lastVersion`, and empty folders.
+Not listed, and left too: programs you installed from the menu, what mise itself keeps in `~/.local/state/mise` and `~/.cache/mise`, the files that Fcitx writes for itself in `~/.config/fcitx5` and `~/.config/fcitx`, Hyprland's `~/.local/share/hyprland/lastVersion`, and empty folders.
 
 ## What Tinkero shares with GNOME
 
@@ -95,7 +96,7 @@ Both desktops use the same home folder and the same computer. Tinkero keeps its 
 
 - **Settings of programs you use in both.** btop, tmux, starship, alacritty, kitty, ghostty, foot, lazygit, herdr, opencode and Fcitx get Tinkero's settings, only where you have none. So tmux, for one, then behaves this way in a GNOME terminal too, and a font or text size chosen in Tinkero's menu also changes these terminals in GNOME.
 - **The theme in other programs.** Claude Code, Pi, herdr, btop, tmux, Fcitx and the terminals get a file with the colours of Tinkero's theme. The theme called `omarchy` in Claude Code and Fcitx, and `omarchy-system` in Pi, is that file: one you had under that name is replaced. VS Code, VS Code Insiders, VSCodium and Cursor are switched to it in their own settings, and get an extension with the theme; the toggles `skip-vscode-theme-changes`, `skip-vscode-insiders-theme-changes`, `skip-codium-theme-changes` and `skip-cursor-theme-changes` (`omarchy toggle NAME`) leave them alone.
-- **What the agents use.** The links to Tinkero's skills, `~/.agents/AGENTS.md` and the links to it, the launchers of installed agents (hidden in GNOME), and the programs mise installs, with their commands in `~/.local/bin`. Installing Pi, omp, Claude Code, Codex, Grok, Copilot, opencode, Antigravity or Cursor also puts herdr's hooks into that agent's own settings, so that herdr can show its state and resume it.
+- **What the agents use.** The links to Tinkero's skills, `~/.agents/AGENTS.md` and the links to it, the launchers of installed agents (hidden in GNOME), and the programs mise installs, with their commands in `~/.local/share/mise/shims` and mise's list of them in `~/.config/mise/config.toml`. Installing Pi, omp, Claude Code, Codex, Grok, Copilot, opencode, Antigravity or Cursor also puts herdr's hooks into that agent's own settings, so that herdr can show its state and resume it.
 - **`~/Work`**, and one line in `~/.bashrc` that does something only in a Tinkero session.
 - **The computer's own switches.** Volume, sound device, brightness, Wi-Fi, Bluetooth, a battery limit and a fingerprint are the computer's, whichever desktop you set them in.
 - **Reminders.** One that comes due after you changed to GNOME shows there.

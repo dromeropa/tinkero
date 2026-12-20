@@ -164,3 +164,9 @@ This task triggers `copr-build` for `tinkero`, Fedora 45 only, and for another p
 - [ ] **Step 4: Documents**, through a PR with `Closes #N`.
 
 ## Deviations
+
+- Task 1: `pi --` and the like were not enough for Claude Code and Muse, which take a prompt of one word that names a command of theirs (`update`, `doctor`) for that command, also behind `--`. Such a prompt gets a space at its end. The table's plain prompt is therefore the word `mcp`, which both have as a command.
+- Task 1: `build/check-agents` also passes "no such session" for `--session X` and `--continue`, since without an account there is no session to open.
+- Task 1: `build/check-agents` switches opencode's free models off. They need no account, so opencode went to work on the prompts by itself.
+- Task 1: what each flag allows is in `docs/guides/agents.md`, not in the README (choice 3), as the task says; the README links to it.
+- Task 1: from issue #115, the README and `tinkero-provision --remove` name where mise keeps the agents' commands and its list of them.

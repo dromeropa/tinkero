@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""build/check-agents [AGENT...]: do the coding agents still start the way Tinkero starts them?
+
+Installs each agent with omarchy-install-ai-cli in a new home folder, reads its version, and starts
+every row of tests/fixtures/agent-commands.tsv on a terminal of its own, without an account. Nothing
+is ever typed, so nothing is accepted and nobody is signed in. Prints one line per agent,
+
+    ok|FAIL<TAB>agent<TAB>version<TAB>reason
+
+and exits 1 if one fails. What the programs showed is kept in the folder named at the end.
+
+A start passes when it ends at a sign-in, a missing key, a session that does not exist (resume and
+continue only) or a running screen. It fails when the program refuses its options, crashes, ends in
+another way, or shows nothing.
+
+The agents are other people's programs: it runs in a throwaway container only, and refuses to run
+anywhere else. docs/guides/agents.md has the command.
+"""
+import fcntl
+import os
+import pty
+import re
+import select
+import shutil
+import signal
+import struct
+import subprocess
+import sys
+import tempfile
+import termios
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+TABLE = ROOT / "tests/fixtures/agent-commands.tsv"
+LONGEST = float(os.environ.get("CHECK_AGENTS_SECONDS", "45"))  # for one start
+SETTLED = min(8.0, LONGEST / 3)  # a screen that is still there after this long is running
+
+# An agent that does not know its options. "unknown" and the like count only beside such a word, so
+# that a model or a user it does not know is no finding.
+REFUSED = re.compile(
+    r"(unknown|unexpected|unrecogni[sz]ed|invalid|unsupported|no such|bad)\s+"
+    r"(\w+\s+)?(option|flag|argument|command|subcommand|value|choice|permission|mode)s?\b"
+    r"|too many arguments|not a valid (option|value|choice)|flag provided but not defined"
+    r"|requires an? (argument|value)|argument missing|cannot be used with"
+    r"|(--[\w-]+|\boption|\bflag|\bargument)\W[^\n]{0,40}(no longer (supported|available|accepted)"
+    r"|(been|was) removed)", re.I)
+# What a program leaves when it crashes. It counts once the program has ended.
+CRASHED = re.compile(
+    r"\b(Type|Reference|Syntax|Range)Error\b|cannot find (module|package)|Traceback \(most recent"
+    r"|\bpanic:|\bpanicked at\b|segmentation fault|core dumped|while loading shared libraries"
+    r"|(\.[a-z]{1,4}|\bnode:[\w/]+):\d+:\d+\b", re.I)  # a line of a stack: file.js:12:7
+# A question to sign in or a missing key, not any text with "login" or "credentials" in it.
+SIGN_IN = re.compile(
+    r"\bsign(ed)?[ -]?in\b|(?<!the )(?<!a )(?<!this )(?<!its )\blog(ged)?[ -]in\b"
+    r"|\blogin (flow|method|cancelled|required)|(?<!\S)/login\b(?![./])|\bauth login\b"
+    r"|not authenticated|please authenticate|authentication required|missing authentication"
+    r"|no auth configured|not authori[sz]ed|\bunauthori[sz]ed|api[ _-]key\b"
+    r"|no (providers?|models?) (configured|available)|(no|missing|invalid) credentials", re.I)
+NO_SESSION = re.compile(
+    r"(no|not|cannot|could not|couldn't|invalid|unknown)\b[^\n]{0,60}\b(session|conversation|thread|chat)"
+    r"|(session|conversation|thread|chat)\b[^\n]{0,60}\b(not found|does not exist|invalid)"
+    r"|expected\b[^\n]{0,60}session", re.I)
+
+ESCAPES = re.compile(r"\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b[P_^X].*?\x1b\\|\x1b\[[0-?]*[ -/]*[@-~]"
+                     r"|\x1b[ -/]*[0-~]|[\x00-\x08\x0b-\x1f\x7f]", re.S)
+# What a program asks of its terminal before it draws, and what a plain terminal answers.
+QUERIES = ((re.compile(rb"\x1b\[0?c"), b"\x1b[?62;22c"), (re.compile(rb"\x1b\[6n"), b"\x1b[1;1R"),
+           (re.compile(rb"\x1b\]11;\?"), b"\x1b]11;rgb:1a1a/1b1b/2626\x1b\\"),
+           (re.compile(rb"\x1b\]10;\?"), b"\x1b]10;rgb:c0c0/caca/f5f5\x1b\\"))
+
+
+def in_throwaway_container():
+    root = Path(os.environ.get("CHECK_AGENTS_ROOT", "/"))  # for the test
+    if (root / "run/.toolboxenv").exists() or (root / "run/host").exists():
+        return False  # toolbox and distrobox share the home folder
+    return (root / "run/.containerenv").exists() or (root / ".dockerenv").exists()
+
+
+def words(raw):
+    """What a person would read of it: without escape sequences, one space between words."""
+    return " ".join(ESCAPES.sub(" ", raw.decode(errors="replace")).split())
+
+
+def stop_all(home, leader):
+    """Stops what one start left: its session, and every process with this home folder, such as a
+    server in the background. A program that renames itself writes over the environment seen here,
+    so neither alone finds all."""
+    mark = b"HOME=" + os.fsencode(home)
+    for proc in Path("/proc").glob("[0-9]*"):
+        try:
+            session = int((proc / "stat").read_text(errors="replace").rpartition(")")[2].split()[3])
+            if session == leader or mark in (proc / "environ").read_bytes().split(b"\0"):
+                os.kill(int(proc.name), signal.SIGKILL)
+        except OSError:  # it ended, or is somebody else's
+            pass
+
+
+def start(command, env, cwd):
+    """Runs the command line on a terminal. Returns (its exit status or None, what it wrote)."""
+    pid, tty = pty.fork()
+    if pid == 0:
+        try:
+            os.chdir(cwd)
+            os.execvpe("bash", ["bash", "-c", command], env)
+        finally:
+            os._exit(127)
+    fcntl.ioctl(tty, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 120, 0, 0))
+    raw, asked, status, began = b"", 0, None, time.monotonic()
+    try:
+        while (spent := time.monotonic() - began) < LONGEST:
+            if spent > SETTLED and len(words(raw)) > 20:
+                break
+            # What it wrote last is read before its end counts.
+            ready = select.select([tty], [], [], 0.2)[0]
+            try:
+                new = os.read(tty, 65536) if ready else b""
+            except OSError:  # nobody has the other end of the terminal open any more
+                ready, new = [], b""
+            if not ready:
+                done, state = os.waitpid(pid, os.WNOHANG)
+                if done:
+                    status = os.waitstatus_to_exitcode(state)
+                    break
+            raw += new
+            for query, answer in QUERIES:
+                os.write(tty, answer * len(query.findall(raw, asked)))
+            asked = len(raw)
+    finally:
+        stop_all(env["HOME"], pid)
+        if status is None:
+            os.waitpid(pid, 0)
+        os.close(tty)
+    return status, raw
+
+
+def verdict(case, status, raw):
+    """(passed, why) for one start."""
+    text = words(raw)
+    if hit := REFUSED.search(text):
+        if not (case in ("resume", "continue") and NO_SESSION.search(hit.group(0))):
+            return False, text[max(0, hit.start() - 40):hit.end() + 80]
+    if status is not None:
+        if status < 0 or status >= 128 or CRASHED.search(text):
+            return False, f"ended with {status}: {text[-160:] or 'nothing shown'}"
+        if hit := re.search(r"\busage:", text, re.I):
+            return False, f"printed its help: {text[max(0, hit.start() - 80):hit.end() + 80]}"
+    if SIGN_IN.search(text):
+        return True, "sign-in"
+    if case in ("resume", "continue") and NO_SESSION.search(text):
+        return True, "no such session"
+    if status is not None:
+        return False, f"ended with {status}: {text[-160:] or 'nothing shown'}"
+    if len(text) <= 20:
+        return False, "nothing on its screen"
+    return True, "running"
+
+
+def works_without_account(agent, env, cwd):
+    """Why this agent must not get a prompt, or None. opencode has free models that need no account,
+    and would set to work. main() switches them off, but a server that has just started lists them
+    until that counts. So it is asked until two answers in a row name none, and it is left running:
+    the start on the prompt uses the server that gave these answers."""
+    if agent != "opencode":
+        return None
+    clean = 0
+    for _ in range(8):
+        try:
+            listed = subprocess.run([agent, "models"], env=env, cwd=cwd, capture_output=True,
+                                    stdin=subprocess.DEVNULL, timeout=60)
+        except subprocess.TimeoutExpired:
+            return "it does not say which models it has"
+        if listed.returncode != 0:
+            return "it does not say which models it has"
+        clean = 0 if re.search(rb"^\s*opencode/", listed.stdout, re.M) else clean + 1
+        if clean == 2:
+            return None
+        time.sleep(0.5)
+    return "it still has the free models, which need no account"
+
+
+def check(agent, rows, home, env, screens):
+    """(passed, version, reason) for one agent."""
+    log = screens / f"{agent}-install"
+    with open(log, "wb") as out:
+        done = subprocess.run(["omarchy-install-ai-cli", agent], env=env, cwd=home, stdout=out,
+                              stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=1800)
+    if done.returncode != 0:
+        return False, "-", "does not install: " + words(log.read_bytes())[-200:]
+    try:
+        said = subprocess.run([agent, "--version"], env=env, cwd=home, capture_output=True,
+                              stdin=subprocess.DEVNULL, timeout=60)
+        found = re.search(r"\d+(\.\d+)+[\w.+-]*", (said.stdout + said.stderr).decode(errors="replace"))
+        version = found.group(0).rstrip(".") if found else "unknown"
+    except subprocess.TimeoutExpired:
+        version = "unknown"
+    failed, seen = [], []
+    for case, command in rows:
+        if "prompt" in case and (why := works_without_account(agent, env, home / "Work")):
+            stop_all(env["HOME"], None)
+            failed.append(f"not started on a prompt: {why}")
+            break
+        status, raw = start(command, env, home / "Work")
+        (screens / f"{agent}-{case}").write_bytes(raw)
+        passed, why = verdict(case, status, raw)
+        (seen if passed else failed).append(f"{case}: {why}")
+    return not failed, version, "; ".join(failed or seen)
+
+
+def main(names):
+    if not in_throwaway_container():
+        sys.exit("check-agents: it installs and starts other people's programs, so it runs in a "
+                 "throwaway container only; docs/guides/agents.md has the command")
+    rows = {}
+    for line in TABLE.read_text().splitlines():
+        if not line.startswith("#"):
+            agent, case, command = line.split("\t")
+            rows.setdefault(agent, []).append((case, command))
+    if unknown := [name for name in names if name not in rows]:
+        sys.exit(f"check-agents: no such agent: {' '.join(unknown)} (there are {' '.join(rows)})")
+    if not shutil.which("mise"):
+        sys.exit("check-agents: mise is not installed; docs/guides/agents.md has the command")
+
+    base = Path(tempfile.mkdtemp(prefix="check-agents."))
+    home, screens = base / "home", base / "screens"
+    (home / "Work").mkdir(parents=True)
+    screens.mkdir()
+    env = {"HOME": str(home), "LANG": "C.UTF-8", "TERM": "xterm-256color", "OMARCHY_PATH": str(ROOT / "desktop"),
+           "USER": os.environ.get("USER", "agents"), "SHELL": "/bin/bash",
+           # See works_without_account.
+           "OPENCODE_CONFIG_CONTENT": '{"disabled_providers": ["opencode"]}',
+           "PATH": os.pathsep.join([os.environ["PATH"], str(ROOT / "desktop/bin"), str(home / ".local/share/mise/shims")])}
+    os.environ["PATH"] = env["PATH"]  # where this program itself looks for what it runs
+    good = True
+    for agent in names or rows:
+        passed, version, reason = check(agent, rows[agent], home, env, screens)
+        good &= passed
+        print("ok" if passed else "FAIL", agent, version, reason, sep="\t", flush=True)
+    print(f"check-agents: what they showed is in {screens}", file=sys.stderr)
+    return 0 if good else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

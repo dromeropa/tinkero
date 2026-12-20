@@ -5,7 +5,7 @@
 source "$(dirname "$0")/lib.sh"
 d=$(mktmp); R=$ROOT/desktop/bin; export LOG=$d/log REGISTRY=$ROOT/tests/fixtures/mise-registry.tsv
 mkdir -p "$d/bin" "$d/tools"
-for t in awk basename bash cat chmod cmp comm cp cut date dirname env find flock grep head id install jq ln ls mkdir mkfifo mktemp mv paste ps python3 readlink rm sed setsid sleep sort stat tail tee timeout touch tr uname wc xargs; do
+for t in awk basename bash cat chmod cmp comm cp cut date dirname env find flock grep head id install jq ln ls mkdir mkfifo mktemp mv paste ps python3 readlink rm sed setsid sleep sort stat tail tee timeout touch tr uname uniq wc xargs; do
   ln -s "$(type -P "$t")" "$d/tools/$t"
 done
 # command, tool in mise's registry
@@ -26,6 +26,8 @@ export AGENTS=$agents
 # mise use -g TOOL: fails for $MISE_FAILS, else leaves a shim for the tool's command
 cat > "$d/bin/mise" <<'S'
 #!/bin/bash
+# mise which COMMAND: fails for a shim whose tool is no longer in mise's list
+[[ $1 == which ]] && { [[ $PWD == "$HOME" && ! -e $HOME/unlisted-$2 ]]; exit; }
 echo "mise $*" >> "$LOG"
 tool=${!#}
 [[ ${MISE_FAILS:-} == "$tool" ]] && exit 1
@@ -173,5 +175,200 @@ for c in "omarchy-agent --provider openrouter" "omarchy-agent-make --provider op
   : > "$LOG"; $c >/dev/null 2>&1; rc=$?
   assert_eq "$rc:$(cat "$LOG")" "1:" "${c%% *}: names an agent, not a provider"
 done
+
+# what omarchy-agent runs: exactly the rows of agent-commands.tsv, to the last byte of a prompt. A
+# stub in the place of the agent writes down its arguments and what is piped to it, and the row's
+# own command line, read by bash, has to leave the same.
+table=$ROOT/tests/fixtures/agent-commands.tsv; plain=mcp; dashed=$'--dry "run" it\'s\nline two'
+stub_agent() { # stub_agent AGENT [STATUS SECONDS]: in mise's place for it, with a version
+  local shims=$HOME/.local/share/mise/shims; mkdir -p "$shims"
+  cat > "$shims/$1" <<S
+#!/bin/bash
+[[ \$* != --version ]] || { echo "Extraction took 8979ms"; echo "The $1 CLI v7.8.9-beta.1 (stub)"; exit; }
+{ printf '<%s>' "\${0##*/}" "\$@"; [[ -t 0 ]] || { printf ' piped:'; cat; }; } > "\$RAN"
+[[ -z "${2:-}" ]] || { echo "error: unknown option" >&2; sleep ${3:-0}; exit ${2:-0}; }
+S
+  chmod +x "$shims/$1"
+}
+export RAN=$d/ran
+ran() { : > "$RAN"; "$@" </dev/null >/dev/null 2>&1; cat "$RAN"; }
+# The stub of the window starter runs what the window would.
+cp "$d/bin/omarchy-launch-tui" "$d/launch-tui.plain"
+cat > "$d/launch-tui.runs" <<'S'
+#!/bin/bash
+echo "omarchy-launch-tui $*" >> "$LOG"
+while [[ $1 == --app-id=* || $1 == --title=* ]]; do shift; done
+exec "$@"
+S
+chmod +x "$d/launch-tui.runs"; cp "$d/launch-tui.runs" "$d/bin/omarchy-launch-tui"
+assert_eq "$(grep -v '^#' "$table" | cut -f1 | uniq | sort | paste -sd' ')" "$(cut -d' ' -f1 <<<"$agents" | sort | paste -sd' ')" "the table has the thirteen"
+while read -r agent _; do
+  newhome; stub_agent "$agent"
+  for case in start prompt dash-prompt resume continue; do
+    case $case in
+    start) args=() ;; prompt) args=(--prompt "$plain") ;; dash-prompt) args=(--prompt "$dashed") ;;
+    resume) args=(--session X) ;; continue) args=(--continue) ;;
+    esac
+    command=$(awk -F'\t' -v a="$agent" -v c="$case" '$1 == a && $2 == c { print $3 }' "$table")
+    if [[ -z $command ]]; then
+      : > "$RAN"; out=$(omarchy-agent --inline --agent "$agent" "${args[@]}" </dev/null 2>&1); rc=$?
+      assert_eq "$rc:$(cat "$RAN")" "2:" "$agent, $case: is refused with 2, and nothing starts"
+      assert_contains "$out" "$agent does not support --session or --continue" "$agent, $case: and says so"
+      continue
+    fi
+    want=$(PATH=$PATH:$HOME/.local/share/mise/shims ran bash -c "$command")
+    assert_contains "$want" "<$agent>" "$agent, $case: the table's command starts it"
+    assert_eq "$(ran omarchy-agent --inline --agent "$agent" "${args[@]}")" "$want" "$agent, $case: in this terminal, the table's command"
+    assert_eq "$(ran omarchy-agent --agent "$agent" "${args[@]}")" "$want" "$agent, $case: in a window, the table's command"
+  done
+  for case in prompt dash-prompt; do
+    text=$plain; [[ $case == prompt ]] || text=$dashed
+    command=$(awk -F'\t' -v a="$agent" -v c="$case" '$1 == a && $2 == c { print $3 }' "$table")
+    assert_contains "$(PATH=$PATH:$HOME/.local/share/mise/shims ran bash -c "$command" | tr '\n' '~')" "${text//$'\n'/\~}" "$agent, $case: the table holds the whole prompt"
+  done
+  omarchy-agent --inline --agent "$agent" </dev/null >/dev/null 2>&1; assert_eq "$?" 0 "$agent: a good end is a good end"
+  : > "$LOG"; omarchy-agent --agent "$agent" </dev/null >/dev/null 2>&1
+  title=$agent; [[ $agent == agy ]] && title="◆ Antigravity"
+  assert_contains "$(cat "$LOG")" "omarchy-launch-tui --app-id=org.omarchy.agent --title=$title " "$agent: its window has its name"
+
+  # it ends with an error as it starts
+  stub_agent "$agent" 3; : > "$LOG"
+  out=$(omarchy-agent --inline --agent "$agent" </dev/null 2>&1); rc=$?
+  assert_eq "$rc" 3 "$agent, broken: its exit status is passed on"
+  assert_contains "$out" "error: unknown option" "$agent, broken: its own message is there"
+  line=$(grep -F "$agent 7.8.9-beta.1 " <<<"$out")
+  assert_contains "$line" "mise up" "$agent, broken: one line names it, its version and mise up"
+  assert_contains "$line" "omarchy default agent" "$agent, broken: and how to choose another"
+  assert_eq "$(grep -c 'mise up' <<<"$out")" 1 "$agent, broken: once"
+
+  # it was removed: offered for installation, also when its account dispatcher is still there
+  newhome; w=$HOME/.local/state/omarchy/agent-accounts/bin; mkdir -p "$w" "$HOME/.config/omarchy/defaults"; echo "$agent" > "$HOME/.config/omarchy/defaults/agent"
+  case $agent in claude | codex | grok) printf '#!/bin/bash\nexec omarchy-agent-account-exec %s "$@"\n' "$agent" > "$w/$agent"; chmod +x "$w/$agent" ;; esac
+  # and after 'mise unuse', which leaves the shim
+  if [[ $agent == c* ]]; then stub_agent "$agent"; : > "$HOME/unlisted-$agent"; fi
+  PATH=$w:$PATH omarchy-agent --prompt "$dashed" </dev/null >/dev/null 2>&1
+  assert_contains "$(cat "$LOG")" "omarchy-launch-floating-terminal-with-presentation omarchy-install-ai-cli $agent && omarchy-agent --prompt " "$agent, removed: is offered for installation, and then opens as asked"
+done <<<"$agents"
+
+# the window of a broken agent stays until a key is pressed, and only of a broken one
+cat > "$d/window.py" <<'S'
+# window.py SECONDS COMMAND...: runs it on a terminal; after SECONDS presses a key. Prints whether it
+# was still open then, and what it showed.
+import os, pty, select, sys, time
+pid, tty = pty.fork()
+if pid == 0:
+    os.execvp(sys.argv[2], sys.argv[2:])
+raw, end, open_ = b"", time.monotonic() + float(sys.argv[1]), True
+while (left := end - time.monotonic()) > 0:
+    if select.select([tty], [], [], left)[0]:
+        try:
+            raw += os.read(tty, 65536)
+        except OSError:
+            open_ = False
+            break
+print("open" if open_ else "closed", raw.decode(errors="replace"))
+if open_:
+    os.write(tty, b"q")
+os.waitpid(pid, 0)
+S
+newhome; stub_agent crush 3
+out=$(python3 "$d/window.py" 2 omarchy-agent --agent crush)
+assert_contains "$out" "open " "broken: its window stays open"
+assert_contains "$out" "error: unknown option" "broken: with the agent's message"
+assert_contains "$out" "crush 7.8.9-beta.1 " "broken: and the line"
+for code in 0 130 143 129; do
+  stub_agent crush $code; out=$(python3 "$d/window.py" 3 omarchy-agent --agent crush)
+  assert_contains "$out" "closed " "ended with $code: the window closes"
+  if grep -q 'mise up' <<<"$out"; then not_ok "ended with $code: no word of it" "$out"; else ok "ended with $code: no word of it"; fi
+done
+stub_agent crush 3 5.2; out=$(python3 "$d/window.py" 9 omarchy-agent --agent crush)
+assert_contains "$out" "closed " "an error after five seconds is the agent's own business: the window closes"
+printf '#!/bin/bash\nexit 1\n' > "$HOME/.local/share/mise/shims/crush"
+assert_contains "$(omarchy-agent --inline --agent crush </dev/null 2>&1)" "crush (version unknown) " "broken: says so when it cannot name its version either"
+cp "$d/launch-tui.plain" "$d/bin/omarchy-launch-tui"
+
+# a prompt of several words is passed on untouched
+for agent in claude muse; do stub_agent "$agent"; assert_contains "$(ran omarchy-agent --inline --agent "$agent" --prompt "update all")" "<--><update all>" "$agent: a longer prompt stays as it is"; done
+# a variable called prompt in the environment is nobody's prompt
+stub_agent crush; assert_eq "$(prompt=stray ran omarchy-agent --inline --agent crush)" "<crush><--yolo> piped:" "a prompt comes from --prompt only"
+
+# build/check-agents: what it makes of an agent, with stubs in the place of mise and the agents
+export CHECK_AGENTS_ROOT=$d/ctr CHECK_AGENTS_SECONDS=3; mkdir -p "$d/ctr/run"
+newhome; out=$(TMPDIR=$d "$ROOT/build/check-agents" crush 2>&1); rc=$?
+assert_eq "$rc" 1 "check-agents: refuses outside a container"; assert_contains "$out" "throwaway container only" "check-agents: and says why"
+assert_eq "$(cat "$LOG")" "" "check-agents: nothing was run"
+: > "$d/ctr/run/.containerenv"; : > "$d/ctr/run/.toolboxenv"; TMPDIR=$d "$ROOT/build/check-agents" crush >/dev/null 2>&1
+assert_eq "$?:$(cat "$LOG")" "1:" "check-agents: nor in a toolbox, which has the home folder"; rm "$d/ctr/run/.toolboxenv"
+cp "$d/bin/mise" "$d/mise.plain"
+cat > "$d/bin/mise" <<S
+#!/bin/bash
+shims=\$HOME/.local/share/mise/shims; mkdir -p "\$shims"; cp "$d/fake" "\$shims/\${!#}"; chmod +x "\$shims/\${!#}"
+S
+judge() { # judge SCRIPT [AGENT]: what check-agents says of a crush that does this
+  printf '#!/bin/bash\n[[ $* != --version ]] || { echo stub 1.2.3; exit; }\n%s\n' "$1" > "$d/fake"
+  out=$(TMPDIR=$d "$ROOT/build/check-agents" "${2:-crush}" 2>/dev/null); rc=$?
+}
+judge 'echo "ERROR  No providers configured - please run crush"; exit 1'
+assert_eq "$rc:$out" "0:ok"$'\t'"crush"$'\t'"1.2.3"$'\t'"start: sign-in; prompt: sign-in; dash-prompt: sign-in" "check-agents: a missing key is a good start"
+judge 'echo "Welcome. What do you want to do today?"; sleep 60'; assert_contains "$rc:$out" "start: running" "check-agents: so is a running screen"
+judge 'printf "\e[31mUnknown\e[0m flag: %s\n" "$*"; exit 1'; assert_contains "$rc:$out" "1:FAIL"$'\t'"crush"$'\t'"1.2.3"$'\t'"start: Unknown flag" "check-agents: an unknown flag is not"
+judge '[[ $* != *--dry* ]] || { echo "Error: unrecognized option, try login"; exit 1; }; echo "Please sign in to go on"; sleep 60'
+assert_contains "$rc:$out" "1.2.3"$'\t'"dash-prompt: " "check-agents: one bad case is enough, and is named"
+judge 'echo "Usage: crush mcp [options] - manage servers and their credentials"; exit 1'; assert_contains "$rc:$out" "1:FAIL"$'\t'"crush"$'\t'"1.2.3"$'\t'"start: printed its help" "check-agents: nor one that prints its help, whatever words are in it"
+# a crash is no sign-in, whatever words are in it
+while IFS='|' read -r code text; do
+  judge "printf '%b\\n' \"$text\"; exit $code"; assert_contains "$rc:$out" "1:FAIL"$'\t'"crush"$'\t'"1.2.3"$'\t'"start: " "check-agents: ended with $code, '$text': is a failure"
+done <<'T'
+1|TypeError: Cannot read properties of undefined (reading 'apiKey')
+1|Error: Cannot find module '/opt/x/auth/login.js'
+139|see the log in /tmp/agent.log\nSegmentation fault
+1|the argument '--auto' is no longer supported. Please sign in
+139|Please sign in
+1|Please sign in. at run (/opt/x/cli.js:12:7)
+1|panic: no API key
+1|thread 'main' panicked at src/main.rs:4:2: no API key
+T
+# and a missing sign-in is no crash, however it is said
+while IFS= read -r text; do
+  judge "printf '%b\\n' \"$text\"; exit 1"; assert_contains "$rc:$out" "0:ok"$'\t'"crush"$'\t'"1.2.3"$'\t'"start: sign-in" "check-agents: '$text': is a sign-in"
+done <<'T'
+Error: OPENAI_API_KEY is not set
+Set GEMINI_API_KEY or ANTHROPIC_API_KEY to continue
+Please authenticate first. Run 'agent login'
+Missing authentication. Run: omp login
+You are not authorized
+Unauthorized: invalid credentials
+no auth configured; run 'x auth login'
+Token expired at 10:30:15. Please sign in
+Don't panic. Please sign in
+T
+judge 'echo "Segmentation fault"; exit 139'; assert_contains "$rc:$out" "start: ended with 139: Segmentation fault" "check-agents: nor a program that just ends"
+began=$SECONDS; judge 'exec python3 -c "
+import ctypes, sys, time
+print(\"Press any key to log in...\", flush=True)
+start = int(open(\"/proc/self/stat\").read().rpartition(\")\")[2].split()[47])
+end = int(open(\"/proc/self/stat\").read().rpartition(\")\")[2].split()[48])
+ctypes.memset(start, 0, end - start)
+time.sleep(25)"'
+assert_contains "$rc:$out" "0:ok" "check-agents: a program that hides its environment is started like the rest"
+if ((SECONDS - began < 25)); then ok "check-agents: and stopped like the rest"; else not_ok "check-agents: and stopped like the rest" "after $((SECONDS - began)) s"; fi
+judge 'sleep 60'; assert_contains "$rc:$out" "start: nothing on its screen" "check-agents: nor one that shows nothing"
+# opencode is started on a prompt only when it lists none of the free models that need no account
+# (a server that has just started lists them until its settings count, so it is asked again)
+slow="echo >> '$d/asked'; [[ \$(wc -l < '$d/asked') -gt 1 ]] || echo opencode/some-free-model"
+for models in 'echo opencode/some-free-model' 'echo "no server" >&2; exit 1' '' "$slow"; do
+  : > "$d/started"; : > "$d/asked"
+  judge "if [[ \$1 == models ]]; then $models
+exit; fi; echo \"\$*\" >> '$d/started'; echo 'Connect a provider to begin with'; sleep 60" opencode
+  if [[ -n $models && $models != "$slow" ]]; then
+    assert_contains "$rc:$out" "1:FAIL"$'\t'"opencode"$'\t'"1.2.3"$'\t'"not started on a prompt: " "check-agents: opencode, '$models': fails"
+    assert_eq "$(grep -c -- --prompt "$d/started")" 0 "check-agents: opencode, '$models': and gets no prompt"
+  else
+    assert_contains "$rc:$out" "0:ok"$'\t'"opencode" "check-agents: opencode without free models passes${models:+, also when its first answer had them}"
+    assert_eq "$(grep -c -- --prompt= "$d/started")" 2 "check-agents: and gets both prompts"
+  fi
+done
+out=$(TMPDIR=$d "$ROOT/build/check-agents" nope 2>&1); rc=$?; assert_eq "$rc" 1 "check-agents: an agent it does not know"; assert_contains "$out" "no such agent: nope" "check-agents: is named"
+mv "$d/mise.plain" "$d/bin/mise"
 
 rm -rf "$d"; finish

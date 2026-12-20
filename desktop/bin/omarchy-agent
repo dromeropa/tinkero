@@ -4,6 +4,36 @@
 # omarchy:args=[--inline] [--pick] [--agent <id>] [--session <id>|--continue] [--app-id=<app-id>]
 # omarchy:examples=omarchy agent | omarchy agent --inline | omarchy agent --agent codex
 
+# Runs the agent and stays behind it. One that ends with an error as it starts,
+# such as after an update that renamed a flag, would take its window and what it
+# said with it. So the window (hold) stays until a key is pressed, with a line on
+# how to go on. Closed (129), Ctrl-C (130) and stopped (143) are no errors.
+run_agent() {
+  local where=$1 agent=$2 began=$EPOCHREALTIME status version
+  shift 2
+  "$@"
+  status=$?
+  if ((status != 0 && status != 129 && status != 130 && status != 143 &&
+    ${EPOCHREALTIME/[.,]/} - ${began/[.,]/} < 5000000)); then
+    version=$(timeout 5 "$agent" --version </dev/null 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)+[0-9A-Za-z.+-]*' | head -n 1)
+    version=${version%.}
+    printf "\n%s %s stopped with an error as it started. If its own message does not help: 'mise up' brings newer versions, and 'omarchy default agent <name>' chooses another agent.\n" \
+      "$agent" "${version:-(version unknown)}" >&2
+    [[ $where == "hold" ]] && omarchy-show-done "$status"
+  fi
+  return "$status"
+}
+
+# A session that started before mise was set up has no shims on PATH yet.
+export PATH="$PATH:${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/shims"
+
+# This script's own call, from inside the window it opens below.
+if [[ ${1:-} == "--run" ]]; then
+  shift
+  run_agent hold "$@"
+  exit
+fi
+
 inline=false
 pick=false
 check_only=false
@@ -14,6 +44,7 @@ account_home_override=""
 account_home_overridden=false
 app_id="org.omarchy.agent"
 launch_args=("$@")
+prompt=""
 
 # Flags only. A bare prompt would shadow the subcommands under this group, so
 # prompts go through omarchy-agent-prompt, which passes one here as --prompt.
@@ -101,7 +132,9 @@ if [[ -z $agent ]]; then
   exit 1
 fi
 
-if [[ $check_only != "true" ]] && omarchy-cmd-missing "$agent"; then
+# The dispatcher of claude, codex and grok outlives an agent removed by hand, so
+# it is not the dispatcher that is looked for.
+if [[ $check_only != "true" ]] && ! omarchy-install-ai-cli --check "$agent" &>/dev/null; then
   # An agent you still have a sign-in for can be missing its CLI: removed, or
   # signed in to on another machine and copied over. Launching it installs the
   # CLI first and then opens as asked, in this terminal or a floating one.
@@ -119,8 +152,15 @@ if [[ $check_only != "true" ]] && omarchy-cmd-missing "$agent"; then
 fi
 
 # Agents launched from the keybinding or menu run unattended, so each one starts
-# with its own spelling of "don't stop to ask". Pi has none to skip.
+# with its own spelling of "don't stop to ask". Pi has none to skip. A prompt
+# goes behind -- or is bound to its flag with =, so that one starting with a dash
+# stays a prompt. tests/fixtures/agent-commands.tsv holds every command, and
+# build/check-agents tries them with the real programs.
 resume_supported=false
+# Claude Code and Muse take a prompt of one word that names a command of theirs
+# (update, doctor) for that command, also behind --. No command ends in a space.
+word_prompt=$prompt
+[[ -n $prompt && $prompt != *[[:space:]]* ]] && word_prompt+=" "
 case "$agent" in
 opencode)
   resume_supported=true
@@ -130,7 +170,7 @@ opencode)
   elif [[ $continue_last == "true" ]]; then
     command+=(--continue)
   fi
-  [[ -n ${prompt:-} ]] && command+=(--prompt "$prompt")
+  [[ -n ${prompt:-} ]] && command+=("--prompt=$prompt")
   ;;
 agy)
   resume_supported=true
@@ -144,12 +184,12 @@ agy)
   ;;
 copilot)
   command=(copilot --allow-all)
-  [[ -n ${prompt:-} ]] && command+=(--interactive "$prompt")
+  [[ -n ${prompt:-} ]] && command+=("--interactive=$prompt")
   ;;
 crush)
   # --yolo belongs to the interactive command only; `crush run` never prompts.
   if [[ -n ${prompt:-} ]]; then
-    command=(crush run "$prompt")
+    command=(crush run -- "$prompt")
   else
     command=(crush --yolo)
   fi
@@ -162,7 +202,7 @@ claude)
   elif [[ $continue_last == "true" ]]; then
     command+=(--continue)
   fi
-  [[ -n ${prompt:-} ]] && command+=(-- "$prompt")
+  [[ -n ${prompt:-} ]] && command+=(-- "$word_prompt")
   ;;
 grok)
   command=(grok --permission-mode bypassPermissions)
@@ -190,7 +230,7 @@ cursor-agent)
 muse)
   # --approval-mode never skips the tool prompts but keeps Muse's own sandbox.
   command=(muse --approval-mode never)
-  [[ -n ${prompt:-} ]] && command+=(-- "$prompt")
+  [[ -n ${prompt:-} ]] && command+=(-- "$word_prompt")
   ;;
 omp)
   command=(omp --auto-approve)
@@ -204,10 +244,9 @@ pi)
   elif [[ $continue_last == "true" ]]; then
     command+=(--continue)
   fi
-  [[ -n ${prompt:-} ]] && command+=("$prompt")
+  [[ -n ${prompt:-} ]] && command+=(-- "$prompt")
   ;;
 qwen)
-  # Bind the value so a prompt starting with a dash stays literal.
   command=(qwen --yolo)
   [[ -n ${prompt:-} ]] && command+=("--prompt-interactive=$prompt")
   ;;
@@ -267,17 +306,17 @@ if [[ -n $home_env ]]; then
 fi
 
 # Agents that never set a window title of their own get a proper name instead
-# of their binary's ("agy").
+# of their command's ("agy").
 case "$agent" in
 agy) title="◆ Antigravity" ;;
-*) title="" ;;
+*) title=$agent ;;
 esac
 
 if [[ $inline == "true" ]]; then
-  [[ -n $title ]] && printf '\e]2;%s\a' "$title"
-  exec "${command[@]}"
+  [[ $title != "$agent" ]] && printf '\e]2;%s\a' "$title"
+  run_agent here "$agent" "${command[@]}"
 else
   # A fixed app-id rather than the default org.omarchy.<binary>, so every agent
   # window shares one class for window rules and themes to single out.
-  exec omarchy-launch-tui --app-id="$app_id" ${title:+"--title=$title"} "${command[@]}"
+  exec omarchy-launch-tui --app-id="$app_id" --title="$title" omarchy-agent --run "$agent" "${command[@]}"
 fi
