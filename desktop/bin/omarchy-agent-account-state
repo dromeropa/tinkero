@@ -408,7 +408,7 @@ def same_login(a: dict[str, Any], b: dict[str, Any]) -> bool:
 
 
 # `renew` puts the sign-in of somebody who is here already in the place of the
-# old one. A recovered sign-in doesn't: it may be older than the one in use.
+# old one, and the account comes back with `renewed`. A recovered sign-in doesn't: it may be older than the one in use.
 def register(provider: str, label: str, pending: Path, renew: bool = True) -> dict[str, Any]:
   pending = pending.resolve()
   if pending.parent != (accounts_root() / provider / ".pending").resolve():
@@ -430,7 +430,8 @@ def register(provider: str, label: str, pending: Path, renew: bool = True) -> di
         try:
           if renew and same_login(account, found):
             install_login(provider, registry, account, pending)
-            raise AccountError(tr("omarchy-i18n agents.sameAccountRenewed", "That's %1, and its sign-in is now the new one. To add another account, try again and sign in as that one in the private window.", account["label"]))
+            save(provider, registry)
+            return dict(account, renewed=True, active=registry["active"] == account["id"])
         finally:
           shutil.rmtree(pending, ignore_errors=True)
         if found["email"]:
@@ -493,6 +494,7 @@ def recover_home(provider: str, home: Path) -> dict[str, Any] | None:
   # A crash between moving the home and saving the registry is also
   # recoverable: the receipt holds the exact entry prepared before moving.
   with Locked(provider, save_on_exit=False) as registry:
+    settle(provider, registry)
     # Another recovery or removal may have changed the home while we waited.
     receipt = read_json(home / LOGIN_RECEIPT)
     found = identity(provider, home)
@@ -580,6 +582,8 @@ def rename(provider: str, target: str, label: str) -> dict[str, Any]:
   if not label:
     raise AccountError("Give the account a name")
   with Locked(provider) as registry:
+    # What a killed command left goes by the old id.
+    settle(provider, registry)
     account = find(registry, target)
     if not account:
       raise AccountError(f"No {PROVIDERS[provider]['name']} account named {target}")
@@ -893,7 +897,16 @@ def tidy(provider: str, registry: dict[str, Any]) -> None:
       forget(registry, primary, twin)
       save(provider, registry)
   for marker in (accounts_root() / provider).glob(f"*/{REMOVED}"):
-    if any(a["id"] == marker.read_text(encoding="utf-8") for a in registry["accounts"]):
+    listed = any(a["id"] == marker.read_text(encoding="utf-8") for a in registry["accounts"])
+    keeper = next((a for a in registry["accounts"] if marker.parent in (account_home(provider, a), store_home(provider, a))), None)
+    if listed or keeper:
+      # A folder that an account on the list uses is never removed. Claude's .primary
+      # passes from a removed primary to the next: only the former one's login goes.
+      left = identity(provider, marker.parent)["accountId"]
+      if not listed and keeper.get("primary") and keeper.get("accountId") and left and left != keeper["accountId"]:
+        if home_in_use(provider, marker.parent):
+          continue
+        forget_login(provider, marker.parent)
       marker.unlink()
     elif not home_in_use(provider, marker.parent):
       remove_home(provider, marker.parent)
@@ -943,6 +956,8 @@ def relogin(provider: str, target: str, pending: Path) -> dict[str, Any]:
       account = find(registry, target)
       if not account:
         raise AccountError(f"No {PROVIDERS[provider]['name']} account named {target}")
+      # Who is signed in there now: somebody may have signed out by hand since the list was saved.
+      account.update(identity(provider, login_home(provider, registry, account)))
       colleague = provider == "codex" and account.get("email") and found["email"] and account["email"].lower() != found["email"].lower()
       if account.get("accountId") and (account["accountId"] != found["accountId"] or colleague):
         raise AccountError(tr("omarchy-i18n agents.wrongAccount", "That's %1, not %2. Try again, and sign in as %2.", found["email"] or found["accountId"], label_of(account)))

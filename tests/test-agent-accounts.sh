@@ -47,6 +47,7 @@ case $agent in
 claude) home=${CLAUDE_CONFIG_DIR:-$HOME/.claude}; login=$home/.credentials.json; profile=${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json ;;
 codex) home=${CODEX_HOME:-$HOME/.codex}; login=$home/auth.json ;;
 grok) home=${GROK_HOME:-$HOME/.grok}; login=$home/auth.json ;;
+*) home=$HOME/.$agent; login=$home/auth.json ;;
 esac
 sign_in() {
   local n s; mkdir -p "$home"; n=$(($(cat "$D/count" 2>/dev/null) + 1)); echo "$n" > "$D/count"; s=Tk''Secret-$agent-$WHO-$n
@@ -68,7 +69,13 @@ sign_in() {
 whose() { grep -o 'Tk[S]ecret-[a-z]*-[a-z]*-[0-9]*' "$login" 2>/dev/null | head -1 | cut -d- -f3; }
 case "$*" in
 "auth login" | login)
-  case ${BROWSER:-} in "") xdg-open "https://sign-in.invalid/$agent" ;; *) "$BROWSER" "https://sign-in.invalid/$agent" ;; esac
+  case ${OPENS:-} in
+  # A program has its own copy of xdg-open, as some bring one, or the one on PATH, and goes on.
+  own) "$D/own/xdg-open" "https://sign-in.invalid/$agent" & ;;
+  path) env --default-signal=INT xdg-open "https://sign-in.invalid/$agent" & ;;
+  variable) env --default-signal=INT "${BROWSER:-xdg-open}" "https://sign-in.invalid/$agent" & ;;
+  *) case ${BROWSER:-} in "") xdg-open "https://sign-in.invalid/$agent" ;; *) "$BROWSER" "https://sign-in.invalid/$agent" ;; esac ;;
+  esac
   case ${MODE:-} in
   fail) exit 1 ;;
   # The real Codex and others may take the old sign-in away before the new one is there.
@@ -128,7 +135,7 @@ fi
 for p in $agents; do
   newhome
   add ann "$p"; assert_eq "$rc:$(state "$p")" "0:*Main:ann" "$p: the first sign-in is Main"
-  assert_contains "$(tail -20 "$NOTES")" "xdg-open https://sign-in.invalid/$p" "$p: through the normal browser"
+  assert_contains "$(tail -20 "$NOTES")" "omarchy-launch-browser https://sign-in.invalid/$p" "$p: through the normal browser"
   add bob "$p" Work; assert_eq "$rc:$(state "$p")" "0:Main:ann *Work:bob" "$p: the second is added, and used"
   assert_contains "$(tail -20 "$NOTES")" "omarchy-launch-browser --private https://sign-in.invalid/$p" "$p: through a private window"
   add cyd "$p" Side; assert_eq "$rc:$(state "$p")" "0:Main:ann Work:bob *Side:cyd" "$p: and a third"
@@ -198,6 +205,50 @@ for p in $agents; do
   assert_eq "$(state "$p"):$(pending)" "$before Extra:dee:" "$p: a sign-in that ended after Tinkero was killed is added (as it was)"
   modes_ok "$p, after that"
 done
+# The sign-in opened the browser, and none was running: a cancel leaves it open. xdg-open has it for a
+# child; omarchy-launch-browser gives it to systemd, which a session of its own stands for here.
+cat > "$d/terminal.py" <<'P'
+"""terminal.py COMMAND...: runs it on a terminal of its own, presses Ctrl+C when $D/browser is there."""
+import os, pty, signal, sys, time
+pid, tty = pty.fork()
+if pid == 0:
+  signal.signal(signal.SIGINT, signal.SIG_DFL)  # which a program in the background is started without
+  os.execvp(sys.argv[1], sys.argv[1:])
+end = time.time() + 20
+while time.time() < end and not (os.path.exists(os.environ["D"] + "/at") and os.path.exists(os.environ["D"] + "/browser")): time.sleep(0.05)
+os.write(tty, b"\x03")
+try:
+  while os.read(tty, 65536): pass
+except OSError: pass
+os.waitpid(pid, 0)
+P
+# shellcheck disable=SC2016  # the stubs expand these when they run
+if [[ $PART == rest ]]; then
+  three codex; cp "$d/agent" "$HOME/.local/share/mise/shims/cursor-agent"
+  mkdir "$d/own"; cp "$d/bin/xdg-open" "$d/plain-open"; cp "$d/bin/omarchy-launch-browser" "$d/plain-launch"
+  printf '#!/bin/bash\necho $$ > "$D/browser.new"; mv "$D/browser.new" "$D/browser"; while sleep 0.1; do :; done\n' > "$d/bin/firefox"
+  printf '#!/bin/bash\nfirefox "$1"\n' > "$d/own/xdg-open"; cp "$d/own/xdg-open" "$d/bin/xdg-open"
+  printf '#!/bin/bash\nsetsid -f firefox "$@" < /dev/null > /dev/null 2>&1\n' > "$d/bin/omarchy-launch-browser"
+  chmod +x "$d/bin/firefox" "$d/own/xdg-open"
+  browser_lives() { # browser_lives TEXT: and ends it
+    local pid; sleep 0.3; pid=$(cat "$d/browser" 2>/dev/null)
+    if [[ -n $pid ]] && kill -0 "$pid" 2>/dev/null; then ok "$1"; else not_ok "$1" "browser ${pid:-never opened}"; fi
+    [[ -z $pid ]] || kill -KILL "$pid" 2>/dev/null
+  }
+  for how in "dee codex Extra" "ann --reauth main codex" "dee cursor"; do
+    read -ra words <<<"$how"
+    for opens in path own variable; do
+      rm -f "$d/at" "$d/browser"; OPENS=$opens MODE=wait WHO=${words[0]} omarchy-agent-account-add --events "${words[@]:1}" < /dev/null >> "$OUTS" 2>&1 & job=$!
+      until_file "$d/at"; until_file "$d/browser"; kill "$job"; wait "$job"
+      browser_lives "$how, opened by $opens: the browser outlives a cancel in the panel"
+      assert_eq "$(gone "$(cat "$d/at")"; echo $?):$(pending)" "0:" "$how, opened by $opens: and the program does not"
+      [[ $opens != own ]] || continue
+      rm -f "$d/at" "$d/browser"; BROWSER=firefox OPENS=$opens MODE=wait WHO=${words[0]} "$(type -P python3)" "$d/terminal.py" omarchy-agent-account-add "${words[@]:1}" < /dev/null >> "$OUTS" 2>&1
+      browser_lives "$how, opened by $opens: and Ctrl+C in a terminal"
+    done
+  done
+  mv "$d/plain-open" "$d/bin/xdg-open"; mv "$d/plain-launch" "$d/bin/omarchy-launch-browser"; rm "$d/bin/firefox"
+fi
 [[ $PART != claude ]] || { three claude; MODE=half add dee claude Extra; assert_eq "$rc:$(pending)" "1:" "claude: a name without a sign-in is no account (as it was)"; }
 # a first sign-in
 for p in $agents; do
@@ -210,9 +261,15 @@ count_of() { secrets | while read -r _ f; do grep -oE "TkSecret-$1-$2-[0-9]+" "$
 for p in $agents; do
   for again in "" main work; do
     three "$p"; who=bob; [[ $again != main ]] || who=ann
-    before=$(state "$p"); old=$(count_of "$p" $who)
-    if [[ -n $again ]]; then add $who --reauth $again "$p"; want=0; else add $who "$p" Again; want=1; fi
-    assert_eq "$rc:$(state "$p"):$(pending)" "$want:$before:" "$p, ${again:-added} again: no second account"
+    before=$(state "$p"); old=$(count_of "$p" $who); noted=$(wc -l < "$NOTES")
+    if [[ -n $again ]]; then add $who --reauth $again "$p"; want=0; else add $who --events "$p" Again; fi
+    assert_eq "$rc:$(state "$p"):$(pending)" "0:$before:" "$p, ${again:-added} again: no second account, and no failure"
+    if [[ -z $again ]]; then
+      assert_contains "$(grep '^@@omarchy done ' "$d/out")" "no account was added" "$p, added again: it says that no account was added"
+      told=$(grep '^omarchy-notification-send' "$NOTES" | tail -1)
+      assert_contains "$told" "ready again" "$p, added again: the notification says that the agent is ready again"; assert_contains "$told" "no account was added" "$p, added again: and that too"
+      sleep 0.1; assert_contains "$(sed -n "$((noted + 1)),\$p" "$NOTES")" "omarchy-agent-usage-update --force $p" "$p, added again: and its usage is asked for"
+    fi
     now=$(count_of "$p" $who); assert_eq "$(wc -l <<<"$now")" 1 "$p, ${again:-added} again: one sign-in"
     if [[ $now != "$old" ]]; then ok "$p, ${again:-added} again: the new one replaced the old"; else not_ok "$p, ${again:-added} again: the new one replaced the old" "still $old"; fi
     modes_ok "$p, ${again:-added} again"
@@ -223,11 +280,11 @@ for p in $agents; do
   assert_contains "$out" "not Work" "$p: and it says who that is"
   assert_eq "$(tokens)" "$were" "$p: and every sign-in is the old one"
   # signed out by hand where the program looks first, then signed in as a person who is there already
-  run omarchy-agent-account-use "$p" main; run omarchy-agent-account-state refresh "$p"
-  if [[ $p == claude ]]; then rm "$HOME/.claude/.credentials.json"; echo '{}' > "$HOME/.claude.json"; else rm "$HOME/.$p/auth.json"; fi
-  run omarchy-agent-account-state refresh "$p"; add bob "$p"
+  sign_out() { if [[ $p == claude ]]; then rm "$HOME/.claude/.credentials.json"; echo '{}' > "$HOME/.claude.json"; else rm "$HOME/.$p/auth.json"; fi; }
+  run omarchy-agent-account-use "$p" main; run omarchy-agent-account-state refresh "$p"; sign_out; add bob "$p"
   assert_eq "$rc:$(field "$p" 'select(.email | startswith("bob")) | .label')" "1:Work" "$p: nor does a sign-in after signing out by hand make a second"
   add ann "$p"; assert_eq "$rc:$(state "$p")" "0:*Main:ann Work:bob Side:cyd" "$p: signing in as the person who was there brings the account back"
+  sign_out; add eve "$p"; assert_eq "$rc:$(state "$p"):$(pending)" "0:*Main:eve Work:bob Side:cyd:" "$p: and somebody new can take the place of who signed out"
 done
 if [[ $PART == rest ]]; then
 # The same number and not the same sign-in: the plan of another organization, a colleague's seat. The old one stays.
@@ -253,7 +310,7 @@ done
 # the next check runs. Nobody's sign-in may be gone, and the registry must name the right people.
 cat > "$d/fault.py" <<'P'
 """fault.py PROVIDER GONE "LABEL=PERSON..." COMMAND...: prints what was wrong after a fault, and
-"N places" for each kind. Every try begins with the home saved in $D/saved."""
+"N places" for each kind. $AFTER is a command between the fault and the next check. Every try begins with the home saved in $D/saved."""
 import errno, importlib.machinery, importlib.util, json, os, re, shutil, stat, sys, time
 from pathlib import Path
 home, saved = Path(os.environ["HOME"]), os.environ["D"] + "/saved"
@@ -311,6 +368,7 @@ def wrong():
     if want.get(a["label"], who) != who: yield f"{a['label']} is said to be {who}"
     file = Path(a["home"]) / login
     if who and not (file.exists() and f"-{who}-" in file.read_text()): yield f"{a['label']} is said to be {who}, and its home holds another sign-in"
+    if not who: yield f"{a['label']} is signed out"
   for label in set(want) - {a["label"] for a in listed()}: yield f"{label} is gone from the list"
   if list(accounts.rglob(".pending/*")): yield "a sign-in that did not end is left"
   if provider == "claude" and state.read_json(home / ".claude.json").get("keep") != "me": yield "~/.claude.json lost what else it held"
@@ -331,6 +389,7 @@ for how in ("kill", "full"):
     old = time.time() - 3600  # Claude's own locks, and a folder without a receipt, count as old by now
     for path in [*home.glob("*.lock"), *home.glob(".*.lock"), *home.glob(".claude/.*.lock"), *accounts.rglob("*.lock"), *accounts.glob("*/.pending/*")]:
       if path.is_dir(): os.utime(path, (old, old))
+    if after := os.environ.get("AFTER", "").split(): child(lambda: state.main(after))
     if child(lambda: state.main(["refresh", provider])): print(f"{how} at {at}: the next check fails")
     for line in wrong(): print(f"{how} at {at}: {line}")
     if status != 9 or at > 300: break
@@ -341,7 +400,7 @@ faults() { # faults PROVIDER GONE "LABEL=PERSON..." STATUS COMMAND...: from the 
   local p=$1 gone=$2 want=$3 status=$4; shift 4
   [[ ! -f $HOME/.claude.json ]] || { jq '.keep = "me"' "$HOME/.claude.json" > "$d/keep"; cat "$d/keep" > "$HOME/.claude.json"; }
   rm -rf "$d/saved"; cp -a "$HOME" "$d/saved"
-  assert_eq "$("$PY" "$d/fault.py" "$p" "$gone" "$want" "$@" 2>&1 | head -12 | paste -sd'|')" "kill: many places, then $status|full: many places, then $status" "$p, ${*:1:3}: killed or out of space at any place, nobody's sign-in is lost"
+  assert_eq "$("$PY" "$d/fault.py" "$p" "$gone" "$want" "$@" 2>&1 | head -12 | paste -sd'|')" "kill: many places, then $status|full: many places, then $status" "$p, ${*:1:3}: killed or out of space at any place, nobody's sign-in is lost${AFTER:+, also with $AFTER next}"
   rm -rf "$HOME"; cp -a "$d/saved" "$HOME"
 }
 all="Main=ann Work=bob Side=cyd"
@@ -358,10 +417,16 @@ run omarchy-agent-account-use claude work; faults claude nobody "$all" 0 use cla
 faults claude bob "Main=ann Side=cyd" 0 remove claude work
 faults claude ann "Work=bob Side=cyd" 0 remove claude main
 fi
+# a removal that did not come about, and then the account gets another name
+for p in ${agents/grok/}; do
+  three "$p"; run omarchy-agent-account-use "$p" main
+  AFTER="rename $p work Job" faults "$p" bob "Main=ann Side=cyd" 0 remove "$p" work
+  AFTER="rename $p main First" faults "$p" ann "Work=bob Side=cyd" 0 remove "$p" main
+done
 for p in ${agents/grok/}; do
   three "$p"; signed_in "$p" dee Extra; faults "$p" nobody "$all" 0 register "$p" Extra "$home"
   three "$p"; signed_in "$p" bob ""; faults "$p" nobody "$all" 0 relogin "$p" work "$home"
-  three "$p"; signed_in "$p" ann ""; faults "$p" nobody "$all" 1 register "$p" "" "$home"
+  three "$p"; signed_in "$p" ann ""; faults "$p" nobody "$all" 0 register "$p" "" "$home"
 done
 for p in ${agents/claude/}; do three "$p"; run omarchy-agent-account-use "$p" main; faults "$p" ann "Work=bob Side=cyd" 0 remove "$p" main; done
 

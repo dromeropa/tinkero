@@ -134,7 +134,7 @@ finish() {
         start=(--exec omarchy-agent --agent "$harness" --app-id="org.omarchy.$harness")
       fi
       omarchy-notification-send --sticky -g 󰚩 --image "$(omarchy-agent-logo "$provider")" \
-        "$(omarchy-i18n agents.readyAgain "$app")" "$(omarchy-i18n agents.readyAgainBody)" "${start[@]}"
+        "$(omarchy-i18n agents.readyAgain "$app")" "${4:-$(omarchy-i18n agents.readyAgainBody)}" "${start[@]}"
     else
       omarchy-notification-send --sticky -g 󰚩 --image "$(omarchy-agent-logo "$provider")" \
         "$(omarchy-i18n agents.addedNotSelectedTitle "$3")" "$(omarchy-i18n agents.addedNotSelectedBody)"
@@ -182,18 +182,22 @@ fail() {
 # Cancelling from the panel stops the CLI's login too, and leaves no
 # half-made home behind. The CLI and every helper it started have to be gone
 # before the home is: one that is still ending would write its login into a new
-# folder there.
+# folder there. The browser stays: it's the person's own, and opening the page
+# may have started it.
 home=""
-browser=""
+opener=""
 job=""
 cleanup() {
-  [[ -n $browser ]] && rm -f "$browser"
+  [[ -n $opener ]] && rm -rf "$opener"
   [[ -n $home && -d $home && $home == */.pending/* ]] && rm -rf "$home"
 }
 descendants() {
-  local child
+  local child words
   # A child is listed under the thread that started it.
   for child in $(cat "/proc/$1/task/"*/children 2>/dev/null); do
+    # What a program opens the page with, by a copy of its own if it brings one.
+    mapfile -d '' -t -n 2 words 2>/dev/null <"/proc/$child/cmdline"
+    [[ " ${words[0]##*/} ${words[1]##*/} " =~ \ (xdg-open|omarchy-launch-browser)\  ]] && continue
     echo "$child"
     descendants "$child"
   done
@@ -251,13 +255,17 @@ fi
 # A CLI installed outside Omarchy has no account dispatcher yet.
 omarchy-agent-account-dispatch "$harness"
 
-# Your main browser is almost certainly signed in to the account you already
-# have, and a login would quietly reuse it. The CLIs open their login page
-# through $BROWSER, so this points it at a private window instead.
-private_browser() {
-  browser=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/omarchy-account-browser.XXXXXX") || fail "$(omarchy-i18n agents.homeFailed)"
-  printf '#!/bin/bash\nexec omarchy-launch-browser --private "$1"\n' >"$browser" || fail "$(omarchy-i18n agents.homeFailed)"
-  chmod +x "$browser" || fail "$(omarchy-i18n agents.homeFailed)"
+# The CLIs open their login page through $BROWSER or xdg-open, so both lead to
+# the default browser here, started apart from the login: a cancel, or Ctrl+C,
+# would end a browser that is the login's child. With --private it's a private
+# window, since your main browser is almost certainly signed in to the account
+# you already have, and a login would quietly reuse it.
+browser=()
+open_with() {
+  opener=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/omarchy-account-browser.XXXXXX") || fail "$(omarchy-i18n agents.homeFailed)"
+  printf '#!/bin/bash\nexec omarchy-launch-browser %s"$1"\n' "${1:+$1 }" >"$opener/xdg-open" || fail "$(omarchy-i18n agents.homeFailed)"
+  chmod +x "$opener/xdg-open" || fail "$(omarchy-i18n agents.homeFailed)"
+  browser=("BROWSER=$opener/xdg-open" "PATH=$opener:$PATH")
 }
 
 # One sign-in, where the CLI always keeps it, through your normal browser:
@@ -269,7 +277,8 @@ if [[ $accounts == "false" ]]; then
     printf '@@omarchy paste %s\n' "$(omarchy-i18n agents.pasteSignInCode)"
   fi
   say "$(omarchy-i18n agents.signInBrowser "$name")"
-  interruptible "${login_command[@]}" 2>&1 || fail "$(omarchy-i18n agents.signInFailed "$name")"
+  open_with
+  interruptible env "${browser[@]}" "${login_command[@]}" 2>&1 || fail "$(omarchy-i18n agents.signInFailed "$name")"
 
   omarchy-agent-usage-update --force "$provider" >/dev/null 2>&1 &
   default_if_unset "$harness"
@@ -285,7 +294,8 @@ esac
 
 # The CLI's own home, whatever this shell has pointed it at.
 login() {
-  interruptible env -u CLAUDE_CONFIG_DIR -u CODEX_HOME -u GROK_HOME "OMARCHY_AGENT_${provider^^}_HOME=" "${login_command[@]}" 2>&1
+  open_with
+  interruptible env -u CLAUDE_CONFIG_DIR -u CODEX_HOME -u GROK_HOME "${browser[@]}" "OMARCHY_AGENT_${provider^^}_HOME=" "${login_command[@]}" 2>&1
 }
 
 # Signed out where the CLI looks, with other accounts here: that account is signed
@@ -321,11 +331,12 @@ if [[ -n $reauth ]]; then
 
   if [[ $(cut -f4 <<<"$found") == "1" ]]; then
     say "$(omarchy-i18n agents.signInAgainBrowser "$name")"
-    interruptible "${where[@]}" "${login_command[@]}" 2>&1 || fail "$(omarchy-i18n agents.signInFailed "$name")"
+    open_with
+    interruptible "${where[@]}" "${browser[@]}" "${login_command[@]}" 2>&1 || fail "$(omarchy-i18n agents.signInFailed "$name")"
   else
     say "$(omarchy-i18n agents.signInAgainPrivate)"
-    private_browser
-    interruptible "${where[@]}" BROWSER="$browser" "${login_command[@]}" 2>&1 || fail "$(omarchy-i18n agents.signInFailed "$name")"
+    open_with --private
+    interruptible "${where[@]}" "${browser[@]}" "${login_command[@]}" 2>&1 || fail "$(omarchy-i18n agents.signInFailed "$name")"
   fi
   if [[ $scratch == "true" ]]; then
     installed=$(omarchy-agent-account-state relogin "$provider" "$(cut -f1 <<<"$found")" "$home" 2>&1) || fail "$installed"
@@ -378,12 +389,19 @@ EOF
 
   home=$(omarchy-agent-account-state begin "$provider" "$label" "$$") || fail "$(omarchy-i18n agents.homeFailed)"
 
-  private_browser
-  interruptible env BROWSER="$browser" "$home_env=$home" "${login_command[@]}" 2>&1
+  open_with --private
+  interruptible env "${browser[@]}" "$home_env=$home" "${login_command[@]}" 2>&1
 
   if account=$(omarchy-agent-account-state register "$provider" "$label" "$home" 2>&1); then
     home=""
-    announce_added "[$account]"
+    if [[ $(jq -r '.renewed // false' <<<"$account") == "true" ]]; then
+      # Somebody who is here already: their account is signed in again.
+      renewed=$(omarchy-i18n agents.sameAccountRenewed "$(jq -r .label <<<"$account")")
+      omarchy-agent-usage-update --force "$provider" >/dev/null 2>&1 &
+      finish "$renewed" again "$(jq -r 'if .active then 1 else 0 end' <<<"$account")" "$renewed"
+    else
+      announce_added "[$account]"
+    fi
   else
     registration_status=$?
     # Keep the home for cleanup when registration was explicitly interrupted.
