@@ -55,6 +55,14 @@ assert_file "$d/share/glass.css" "ended: what it pointed at is not"
 assert_eq "$rc:$(touched last.service)" "0:1" "ended: a failure there is no reason to leave the rest"
 assert_contains "$out" "could not take the glassy look out of gtk.css" "ended: but it is said"
 
+# 1b. Somebody logs in again while this runs: what the new session just made is not taken away.
+reset; ln -sfn "$d/share" "$d/run/tinkero"; printf '#!/bin/bash\n: > "$W/active"\n' > "$d/bin/omarchy-powerprofiles-set.late"; chmod +x "$d/bin/omarchy-powerprofiles-set.late"
+cp "$d/bin/omarchy-powerprofiles-set" "$d/ppset"; cp "$d/bin/omarchy-powerprofiles-set.late" "$d/bin/omarchy-powerprofiles-set"
+svc late.service 110 DCONF_PROFILE=tinkero; out=$("$T" 2>&1); rc=$?
+assert_symlink "$d/run/tinkero" "$d/share" "new session meanwhile: its folder stays"
+assert_eq "$rc:$(touched late.service)" "0:0" "new session meanwhile: its services too"
+cp "$d/ppset" "$d/bin/omarchy-powerprofiles-set"; rm -f "$d/run/tinkero"
+
 # 2. Ended session: only exact DCONF_PROFILE=tinkero main processes are touched: D-Bus's
 # transient units are stopped (they cannot be restarted), every other one restarted so a user's
 # own long-running service is not left down.

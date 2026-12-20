@@ -34,6 +34,11 @@ fi
 # GNOME reads gtk.css too, and the power profile is the whole computer's.
 omarchy-theme-set-glass --clear-gtk || say "could not take the glassy look out of gtk.css"
 omarchy-powerprofiles-set restore || say "could not bring the power profile back"
+# Somebody may have logged in again by now: what follows belongs to that session then.
+if systemctl --user is-active --quiet graphical-session.target; then
+  say "a new session has started; the rest is its own"
+  exit 0
+fi
 # With lingering the runtime directory outlives the session. A link, or nothing of ours.
 run=${XDG_RUNTIME_DIR:-/run/user/$UID}/tinkero
 if [[ -L $run ]]; then rm -f -- "$run" || say "could not remove $run"; fi
