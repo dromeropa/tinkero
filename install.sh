@@ -87,18 +87,23 @@ main() {
   cat <<EOF
 
 Plan:
-  system stage (sudo):  dnf copr enable $copr   (the repository with Tinkero's packages)
-                        dnf install tinkero      (the desktop, with the Hyprland and Quickshell it needs)
-                        tinkero-pam-sync         (writes the lock screen's PAM file for this host)
-                        tinkero-pam-sync --tally $user
-                                                 (a tmpfiles.d entry, so that the lock screen can count
-                                                 your wrong passwords)
-  user stage (you):     tinkero-provision        (your settings; its own plan is shown and confirmed first)
-                        One file of the package is read by GNOME too:
-                        /usr/share/xdg-terminal-exec/gnome-xdg-terminals.list keeps GNOME's own terminal
-                        its default, because foot is installed along
-  Nothing else changes in the system: no other repository, no versionlock, no Flathub.
-  GNOME stays as it is. The two desktops share your home folder, and some programs' settings with it:
+  system stage, with sudo:
+    dnf copr enable $copr
+        the repository with Tinkero's packages
+    dnf install tinkero
+        the desktop, with the Hyprland and Quickshell it needs. One of its
+        files is read by GNOME too, to keep GNOME's terminal its default:
+        /usr/share/xdg-terminal-exec/gnome-xdg-terminals.list
+    tinkero-pam-sync
+        writes the lock screen's PAM file for this host
+    tinkero-pam-sync --tally $user
+        a tmpfiles.d entry, so the lock screen can count your wrong passwords
+  user stage, as you:
+    tinkero-provision
+        your settings; its own plan is shown and confirmed first
+  Nothing else changes in the system: no other repository, no versionlock, no
+  Flathub. GNOME stays as it is. The two desktops share your home folder, and
+  some programs' settings with it:
   https://github.com/dromeropa/tinkero/blob/$TINKERO_REF/README.md#what-tinkero-shares-with-gnome
 
 EOF
