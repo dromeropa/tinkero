@@ -63,6 +63,7 @@ The strings it looks up are in `i18n/en.json`, beside the QML:
 ```
 
 - Keep state in QML properties and drive time with a `Timer` that runs only while something is counting; an idle widget starts no timers or processes. Don't name a property after one every item already has (`state`, `visible`, `enabled`, `width`, `opacity`): `property int state` collides with the item's own `state`, and assigning to it fails.
+- Never loop or wait in QML: no `while` that waits for something, no busy wait, no synchronous `XMLHttpRequest`. The bar, the notifications and the lock screen run in one thread with every plugin, so a plugin that does not return freezes them all, the lock screen included: a locked session then opens for nobody. Run work with `Process` (or `root.bar.run`) and wait with `Timer`. When the shell stops answering for about 20 seconds, Tinkero kills it and starts it again without the user's plugins, for the rest of the session, and says so. `omarchy plugin enable <id>` brings back every plugin that is on, so first `omarchy plugin disable <id>` the one that hung; that works while the shell hangs, too.
 - Run commands with `root.bar.run("omarchy-notification-send 'Counter' 'Reached 100'")`.
 - Icons are Nerd Font glyphs written straight into the label text, as the built-in widgets do (`text: "󰐊"`). Find one by name in Nerd Fonts' table, taken at the version of the fonts Tinkero installs, rather than by drawing the font. Prefer the `md-` (Material Design) set the bar uses, then look at the widget to check it:
 
