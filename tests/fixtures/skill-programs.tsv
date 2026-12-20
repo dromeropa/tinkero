@@ -23,6 +23,7 @@ tool	hyprctl	hyprland-no-session
 tool	install	coreutils
 tool	journalctl	systemd
 tool	jq	jq
+tool	luac	lua
 tool	magick	ImageMagick
 tool	mise	mise
 tool	mkdir	coreutils

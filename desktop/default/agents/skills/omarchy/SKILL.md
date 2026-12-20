@@ -198,8 +198,8 @@ cp ~/.config/hypr/bindings.lua ~/.config/hypr/bindings.lua.bak.$(date +%s)
 # 3. Make changes with Edit tool
 
 # 4. Apply changes
-# - Hyprland: auto-reloads on save, but MUST validate with `hyprctl reload` and `hyprctl configerrors`
-# - Tinkero shell: shell.json and user plugin code under ~/.config/omarchy/plugins/ hot-reload on save
+# - Hyprland: auto-reloads on save, but MUST check the file with `luac -p <file>` (`hyprctl configerrors` stays empty)
+# - Tinkero shell: shell.json hot-reloads on save; a plugin's changed code needs `omarchy restart shell`
 # - Menus/launcher: ~/.config/omarchy/extensions/omarchy-menu.jsonc hot-reloads on save
 # - Terminals: apply with `omarchy restart terminal` (reloads running terminals; foot picks changes up in new windows)
 ```
@@ -237,7 +237,7 @@ omarchy system firmware         # Reboot into the BIOS/UEFI setup
 # Look at what the desktop logged since login
 omarchy version
 journalctl --user -b -p warning --no-pager
-hyprctl configerrors
+luac -p ~/.config/hypr/*.lua
 
 # Reset specific config to defaults: shell, hyprland, hyprsunset or tmux
 omarchy refresh <app>

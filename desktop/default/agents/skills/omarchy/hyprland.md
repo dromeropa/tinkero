@@ -21,8 +21,8 @@ defaults, so overrides go here:
 **Key behaviors (the `.lua` files):**
 - Hyprland auto-reloads on config save (no restart needed for most changes)
 - Use `hyprctl reload` to force reload
-- After ANY Hyprland Lua config change, validate with `hyprctl reload` followed by `hyprctl configerrors`
-- If `hyprctl configerrors` reports errors, address them and rerun validation until clean or until a real blocker is identified
+- After ANY Hyprland Lua config change, check the file with `luac -p <file>`, then `hyprctl reload`. Hyprland shows a Lua error only as a red banner at the top of the screen, which you cannot see: `hyprctl configerrors` stays empty
+- If `luac -p` reports an error, address it and check again until clean or until a real blocker is identified
 - Use `omarchy refresh hyprland` to reset the Lua config files to defaults
 
 The two `.conf` files are read by separate processes, so `hyprctl` neither
