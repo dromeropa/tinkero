@@ -68,6 +68,11 @@ Further accounts of Claude Code, Codex and Grok Build, added in the agents panel
 `~/.local/state/omarchy/agents/accounts`. Every file here works like a password: do not copy it
 into a repository or a message.
 
+Claude Code's running sessions change to the account you choose with their next message; those of
+Codex and Grok Build keep theirs until you start them anew. A sign-in replaces an older one only
+when it is complete: one that you cancel, or that fails, changes nothing. Signing in as somebody who
+is there already renews that account and adds none.
+
 ## The default agent
 
 `omarchy default agent` says which one the key, the console and the menu open, and

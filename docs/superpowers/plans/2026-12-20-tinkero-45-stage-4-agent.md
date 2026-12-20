@@ -170,3 +170,6 @@ This task triggers `copr-build` for `tinkero`, Fedora 45 only, and for another p
 - Task 1: `build/check-agents` switches opencode's free models off. They need no account, so opencode went to work on the prompts by itself.
 - Task 1: what each flag allows is in `docs/guides/agents.md`, not in the README (choice 3), as the task says; the README links to it.
 - Task 1: from issue #115, the README and `tinkero-provision --remove` name where mise keeps the agents' commands and its list of them.
+- Task 2: signing in again for Codex and Grok goes through a folder of its own, as it did for Claude. The real Codex deletes the old sign-in before the new one is there, so a cancelled one lost the account.
+- Task 2: adding somebody who is there already renews that account's sign-in, and still says that no account was added. It replaces nothing when only the account number is the same (a colleague in one ChatGPT workspace, another Claude organization).
+- Task 2: a command that was killed leaves what only the next check, at most 15 minutes later, can finish or clean up: half-made sign-ins, drafts, and folders of removed accounts.
