@@ -129,6 +129,8 @@ def verdict(case, status, raw):
     if hit := REFUSED.search(text):
         if not (case in ("resume", "continue") and NO_SESSION.search(hit.group(0))):
             return False, text[max(0, hit.start() - 40):hit.end() + 80]
+    if status is not None and (hit := re.search(r"\busage:", text, re.I)):
+        return False, f"printed its help: {text[max(0, hit.start() - 80):hit.end() + 80]}"
     if SIGN_IN.search(text):
         return True, "sign-in"
     if case in ("resume", "continue") and NO_SESSION.search(text):

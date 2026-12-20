@@ -314,6 +314,7 @@ judge 'echo "Welcome. What do you want to do today?"; sleep 60'; assert_contains
 judge 'printf "\e[31mUnknown\e[0m flag: %s\n" "$*"; exit 1'; assert_contains "$rc:$out" "1:FAIL"$'\t'"crush"$'\t'"1.2.3"$'\t'"start: Unknown flag" "check-agents: an unknown flag is not"
 judge '[[ $* != *--dry* ]] || { echo "Error: unrecognized option, try login"; exit 1; }; echo "Please sign in to go on"; sleep 60'
 assert_contains "$rc:$out" "1.2.3"$'\t'"dash-prompt: " "check-agents: one bad case is enough, and is named"
+judge 'echo "Usage: crush mcp [options] - manage servers and their credentials"; exit 1'; assert_contains "$rc:$out" "1:FAIL"$'\t'"crush"$'\t'"1.2.3"$'\t'"start: printed its help" "check-agents: nor one that prints its help, whatever words are in it"
 judge 'echo "Segmentation fault"; exit 139'; assert_contains "$rc:$out" "start: ended with 139: Segmentation fault" "check-agents: nor a program that just ends"
 began=$SECONDS; judge 'exec python3 -c "
 import ctypes, sys, time
