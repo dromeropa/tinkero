@@ -55,21 +55,34 @@ run_shell() {
 # plugin that never returns freezes it: the session stays locked and opens for
 # nobody. So a shell that has answered once is asked every 5 seconds, and after
 # three missed answers in a row it is killed; the loop below starts it again, and
-# it takes the lock back. One miss is a busy moment, and a shell still starting
-# has not answered yet, so neither counts. The pid is kept for
-# omarchy-system-sleep-lock, which cannot wait 20 seconds before a suspend.
+# it takes the lock back. One miss is a busy moment, so it does not count.
+# The pid is kept for omarchy-system-sleep-lock, which cannot wait 20 seconds
+# before a suspend.
 state_dir=${XDG_RUNTIME_DIR:-/run/user/$UID}/omarchy
 
 shell_answers() {
   OMARCHY_SHELL_IPC_TIMEOUT=2s omarchy-shell shell ping >/dev/null 2>&1
 }
 
+# A plugin can hang the shell before it ever answers, at login. So a shell that
+# has not answered within 45 seconds of its start counts as three misses; a slow
+# start inside that is left alone. OMARCHY_SHELL_FIRST_ANSWER_LIMIT is a test seam.
+first_answer_limit=${OMARCHY_SHELL_FIRST_ANSWER_LIMIT:-45}
+[[ $first_answer_limit =~ ^[0-9]+$ ]] || first_answer_limit=45
+
+now_us() { echo "${EPOCHREALTIME/[.,]/}"; }
+
 watch_shell() {
-  local pid=$1 misses=0
+  local pid=$1 misses=0 started
+  started=$(now_us)
   trap - HUP INT TERM
 
   until shell_answers; do
     kill -0 "$pid" 2>/dev/null || return 0
+    if (( $(now_us) - started >= first_answer_limit * 1000000 )); then
+      omarchy-shell-stop-hung "$pid" "no answer within $first_answer_limit seconds of its start"
+      return 0
+    fi
     sleep 1
   done
   mkdir -p "$state_dir" && echo "$pid" > "$state_dir/shell.pid"

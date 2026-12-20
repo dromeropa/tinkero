@@ -16,7 +16,7 @@ stub() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$d/bin/$1"; chmod +x "$d/bin
 # shellcheck disable=SC2016  # the stubs expand these when they run
 {
 stub systemd-cat 'while [[ $1 != -- ]]; do shift; done; shift; exec "$@"'
-stub quickshell 'echo "quickshell $*" >> "$LOG"; trap "exit 0" TERM; until [[ -e $(dirname "$LOG")/stop ]]; do /usr/bin/sleep 0.02; done'
+stub quickshell 'echo "quickshell $*" >> "$LOG"; [[ $* == *startup-cover* ]] || date +%s.%N >> "$(dirname "$LOG")/started"; trap "exit 0" TERM; until [[ -e $(dirname "$LOG")/stop ]]; do /usr/bin/sleep 0.02; done'
 stub hyprctl 'exit 0'
 stub logger 'echo "logger $*" >> "$LOG"'
 stub omarchy-notification-send 'echo "notify $*" >> "$LOG"'
@@ -27,6 +27,12 @@ stub sleep 'exec /usr/bin/sleep 0.01'
 stub omarchy-shell '[[ $1 == -q ]] && shift
 echo "omarchy-shell $* timeout=${OMARCHY_SHELL_IPC_TIMEOUT:-}" >> "$LOG"
 [[ "$1 $2" == "shell ping" ]] || exit "${SHELL_RC:-0}"
+# FIRST_AT: the first shell answers nothing until that many seconds after it started.
+started=$(wc -l < "$(dirname "$LOG")/started")
+if [[ -n ${FIRST_AT:-} ]] && { [[ $started == 0 ]] || { [[ $started == 1 ]] &&
+   awk -v s="$(head -n1 "$(dirname "$LOG")/started")" -v n="$(date +%s.%N)" -v a="$FIRST_AT" "BEGIN { exit !(n - s < a) }"; }; }; then
+  /usr/bin/sleep 0.05; echo "omarchy-shell is not responding" >&2; exit 1
+fi
 a=$(head -n1 "$Q"); sed -i 1d "$Q"
 case $a in
   up) echo ok ;;
@@ -39,7 +45,7 @@ PATH=$d/bin:$R:$PATH
 
 # launch ANSWERS...: run the launcher with these answers to its pings, at most 20 seconds.
 launch() {
-  printf '%s\n' "$@" > "$Q"; : > "$LOG"; rm -f "$d/stop"; rm -rf "${XDG_RUNTIME_DIR:?}/omarchy"
+  printf '%s\n' "$@" > "$Q"; : > "$LOG"; : > "$d/started"; rm -f "$d/stop"; rm -rf "${XDG_RUNTIME_DIR:?}/omarchy"
   timeout 20 bash "$R/omarchy-launch-shell" >/dev/null 2>&1; rc=$?
   touch "$d/stop"
 }
@@ -67,6 +73,17 @@ assert_eq "$(pings_before_kill)$(shells)" 1 "a slow shell that answers in time: 
 launch no no no no no up no no end
 assert_eq "$(pings_before_kill)" "" "misses before the first answer: a shell that is starting is not killed"
 n=$(grep -c 'shell ping' "$LOG"); if (( n >= 9 )); then ok "and it is asked until it answers"; else not_ok "and it is asked until it answers" "$n pings"; fi
+
+# A plugin can hang the shell before it ever answers, at login. That shell gets 45 seconds (here 2).
+export OMARCHY_SHELL_FIRST_ANSWER_LIMIT=2
+FIRST_AT=99 launch up end
+assert_eq "$(grep -c 'stopped answering' "$LOG")" 1 "no first answer in time: killed, once"
+assert_contains "$(grep 'stopped answering' "$LOG")" "of its start" "no first answer in time: and the journal says so"
+assert_eq "$(shells)" 2 "no first answer in time: started again"
+assert_eq "$(off)" "sig told" "no first answer in time: without plugins, and says so"
+FIRST_AT=1.5 launch up end
+assert_eq "$(grep -c 'stopped answering' "$LOG"):$(shells):$(off)" "0:1:" "a first answer late but in time: never touched"
+unset OMARCHY_SHELL_FIRST_ANSWER_LIMIT
 
 # --- omarchy-shell-stop-hung kills only a shell of this desktop
 /usr/bin/sleep 30 & other=$!
