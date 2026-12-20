@@ -1,0 +1,26 @@
+#!/bin/bash
+
+# omarchy:summary=Stop a Tinkero shell that has stopped answering, so that it starts again without the user's plugins
+# omarchy:args=<pid> <reason>
+# omarchy:hidden=true
+
+# The lock screen lives in the shell's process, with the user's plugins. A plugin
+# that never returns freezes the lock with it, and a frozen lock opens for nobody.
+# omarchy-launch-shell starts a killed shell again; the flag written here keeps the
+# plugins out of it, for this session only ($XDG_RUNTIME_DIR, the session's id),
+# until the person turns one on again with omarchy plugin enable.
+
+set -euo pipefail
+
+pid=${1:-} reason=${2:-}
+[[ $pid =~ ^[0-9]+$ && -n $reason ]] || { echo "Usage: omarchy-shell-stop-hung <pid> <reason>" >&2; exit 2; }
+
+# A pid kept in a file can belong to another process by now: only a shell of this desktop.
+cmdline=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null) || exit 1
+[[ $cmdline == *"quickshell -n -p $OMARCHY_PATH/shell " ]] || exit 1
+
+state=${XDG_RUNTIME_DIR:-/run/user/$UID}/omarchy
+mkdir -p "$state"
+printf '%s\nhung\n' "${OMARCHY_SESSION_ID:-${HYPRLAND_INSTANCE_SIGNATURE:-}}" > "$state/plugins-off"
+logger -t omarchy-shell "The Tinkero shell stopped answering ($reason); starting it again without plugins."
+kill -KILL "$pid"

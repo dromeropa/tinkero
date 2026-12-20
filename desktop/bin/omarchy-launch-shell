@@ -32,6 +32,8 @@ run_shell() {
     QS_DISABLE_FILE_WATCHER=1 QS_NO_RELOAD_POPUP=1 QS_DISABLE_CRASH_HANDLER=1 \
     systemd-cat -t omarchy-shell -- quickshell -n -p "$OMARCHY_PATH/shell" &
   shell_pid=$!
+  watch_shell "$shell_pid" &
+  local watcher=$!
 
   local status
   while true; do
@@ -42,8 +44,57 @@ run_shell() {
     kill -0 "$shell_pid" 2>/dev/null || break
   done
 
+  kill "$watcher" 2>/dev/null
+  wait "$watcher" 2>/dev/null
+  [[ $(cat "$state_dir/shell.pid" 2>/dev/null) != "$shell_pid" ]] || rm -f "$state_dir/shell.pid"
   shell_pid=""
   return $status
+}
+
+# The lock screen runs in the shell's process, with the user's plugins, and a
+# plugin that never returns freezes it: the session stays locked and opens for
+# nobody. So a shell that has answered once is asked every 5 seconds, and after
+# three missed answers in a row it is killed; the loop below starts it again, and
+# it takes the lock back. One miss is a busy moment, and a shell still starting
+# has not answered yet, so neither counts. The pid is kept for
+# omarchy-system-sleep-lock, which cannot wait 20 seconds before a suspend.
+state_dir=${XDG_RUNTIME_DIR:-/run/user/$UID}/omarchy
+
+shell_answers() {
+  OMARCHY_SHELL_IPC_TIMEOUT=2s omarchy-shell shell ping >/dev/null 2>&1
+}
+
+watch_shell() {
+  local pid=$1 misses=0
+  trap - HUP INT TERM
+
+  until shell_answers; do
+    kill -0 "$pid" 2>/dev/null || return 0
+    sleep 1
+  done
+  mkdir -p "$state_dir" && echo "$pid" > "$state_dir/shell.pid"
+  tell_plugins_off
+
+  while sleep 5 && kill -0 "$pid" 2>/dev/null; do
+    if shell_answers; then
+      misses=0
+    elif kill -0 "$pid" 2>/dev/null && (( ++misses >= 3 )); then
+      omarchy-shell-stop-hung "$pid" "three pings unanswered"
+      return 0
+    fi
+  done
+}
+
+# Once, in the first shell that answers after a shell was stopped for hanging:
+# the notifications are in the shell, so not before.
+tell_plugins_off() {
+  local flag=$state_dir/plugins-off session reason
+  { read -r session; read -r reason; } 2>/dev/null < "$flag" || return 0
+  [[ $reason == hung ]] || return 0
+  printf '%s\ntold\n' "$session" > "$flag"
+  omarchy-notification-send -u critical -g 󰐱 \
+    "$(omarchy-i18n shell.pluginsOffTitle)" \
+    "$(omarchy-i18n shell.pluginsOffBody)" >/dev/null 2>&1 || true
 }
 
 # A compositor busy reconfiguring outputs can miss a query without being gone,

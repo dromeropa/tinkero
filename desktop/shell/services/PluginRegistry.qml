@@ -777,6 +777,8 @@ QtObject {
     // widgets/Clock.manifest.json so multiple widgets can live in one source
     // directory without wrapper folders.
     // Third-party plugins stay at the top level of ~/.config/omarchy/plugins.
+    // None of them while omarchy-shell-stop-hung's flag stands for this session:
+    // the shell was killed for hanging, and a plugin may have been why.
     // Each manifest is framed by its exact line count so untrusted third-party
     // manifest contents can never inject a synthetic header (such as
     // `===firstparty::...===`) or truncate parsing early.
@@ -795,8 +797,13 @@ QtObject {
       + "  [[ -d $dir ]] || return 0; "
       + "  while IFS= read -r -d '' manifest; do emit_manifest firstparty \"$manifest\"; done < <(find \"$dir\" -mindepth 2 -maxdepth 3 -type f \\( -name manifest.json -o -name '*.manifest.json' \\) -print0 | sort -z); "
       + "}; "
+      + "plugins_off() { local flag=\"${XDG_RUNTIME_DIR:-/run/user/$UID}/omarchy/plugins-off\" session; "
+      + "  read -r session 2>/dev/null < \"$flag\" || return 1; "
+      + "  [[ $session == \"${OMARCHY_SESSION_ID:-${HYPRLAND_INSTANCE_SIGNATURE:-}}\" ]]; "
+      + "}; "
       + "scan_thirdparty() { local dir=\"$1\"; "
       + "  [[ -d $dir ]] || return 0; "
+      + "  plugins_off && return 0; "
       + "  for sub in \"$dir\"/*/; do "
       + "    [[ -f ${sub}manifest.json ]] || continue; "
       + "    emit_manifest thirdparty \"${sub}manifest.json\"; "

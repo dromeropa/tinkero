@@ -83,12 +83,28 @@ request_lock() {
 }
 
 # secure: done. locking: the shell has the request and is working on it, so
-# leave it alone. Anything else, unreadable replies included, means ask again.
+# leave it alone. silent: no answer at all. Anything else, unreadable replies
+# included, means ask again.
 lock_state() {
+  local reply
+  reply=$(lock_ipc "$status_timeout_ms" lock status 2>/dev/null)
+  [[ -n $reply ]] || { echo silent; return; }
   jq -r 'if .secure == true then "secure"
          elif .requested == true then "locking"
-         else "idle" end' \
-    <<<"$(lock_ipc "$status_timeout_ms" lock status 2>/dev/null)" 2>/dev/null
+         else "idle" end' <<<"$reply" 2>/dev/null
+}
+
+# A shell that answers nothing for this long has hung, most likely on a plugin,
+# and a hung shell never locks. The watchdog in omarchy-launch-shell would take
+# 15 to 20 seconds to see it, past the budget, so stop it here: the launcher
+# starts it again without plugins, and the loop below asks the new one to lock.
+# Only a shell that has answered since it started (the launcher keeps its pid
+# then): one that is still starting is not hung.
+hang_ms=3000
+stop_hung_shell() {
+  local pid
+  pid=$(cat "${XDG_RUNTIME_DIR:-/run/user/$UID}/omarchy/shell.pid" 2>/dev/null) || return 0
+  omarchy-shell-stop-hung "$pid" "no answer to the lock before suspend" >/dev/null 2>&1 || true
 }
 
 sync_clamshell() {
@@ -120,8 +136,17 @@ sync_clamshell
 
 # The trailing sleep can overshoot the deadline by one interval, which is well
 # inside the reserve derive_budget_ms already held back for logind.
+read_uptime_ms
+last_answer_ms=$REPLY stopped=0
 while (( $(remaining_ms) > 0 )); do
-  case $(lock_state) in
+  state=$(lock_state)
+  read_uptime_ms
+  [[ $state == silent ]] || last_answer_ms=$REPLY
+  if [[ $state == silent ]] && (( ! stopped && REPLY - last_answer_ms >= hang_ms )); then
+    stop_hung_shell
+    stopped=1
+  fi
+  case $state in
     secure) exit 0 ;;
     locking) ;;
     *) request_lock ;;
