@@ -567,8 +567,8 @@ do_remove() {
   # What the theme switch rendered. A terminal's settings that stay may name a file of it.
   if ((${#kept[@]} == 0)) || ! (cd "$HOME" && grep -qsF .local/state/omarchy/current -- "${kept[@]}"); then
     rm -rf -- "$state_home/omarchy/current" "$HOME/.cache/omarchy"
-    if [[ $(readlink -- "$config_home/btop/themes/current.theme") == */omarchy/current/* ]]; then rm -f -- "$config_home/btop/themes/current.theme"; fi
   fi
+  if [[ $(readlink -- "$config_home/btop/themes/current.theme") == */omarchy/current/* ]]; then rm -f -- "$config_home/btop/themes/current.theme"; fi
   rmdir -- "$HOME"/.local/state/omarchy/{toggles/hypr,toggles,} "$config_home/omarchy/themes" 2>/dev/null || true
   for p in "${kept[@]}"; do say "kept (you changed it): $p"; done
   for f in "$HOME"/.local/bin/*; do
@@ -592,6 +592,7 @@ do_remove() {
   say_data "$config_home/omarchy" \
     plugins "plugins" backgrounds "wallpapers" themes "themes" hooks "hooks" \
     defaults "your choices, such as the default agent"
+  say_data "$state_home/Omarchy" omasnap "copies of your last screenshots"
   # What could not be taken back keeps its notes.
   find "$state" -mindepth 1 -maxdepth 1 ! -name lists ! -name herdr-integrations ! -name "${keep_note:-lists}" -exec rm -rf -- {} + 2>/dev/null || true
   rmdir -- "$state/lists" 2>/dev/null || true

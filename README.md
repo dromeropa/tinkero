@@ -74,14 +74,15 @@ Log into GNOME first. Then, in this order:
 What stays in a home folder is yours to delete, and the command lists it:
 
 - **`~/.local/state/omarchy`, which holds private data:** what you copied (the last 500 entries, with pictures), the notifications you got, the sign-ins of agent accounts you added in Tinkero, and the token counts of your agents.
+- **`~/.local/state/Omarchy`,** with a capital O: copies of your last screenshots.
 - **`~/.config/omarchy`:** plugins, wallpapers, themes and hooks you added, and your choices, such as the default agent.
 - Settings files you changed, and backups of them with `.bak.` and a number in their names.
 - `~/Work`, and the commands in `~/.local/bin` of agents and tools that mise installed.
 
-To delete the first two, with everything in them:
+To delete the first three, with everything in them:
 
 ```bash
-rm -rf ~/.local/state/omarchy ~/.config/omarchy
+rm -rf ~/.local/state/omarchy ~/.local/state/Omarchy ~/.config/omarchy
 ```
 
 Two things to know before that. With several accounts of one agent, the sign-in you had first may be in there, so you may have to sign in again. And if the command listed a terminal's settings as changed, take out the line in them that names `~/.local/state/omarchy`.

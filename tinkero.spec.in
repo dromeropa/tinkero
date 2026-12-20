@@ -78,6 +78,7 @@ TINKERO_ROOT=$PWD TINKERO_LOCK=$PWD/versions.lock TINKERO_WALLPAPERS=%{SOURCE0} 
 if [ "$1" -eq 0 ]; then rm -f %{_sysconfdir}/tmpfiles.d/tinkero-lockout-*.conf; fi
 
 %files
+%dir %{_datadir}/licenses/tinkero
 %license %{_datadir}/licenses/tinkero/LICENSE.omarchy
 %license %{_datadir}/licenses/tinkero/LICENSE.omarchy-themes-backgrounds
 %{_bindir}/omarchy*
