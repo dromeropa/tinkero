@@ -11,11 +11,18 @@
 - `tinkero`, `omarchy-screensaver` and `gpu-screen-recorder` came from a repository inside the VM, built from this branch. Everything else came from the COPR and Fedora, as it will for a stranger.
 - `install.sh` was started in GNOME's terminal and its questions were answered with the keyboard, from outside the VM. Login screen, GNOME and Tinkero were all photographed.
 
-**The final packages.** `tinkero-45.0-1.fc45.noarch.rpm`, sha256 `5100ba5c80d9aaef302ffe294387102ae7a984553a457456daf3410217926226`, built from commit `c4dc66f`. After that commit only `docs/` changed. The recorder (sha256 `093a2c01cd51...`) and the screensaver (`b78756a652ca...`) were built earlier on this branch, and their specs have not changed since.
+**The final packages.** `tinkero-45.0-1.fc45.noarch.rpm`, sha256 `e7e28e64b6d74567118323d19ad5ee0fda330e33cd50d7805716e8cd9cedd5d4`, built from commit `05e3f82`. After that commit only `docs/` changed. The recorder (sha256 `093a2c01cd51...`) and the screensaver (`b78756a652ca...`) were built earlier on this branch, and their specs have not changed since. CI's own steps, run in a Fedora 45 container as the workflow has them, pass on that commit, `./dev check` and `./dev gates` among them.
 
-With exactly these packages and a clean VM, these were done again after the last fix: the installation, the comparison after a logout and after a power cut, the lock and dictation rounds, and the removal. The other lines were checked with earlier builds of the same day. What changed after those is a file called `Work`, what `--remove` does and says, one folder in the package and the README; nothing of the session, the shell or the lock. `./dev check` and `./dev gates` pass on that commit.
+**Which build each line ran on.** The check found faults and so did two reviews, so there were several builds. The column "Build" names the last one a line ran on:
 
-An earlier build had been meant to be the final one and had passed all of this in the VM. The gates then refused it, because `--remove` printed a folder called `Omarchy`.
+| Build | Commit | What changed for a user until the final build |
+|---|---|---|
+| **F** | `05e3f82` | This is the final build |
+| **C** | `c4dc66f` | `tinkero-provision` (what it knows of a run that was killed, when it replaces Hyprland's own file, the help), the sweep at the end of a session, the order of two steps at a shutdown, the README |
+| **B** | `b0b406c` | All that, a file called `Work`, and what `--remove` does and says |
+| **A** | `f92fceb` | All that, what the session gives to the user's services at its start (`_`), the service for the power profile and `gtk.css`, and the layout of the installer's plan |
+
+With F, from a clean VM: every line marked F, in one round.
 
 ## The GNOME comparison
 
@@ -23,17 +30,24 @@ Before Tinkero was installed, GNOME was recorded three times: at first, after lo
 
 Tinkero was then used with two themes, a larger text size, the glassy look, Firefox, foot and Helix as defaults, the power profile `performance`, and Claude Code installed from the menu (nobody signed in). After each end GNOME was the next login.
 
-| How the Tinkero session ended | GNOME afterwards |
-|---|---|
-| Installed, Tinkero never started | Pass. New: seven programs in the list (below), the files Tinkero set up, and one line in `.bashrc` |
-| Log out, in the menu | Pass. A leftover variable, `_`, was found and fixed |
-| `loginctl terminate-session` | Pass with one exception, now in the README: the power profile stays at `performance` |
-| Hyprland killed | Pass, the power profile is back too |
-| Restart, in the menu | **Failed, fixed, passes.** The glassy look's lines stayed in `gtk.css`, with an empty file beside it |
-| Shut down, in the menu | **Failed, fixed, passes.** The same fault |
-| Power cut off | Pass with two exceptions, both in the README: the power profile stays, and the line of the glassy look stays in `gtk.css`. It does nothing there, because the file it names exists only in a Tinkero session |
+| How the Tinkero session ended | Build | GNOME afterwards |
+|---|---|---|
+| Installed, Tinkero never started | A | Pass. New: seven programs in the list (below), the files Tinkero set up, and one line in `.bashrc` |
+| Log out, in the menu | F | Pass. A leftover variable, `_`, was found and fixed |
+| `loginctl terminate-session` | F | Pass with one exception, in the README: the power profile stays at `performance` |
+| Hyprland killed | F | Pass, the power profile is back too |
+| Restart, in the menu | F | **Failed, fixed, passes.** The glassy look's lines stayed in `gtk.css`, with an empty file beside it |
+| Shut down, in the menu | B | **Failed, fixed, passes.** The same fault, and the same code as Restart |
+| Power cut off | F | Pass with two exceptions, both in the README: the power profile stays, and the lines of the glassy look stay in `gtk.css`. They do nothing there, because the file they name exists only in a Tinkero session |
 
-In every case GNOME's settings, default programs, sound, variables, services and processes were as before. What differs in the home folder is on the README's list "What Tinkero shares with GNOME".
+Apart from those exceptions, GNOME's settings, default programs, sound, variables, services and processes were as before, with two more differences:
+
+- Where the power profile stays, GNOME's own note of it (`last-selected-power-profile`) says `performance` as well.
+- After Hyprland was killed, GNOME's X display was `:1` instead of `:0`, most likely because the killed session left its lock file in `/tmp`. It was `:0` again after the restart.
+
+GNOME Software's times of its last look for updates and the sound server's list of volumes also moved on; both programs write those themselves. After the power cut the profile had been set a few seconds before. In an earlier round the power went at once, nothing had reached the disk, and the old profile was back.
+
+What differs in the home folder is on the README's list "What Tinkero shares with GNOME". Claude Code was installed in the rounds with A, not with F.
 
 - **New in GNOME's list of programs:** Fcitx 5 Configuration, Keyboard layout viewer, Foot, Foot Server, Foot Client, Screenshot (Omasnap), uuctl. They belong to packages Tinkero needs. This was not in the README, and is now.
 - **Programs used in both** keep their own files. GNOME Web opened maximized after it had been so in Tinkero, because it remembers its window itself. The README says this now.
@@ -41,30 +55,34 @@ In every case GNOME's settings, default programs, sound, variables, services and
 
 ## The other lines
 
-| Check | Result |
-|---|---|
-| The installer, questions by hand | Pass, 107 packages. Two things fixed: its plan was wider than a terminal, and the README did not mention dnf's question about the repository's key |
-| The installer without a network | Pass: stops, nothing changed |
-| The installer again on a finished machine | Pass: no file has other content, apart from logs |
-| The login screen | Pass: GNOME, GNOME Classic (Fedora's own, there before) and Tinkero. No bare Hyprland |
-| "No" to the installer's question about the settings, then a Tinkero login | Pass: Tinkero starts complete, `.bashrc` untouched |
-| A new user whom nobody set up | Pass: Tinkero starts complete |
-| A Tinkero login after `tinkero-provision --remove` | Pass: set up again |
-| A user stuck with the file Hyprland generates | Pass: first seen as it was (Hyprland's own welcome window, no bar), then Tinkero at the next login, with a copy of the old file |
-| The second user, whose `hyprland.lua` loads Tinkero | Pass: the desktop works. All 40 files kept and reported. Found: a file called `Work` made setting up start over at every login (fixed), and three theme files with Tinkero's own name are replaced (README) |
-| The same user with a `hyprland.lua` that does not load Tinkero | As designed: they get Hyprland with their own settings, without Tinkero's bar, menu and lock. `tinkero-provision` says so in a terminal and names the command that changes it, and the journal says it at each login. Nothing on the screen tells them by itself |
-| A password saved in one desktop, read in the other | Pass, both ways |
-| The lock: wrong and right passwords | Pass: three wrong ones are counted and the right one opens and clears them; after ten the right one is refused, and accepted again after two minutes (tried at 8 and at 147 seconds). Also with `with-faillock` switched on in authselect, where one wrong password counts once. A second user's wrong passwords count after `tinkero-pam-sync --tally` |
-| Dictation with voxtype 1.3.2 while the screen locks | Pass: recording, transcribing and typing, each locked by key and as before sleep, and recording while locked by idling. Nothing reached the password field, and the password was accepted at the first try every time. While it types, a few more words can still land in the window that was open, until the lock covers the screen |
-| A dictation started just after the lock was asked for | Pass: dropped |
-| Suspend from the menu | Locked 0.6 s before sleeping, and the password opened it. The picture stays black in this VM (its graphics driver loses its memory), so that part is for the laptop |
-| Recover: the laptop's screen turned off, then no other screen at the next login | Pass, with a made-up laptop screen: the choice is taken back and the picture is there |
-| Hyprland crashes | Pass: it starts once in its safe mode, as the README says, and `Super` + `M` leaves it |
-| Update 45.0-1 to 45.0-2 with `tinkero-update`, logged in | Pass: lock and unlock before logging out; the next login sets up 45.0-2. A default the user had not touched was updated, one they had changed was kept and reported |
-| Keys, menu and panels: terminal, menu, programs, browser, editor, files, themes, system, About, network, display, sound, clipboard, screenshot | Pass |
-| The README's commands that turn the agents panel off | Pass |
-| Removal | Pass, by the README's steps: both users ran `--remove`, then dnf took away 107 packages. GNOME is as before the installation, the login screen offers GNOME and GNOME Classic, `/etc` holds nothing of Tinkero and its repository. What stays in the home folder is what the command and the README say, and empty folders |
-| SELinux: `ausearch -m AVC -ts boot` | Nothing, in every boot it was asked in |
+| Check | Build | Result |
+|---|---|---|
+| The installer, questions by hand | F | Pass, 107 packages. Two things fixed: its plan was wider than a terminal, and the README did not mention dnf's question about the repository's key |
+| The installer without a network | A | Pass: stops, nothing changed |
+| The installer again on a finished machine | A | Pass: no file has other content, apart from logs |
+| The login screen | A, removal F | Pass: GNOME, GNOME Classic (Fedora's own, there before) and Tinkero. No bare Hyprland |
+| "No" to the installer's question about the settings, then a Tinkero login | F | Pass: Tinkero starts complete, `.bashrc` untouched |
+| A new user whom nobody set up | B | Pass: Tinkero starts complete |
+| A Tinkero login after `tinkero-provision --remove` | B | Pass: set up again |
+| A user stuck with the file Hyprland generates | F | Pass: Tinkero's file takes its place and Tinkero starts complete. The generated file stays beside it as a copy, byte for byte. (Hyprland itself wrote the file for this test.) |
+| A user with such a file and one line taken out of it | F | As designed: the file stays as it is, byte for byte, and they get Hyprland with their own settings. `tinkero-provision` says in the journal why, and how to get Tinkero's file |
+| The second user, whose `hyprland.lua` loads Tinkero | B | Pass: the desktop works. All 40 files kept and reported. Found: a file called `Work` made setting up start over at every login (fixed), and three theme files with Tinkero's own name are replaced (README) |
+| The same user with a `hyprland.lua` that does not load Tinkero | B | As designed: they get Hyprland with their own settings, without Tinkero's bar, menu and lock. `tinkero-provision` says so in a terminal and names the command that changes it, and the journal says it at each login. Nothing on the screen tells them by itself |
+| A password saved in one desktop, read in the other | B | Pass, both ways |
+| The lock: a wrong password is counted, the right one opens and clears it | F | Pass |
+| The lock, more | C | Pass: three wrong ones are counted; after ten the right one is refused, and accepted again after two minutes (tried at 8 and at 147 seconds). Also with `with-faillock` switched on in authselect, where one wrong password counts once. A second user's wrong passwords count after `tinkero-pam-sync --tally` |
+| Dictation with voxtype 1.3.2, recording, the screen locked by key | F | Pass: it ends, nothing reached the password field, and the password was accepted at the first try |
+| Dictation, more | C, B | Pass, the same: transcribing and typing, locked by key and as before sleep (typing and transcribing before sleep with B), and recording while locked by idling (B). While it types, a few more words can still land in the window that was open, until the lock covers the screen |
+| A dictation started just after the lock was asked for | B | Pass: dropped |
+| Suspend from the menu | B | Locked 0.6 s before sleeping, and the password opened it. The picture stays black in this VM (its graphics driver loses its memory), so that part is for the laptop |
+| Recover: the laptop's screen turned off, then no other screen at the next login | B | Pass, with a made-up laptop screen: the choice is taken back and the picture is there |
+| Hyprland crashes | B | Pass: it starts once in its safe mode, as the README says, and `Super` + `M` leaves it |
+| Update 45.0-1 to 45.0-2 with `tinkero-update`, logged in | B | Pass, with a 45.0-2 made for this test from commit `2986411`: lock and unlock before logging out; the next login sets up 45.0-2. A default the user had not touched was updated, one they had changed was kept and reported |
+| Keys, menu and panels: list of keys, menu, programs, themes, system, sound, display, network, agents, clipboard, Bluetooth (says there is no adapter), terminal, files, editor, browser | F | Pass |
+| About, taking a screenshot | B | Pass |
+| The README's commands that turn the agents panel off | A | Pass |
+| Removal | F | Pass, by the README's steps: both users ran `--remove`, then dnf took away 107 packages. GNOME is as before the installation, the login screen offers GNOME and GNOME Classic, `/etc` holds nothing of Tinkero and its repository. What stays in the home folder is what the command and the README say, and empty folders |
+| SELinux: `ausearch -m AVC -ts boot` | all | Nothing, in every boot it was asked in |
 
 ## What was found and fixed
 
@@ -75,8 +93,14 @@ In every case GNOME's settings, default programs, sound, variables, services and
 | The installer's plan broke in the middle of its lines | Written for 80 columns |
 | A file called `Work` in the home folder: setting up never finished | It is left alone, and setting up goes on |
 | Removal did not say that Omasnap keeps copies of the last screenshots | It does, and the README says where |
+| With a file that Hyprland generated and the user then changed a little at the top, Tinkero replaced it (a copy stayed) | Only the file exactly as generated is replaced |
+| Setting up was cut short, as by a power cut: Tinkero's own files counted as the user's from then on | What is about to be written is noted first |
+| Somebody who logged in again at once could lose the link to the session's files | The end of a session also sees one that is only starting |
+| `tinkero-provision --help` did not show `--remove` | It does |
 | `--remove` printed a folder called `Omarchy`, the name upstream's program gives it | It names the screenshots and points to the README |
 | Removal left a link of btop's and an empty folder `/usr/share/licenses/tinkero` | Both go |
+
+Four of these came from reviews, not from the check: the file that Hyprland generated, the setting up that was cut short, the login right after a session, and the help. Fixing the first went wrong once: the text of Hyprland's heading had a typing mistake, and the test had the same one. A login with a file that Hyprland had really written showed it, and the test now compares with a checksum taken from Hyprland's own program.
 
 The findings of the final review were fixed before this: a first login without setting up got bare Hyprland, gpu-screen-recorder brought a kernel option for NVIDIA cards, and some smaller ones. The plan's "Deviations" names them.
 
