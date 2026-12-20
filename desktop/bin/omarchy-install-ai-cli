@@ -37,9 +37,17 @@ fi
 data=${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}
 export PATH="$PATH:$data/shims"
 
-# The account dispatcher has the agent's name and is not the agent.
+# Two things have the agent's name and are not the agent: the account dispatcher, and the shim that
+# 'mise unuse' leaves behind. Asked in the home folder, where no project has a list of its own.
 installed() {
-  type -aP "$agent" | grep -vFm1 /omarchy/agent-accounts/bin/
+  local found
+  while read -r found; do
+    if [[ $found == */omarchy/agent-accounts/bin/* ]]; then continue; fi
+    if [[ $found == "$data/shims/"* ]] && ! (cd && mise which "$agent") >/dev/null 2>&1; then continue; fi
+    echo "$found"
+    return 0
+  done < <(type -aP "$agent")
+  return 1
 }
 
 if location=$(installed); then

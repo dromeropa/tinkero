@@ -1,0 +1,53 @@
+# What omarchy-agent runs for each agent: agent<TAB>case<TAB>command, as bash reads it. The prompt
+# of the case prompt is one word that is also a command of most agents; that of dash-prompt begins
+# with a dash and has spaces, quotes and a line break; the session is X. An agent without a resume and a continue row has neither. tests/test-agent-install.sh holds
+# omarchy-agent to this table, and build/check-agents starts every row with the real programs.
+pi	start	pi
+pi	prompt	pi -- mcp
+pi	dash-prompt	pi -- $'--dry "run" it\'s\nline two'
+pi	resume	pi --session X
+pi	continue	pi --continue
+omp	start	omp --auto-approve
+omp	prompt	omp --auto-approve -- mcp
+omp	dash-prompt	omp --auto-approve -- $'--dry "run" it\'s\nline two'
+opencode	start	opencode --auto
+opencode	prompt	opencode --auto --prompt=mcp
+opencode	dash-prompt	opencode --auto --prompt=$'--dry "run" it\'s\nline two'
+opencode	resume	opencode --auto --session X
+opencode	continue	opencode --auto --continue
+claude	start	claude --permission-mode auto
+claude	prompt	claude --permission-mode auto -- 'mcp '
+claude	dash-prompt	claude --permission-mode auto -- $'--dry "run" it\'s\nline two'
+claude	resume	claude --permission-mode auto --resume X
+claude	continue	claude --permission-mode auto --continue
+codex	start	codex --approve-for-me
+codex	prompt	codex --approve-for-me -- mcp
+codex	dash-prompt	codex --approve-for-me -- $'--dry "run" it\'s\nline two'
+codex	resume	codex --approve-for-me resume X
+codex	continue	codex --approve-for-me resume --last
+crush	start	crush --yolo
+crush	prompt	crush run -- mcp
+crush	dash-prompt	crush run -- $'--dry "run" it\'s\nline two'
+grok	start	grok --permission-mode bypassPermissions
+grok	prompt	grok --permission-mode bypassPermissions -- mcp
+grok	dash-prompt	grok --permission-mode bypassPermissions -- $'--dry "run" it\'s\nline two'
+agy	start	agy --dangerously-skip-permissions
+agy	prompt	agy --dangerously-skip-permissions --prompt-interactive mcp
+agy	dash-prompt	agy --dangerously-skip-permissions --prompt-interactive $'--dry "run" it\'s\nline two'
+agy	resume	agy --dangerously-skip-permissions --conversation X
+agy	continue	agy --dangerously-skip-permissions --continue
+copilot	start	copilot --allow-all
+copilot	prompt	copilot --allow-all --interactive=mcp
+copilot	dash-prompt	copilot --allow-all --interactive=$'--dry "run" it\'s\nline two'
+muse	start	muse --approval-mode never
+muse	prompt	muse --approval-mode never -- 'mcp '
+muse	dash-prompt	muse --approval-mode never -- $'--dry "run" it\'s\nline two'
+cursor-agent	start	cursor-agent --yolo --trust
+cursor-agent	prompt	cursor-agent --yolo --trust agent -- mcp
+cursor-agent	dash-prompt	cursor-agent --yolo --trust agent -- $'--dry "run" it\'s\nline two'
+qwen	start	qwen --yolo
+qwen	prompt	qwen --yolo --prompt-interactive=mcp
+qwen	dash-prompt	qwen --yolo --prompt-interactive=$'--dry "run" it\'s\nline two'
+amp	start	amp --dangerously-allow-all
+amp	prompt	printf '%s\n' mcp | amp --dangerously-allow-all
+amp	dash-prompt	printf '%s\n' $'--dry "run" it\'s\nline two' | amp --dangerously-allow-all
