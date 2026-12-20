@@ -178,7 +178,7 @@ unset TINKERO_HYPR_EXAMPLE
 mkdir -p "$d/killer"; cat > "$d/killer/mv" <<'S'
 #!/bin/bash
 /usr/bin/mv "$@" || exit 1
-[[ ${*: -1} != "$HOME"/.config/* ]] || { echo x >> "$KILLS"; [[ $(wc -l < "$KILLS") -lt 5 ]] || kill -9 "$PPID"; }
+[[ ${*: -1} != "$HOME"/.config/* ]] || { echo x >> "$KILLS"; [[ $(wc -l < "$KILLS") -lt "${KILL_AT:-5}" ]] || kill -9 "$PPID"; }
 S
 chmod +x "$d/killer/mv"; export KILLS=$d/kills
 newhome 2m; : > "$KILLS"; PATH=$d/killer:$PATH "$T" --login </dev/null >/dev/null 2>&1; rc=$?
@@ -196,7 +196,6 @@ PATH=$d/killer:$PATH "$T" --reset .config/hypr/bindings.lua >/dev/null 2>&1; ass
 
 # Killed again before it could save: the files of every run before it are still known, and a file the user
 # put where one of them was about to write stays theirs, also in --remove. KILL_AT says after which file.
-sed -i 's/-lt 5 \]\]/-lt "${KILL_AT:-5}" ]]/' "$d/killer/mv"
 killed() { : > "$KILLS"; KILL_AT=$1 PATH=$d/killer:$PATH "$T" "${@:2}" </dev/null >/dev/null 2>&1; assert_eq "$?" 137 "killed again: $2 after file $1"; }
 conflicts() { "$T" --plan | grep '^conflict' | cut -f2 | paste -sd' '; }
 untouched() { find "$HOME/.config" -type f ! -path '*/dconf/*' | wc -l; }
