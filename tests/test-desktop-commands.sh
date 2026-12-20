@@ -640,6 +640,7 @@ PATH=$path_before; rm -rf "$d/prov"
 start=$(code "$D/default/hypr/autostart.lua")
 assert_contains "$start" 'hl.exec_cmd("tinkero-provision --session")' "autostart: first run is tinkero-provision's"
 lacks "$start" "systemctl" "autostart: starts no unit itself"
+assert_contains "$start" "env -u _ dbus-update-activation-environment --systemd --all" "autostart: what uwsm would not take back stays out of the user manager"
 while read -r c; do assert_file "$R/$c" "autostart: $c is held"; done < <(grep -oE 'omarchy-[a-z-]+' <<<"$start" | sort -u)
 env10=$(bash -c '. "$1"; env' _ "$D/default/uwsm/env.d/10-omarchy" 2>&1)
 lacks "$env10" "not found" "uwsm: the session's environment calls nothing that is missing"
