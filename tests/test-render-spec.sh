@@ -44,6 +44,7 @@ for p in qt6-qtimageformats vips-tools; do
 done
 assert_contains "$s" "TINKERO_WALLPAPERS=%{SOURCE0}" "the install step gets the archive from the source RPM"
 assert_contains "$s" "%license %{_datadir}/licenses/tinkero/LICENSE.omarchy-themes-backgrounds" "the wallpapers' licence is a licence file"
+assert_contains "$s" "%dir %{_datadir}/licenses/tinkero" "the folder of the licences goes with the package"
 assert_contains "$s" "%posttrans" "posttrans scriptlet present (plan 2F, PAM sync)"
 assert_contains "$s" "/usr/bin/tinkero-pam-sync" "posttrans runs tinkero-pam-sync"
 # what "tinkero-pam-sync --tally" wrote goes with the package: run the scriptlet as rpm does, with the

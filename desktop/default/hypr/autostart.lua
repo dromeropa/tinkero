@@ -1,7 +1,8 @@
 hl.on("hyprland.start", function()
   -- Slow app launch fix -- set systemd and D-Bus activation vars before
   -- starting session services.
-  hl.exec_cmd("dbus-update-activation-environment --systemd --all")
+  -- Without sh's own "_", which uwsm does not take back when the session ends.
+  hl.exec_cmd("env -u _ dbus-update-activation-environment --systemd --all")
 
   hl.exec_cmd("omarchy-launch-shell")
   hl.exec_cmd("tinkero-provision --session")

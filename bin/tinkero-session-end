@@ -12,8 +12,17 @@ set -euo pipefail
 proc=${TINKERO_PROC:-/proc}
 say() { echo "tinkero-session-end: $*"; }
 
+# live: somebody is logged in, or logging in. A new Tinkero session makes its environment, and the link
+# below with it, in uwsm's wayland-wm-env@.service, some time before graphical-session.target is active.
+# The unit of the session that ended is not counted: uwsm's shutdown target, which this comes after,
+# conflicts with it and waits until it has stopped.
+live() {
+  systemctl --user is-active --quiet graphical-session.target ||
+    [[ -n $(systemctl --user list-units --plain --no-legend --state=activating,active 'wayland-wm-env@*.service' 2>/dev/null || true) ]]
+}
+
 # A live session is never touched, whatever started this.
-if systemctl --user is-active --quiet graphical-session.target; then
+if live; then
   say "graphical session is active; nothing to do"
   exit 0
 fi
@@ -34,6 +43,11 @@ fi
 # GNOME reads gtk.css too, and the power profile is the whole computer's.
 omarchy-theme-set-glass --clear-gtk || say "could not take the glassy look out of gtk.css"
 omarchy-powerprofiles-set restore || say "could not bring the power profile back"
+# Somebody may have logged in again by now: what follows belongs to that session then.
+if live; then
+  say "a new session has started; the rest is its own"
+  exit 0
+fi
 # With lingering the runtime directory outlives the session. A link, or nothing of ours.
 run=${XDG_RUNTIME_DIR:-/run/user/$UID}/tinkero
 if [[ -L $run ]]; then rm -f -- "$run" || say "could not remove $run"; fi

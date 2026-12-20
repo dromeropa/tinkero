@@ -104,10 +104,11 @@ engine behind `omarchy screenrecord` and the desktop bar's recording indicator.
 %autosetup -c -n %{name}-%{version}
 
 %build
-# -Dcapabilities=false: see PRIVILEGE above. All other options stay at their
-# defaults (systemd unit, nvidia suspend-fix modprobe drop-in, portal + app-audio
-# capture all ON).
-%meson -Dcapabilities=false
+# -Dcapabilities=false: see PRIVILEGE above. -Dnvidia_suspend_fix=false: upstream's
+# modprobe.d file sets an option of the NVIDIA module for the whole computer, GNOME
+# included, and Tinkero changes nothing there. All other options stay at their
+# defaults (systemd unit, portal + app-audio capture all ON).
+%meson -Dcapabilities=false -Dnvidia_suspend_fix=false
 %meson_build
 
 %install
@@ -126,9 +127,8 @@ engine behind `omarchy screenrecord` and the desktop bar's recording indicator.
 # Plugin dev header + capture helper scripts installed by upstream meson.
 %{_includedir}/gsr/plugin.h
 %{_datadir}/gpu-screen-recorder
-# systemd user service (instant-replay/record daemon) + nvidia suspend-fix drop-in.
+# systemd user service (instant-replay/record daemon).
 %{_userunitdir}/gpu-screen-recorder.service
-%{_prefix}/lib/modprobe.d/gsr-nvidia.conf
 %{_mandir}/man1/gpu-screen-recorder.1*
 %{_mandir}/man1/gsr-kms-server.1*
 
@@ -136,6 +136,7 @@ engine behind `omarchy screenrecord` and the desktop bar's recording indicator.
 * Sun Dec 20 2026 Tinkero <noreply@tinkero.invalid> - 5.14.1-2
 - gsr-kms-server has no file capability any more: recording goes through the
   desktop portal, and monitor capture without it asks for a password.
+- No modprobe.d file any more: it set an NVIDIA option for the whole computer.
 
 * Fri Jul 03 2026 omedora <noreply@omedora> - 5.14.1-1
 - Initial from-source (Meson) build of gpu-screen-recorder

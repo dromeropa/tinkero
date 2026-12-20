@@ -562,14 +562,22 @@ assert_eq "$(power init)" balanced "power: so does one after a power cut"; asser
 rm -f "$HOME/.local/state/omarchy/powerprofiles/before"; echo power-saver > "$POWER"; power set ac balanced >/dev/null; mv "$POWER" "$POWER.away"; omarchy-powerprofiles-set restore >/dev/null 2>&1; mv "$POWER.away" "$POWER"
 assert_eq "$(power set restore)" power-saver "power: when the service could not be asked, as while the computer goes down, the next try does it"
 stub systemd-inhibit 'while [[ $1 == --* ]]; do shift; done; exec "$@"'; stub dbus-monitor 'printf "signal\n   boolean false\nsignal\n   boolean true\n"; exec tail -f /dev/null'
+glassy; echo 'a { }' > "$css"; omarchy-theme-set-glass
 power set ac balanced >/dev/null; : > "$LOG"; timeout 20 omarchy-powerprofiles-init >/dev/null 2>&1; assert_eq "$?:$(cat "$POWER")" 0:power-saver "power: a restart from within the session waits until the profile is back"
+assert_eq "$(cat "$css")" 'a { }' "power: and until the glassy look is out of the gtk.css that GNOME reads"
 assert_contains "$(cat "$LOG")" "--what=shutdown --mode=delay" "power: with a delay, which is no veto"
+# logind waits five seconds at most, and the service may be going down itself: what is ours alone comes first.
+mv "$d/bin/busctl" "$d/busctl.power"; printf '#!/bin/bash\n[[ ! -e %q ]] || exec sleep 8\nexec %q "$@"\n' "$d/going" "$d/busctl.power" > "$d/bin/busctl"; chmod +x "$d/bin/busctl"
+stub dbus-monitor ": > '$d/going'; printf '   boolean true\\n'; exec tail -f /dev/null"; echo 'a { }' > "$css"; omarchy-theme-set-glass
+timeout 4 omarchy-powerprofiles-init >/dev/null 2>&1; assert_eq "$(cat "$css")" 'a { }' "power: a service that hangs does not keep the glassy look in gtk.css"
+mv "$d/busctl.power" "$d/bin/busctl"; rm "$d/going"
 stub dbus-monitor ''
 assert_eq "$(cat "$d/power-real" 2>/dev/null; echo balanced > "$POWER"; omarchy-powerprofiles-list --active-state | paste -sd,)" $'power-saver\t0,balanced\t1,performance\t0' "power: the list comes from the service, whichever package offers it"
 assert_eq "$(cd "$D" && grep -rl powerprofilesctl bin shell default | paste -sd' ')" "" "power: nothing needs powerprofilesctl, which stock Fedora does not have"
 newhome; rm "$POWER"; for c in "list" "set ac balanced" "set autodetect unavailable"; do read -ra a <<<"$c"; out=$("omarchy-powerprofiles-${a[0]}" "${a[@]:1}" 2>&1); rc=$?; assert_eq "$rc" 1 "power: no service, '$c' fails"; assert_contains "$out" "No power profile service answers" "power: and says why"; done
 assert_contains "$(cat "$LOG")" "Notify" "power: to who chose in the menu too, with a notification"
-omarchy-powerprofiles-init >/dev/null 2>&1; assert_eq "$?" 0 "power: no service is no failed unit"
+stub dbus-monitor 'printf "   boolean true\n"; exec tail -f /dev/null'; glassy; omarchy-theme-set-glass
+timeout 20 omarchy-powerprofiles-init >/dev/null 2>&1; assert_eq "$?" 0 "power: no service is no failed unit"; assert_no_path "$css" "power: and a restart takes the glassy look out all the same"
 assert_contains "$(cat "$D/shell/plugins/menu/Menu.qml")" 'I18n.t("menu.powerProfilesUnavailable")' "power: the menu says it as well"
 assert_contains "$(cat "$D/shell/plugins/panels/power/Panel.qml")" 'I18n.t("power.noProfileService")' "power: and the panel"
 echo power-saver > "$POWER"; newhome; power set ac balanced >/dev/null
@@ -611,18 +619,36 @@ newhome; omarchy-cmd-set-default-app a.desktop x/y; omarchy-cmd-own-list undo "$
 newhome; echo x > "$lst"; omarchy-cmd-own-list undo "$lst"; assert_eq "$(cat "$lst")" x "own-list: a list we never wrote is not touched"
 
 # --- the session
+# The environment file calls tinkero-provision: a stand-in, never one this computer may have.
+mkdir -p "$d/prov"; printf '#!/bin/bash\n' > "$d/prov/tinkero-provision"; chmod +x "$d/prov/tinkero-provision"; path_before=$PATH; PATH=$d/prov:$PATH
 for c in "MISE_UPGRADE_AUTO_PRUNE=false" "MISE_HOOK_ENV_CACHE_TTL=5s"; do assert_contains "$(bash --posix -euc '. "$1"; env' _ "$ROOT/session/uwsm-env.d/20-tinkero" 2>&1)" "$c" "uwsm: $c, for mise in this session only"; done
 assert_symlink "$d/run/tinkero" /usr/share/tinkero/session "uwsm: the session's folder is in the runtime directory, for what cannot be told by a variable"; rm -f "$d/run/tinkero"
 out=$(env -u XDG_RUNTIME_DIR bash --posix -euc '. "$1"; echo on' _ "$ROOT/session/uwsm-env.d/20-tinkero" 2>&1); assert_eq "$out" on "uwsm: no runtime directory is no reason to stop a login"
+# Before the compositor, which else writes a stock hyprland.lua that Tinkero then takes for the user's.
+uw() { "$@" bash --posix -euc 'while read -r x; do . "$1"; echo "line $x"; done <<E
+1
+2
+E
+env' _ "$ROOT/session/uwsm-env.d/20-tinkero"; }
+# shellcheck disable=SC2016  # the stub reads them when it runs
+printf '#!/bin/bash\necho "$* profile=${DCONF_PROFILE:-none}" >> "$PROV_LOG"; echo said; cat; exit 3\n' > "$d/prov/tinkero-provision"; chmod +x "$d/prov/tinkero-provision"; export PROV_LOG=$d/prov.log
+out=$(uw env 2>"$d/prov.err"); assert_eq "$?:$(grep -c ^line <<<"$out")" "0:2" "uwsm: provisioning that fails stops no login, and does not eat what uwsm reads"
+assert_eq "$(head -1 "$PROV_LOG")" "--login profile=none" "uwsm: provisioning runs first, with GNOME's settings still in view"
+assert_eq "$(grep -c said <<<"$out"):$(grep -c said "$d/prov.err")" "0:2" "uwsm: what it says goes to the journal, not into the environment"
+lacks "$out" "PROV_WAIT" "uwsm: and it leaves no variable"
+assert_contains "$(grep -v '^ *#' "$ROOT/session/uwsm-env.d/20-tinkero")" "timeout " "uwsm: a provisioning that hangs ends"
+printf '#!/bin/bash\n' > "$d/prov/tinkero-provision"
 sdir=/usr/share/tinkero/session
 for c in ":$sdir:/usr/local/share:/usr/share" "/a:/b:$sdir:/a:/b" "$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share/:/usr/share/:$sdir:$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share/:/usr/share/"; do
   want=$sdir:${c##*"$sdir":}; dirs=${c%%":$sdir:"*}
   got=$(XDG_DATA_DIRS=$dirs bash --posix -euc '[ -n "$XDG_DATA_DIRS" ] || unset XDG_DATA_DIRS; . "$1"; env | grep ^XDG_DATA_DIRS=; . "$1"; echo "$XDG_DATA_DIRS"' _ "$ROOT/session/uwsm-env.d/20-tinkero" 2>&1)
   assert_eq "$got" "XDG_DATA_DIRS=$want"$'\n'"$want" "uwsm: the session's folder comes first in '$dirs', once, and the rest stays"
 done
+PATH=$path_before; rm -rf "$d/prov"
 start=$(code "$D/default/hypr/autostart.lua")
 assert_contains "$start" 'hl.exec_cmd("tinkero-provision --session")' "autostart: first run is tinkero-provision's"
 lacks "$start" "systemctl" "autostart: starts no unit itself"
+assert_contains "$start" "env -u _ dbus-update-activation-environment --systemd --all" "autostart: what uwsm would not take back stays out of the user manager"
 while read -r c; do assert_file "$R/$c" "autostart: $c is held"; done < <(grep -oE 'omarchy-[a-z-]+' <<<"$start" | sort -u)
 env10=$(bash -c '. "$1"; env' _ "$D/default/uwsm/env.d/10-omarchy" 2>&1)
 lacks "$env10" "not found" "uwsm: the session's environment calls nothing that is missing"
@@ -828,4 +854,6 @@ assert_contains "$env_lua" 'hl.env("QT_QPA_SYSTEM_ICON_THEME", "Adwaita")' "Qt u
 assert_eq "$(grep -rlE 'qtengine|omarchy-theme-set-qt' "$D" | paste -sd' ')" "" "nothing names the Qt theme that Fedora does not have"
 assert_no_path "$D/etc/mise" "mise: no settings for the whole computer, which other sessions would follow"
 
+newhome; bash "$D/install/user/mise-work.sh"; assert_eq "$([[ -d $HOME/Work/tries ]] && echo yes)" yes "work: the folder is made"
+newhome; echo mine > "$HOME/Work"; bash "$D/install/user/mise-work.sh" 2>/dev/null; assert_eq "$?:$(cat "$HOME/Work")" "0:mine" "work: a file of that name stays, and setting up goes on"
 rm -rf "$d"; finish

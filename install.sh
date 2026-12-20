@@ -87,15 +87,23 @@ main() {
   cat <<EOF
 
 Plan:
-  system stage (sudo):  dnf copr enable $copr   (the repository with Tinkero's packages)
-                        dnf install tinkero      (the desktop, with the Hyprland and Quickshell it needs)
-                        tinkero-pam-sync         (writes the lock screen's PAM file for this host)
-                        tinkero-pam-sync --tally $user
-                                                 (a tmpfiles.d entry, so that the lock screen can count
-                                                 your wrong passwords)
-  user stage (you):     tinkero-provision        (your settings; its own plan is shown and confirmed first)
-  Nothing else changes in the system: no other repository, no versionlock, no Flathub.
-  GNOME stays as it is. The two desktops share your home folder, and some programs' settings with it:
+  system stage, with sudo:
+    dnf copr enable $copr
+        the repository with Tinkero's packages
+    dnf install tinkero
+        the desktop, with the Hyprland and Quickshell it needs. One of its
+        files is read by GNOME too, to keep GNOME's terminal its default:
+        /usr/share/xdg-terminal-exec/gnome-xdg-terminals.list
+    tinkero-pam-sync
+        writes the lock screen's PAM file for this host
+    tinkero-pam-sync --tally $user
+        a tmpfiles.d entry, so the lock screen can count your wrong passwords
+  user stage, as you:
+    tinkero-provision
+        your settings; its own plan is shown and confirmed first
+  Nothing else changes in the system: no other repository, no versionlock, no
+  Flathub. GNOME stays as it is. The two desktops share your home folder, and
+  some programs' settings with it:
   https://github.com/dromeropa/tinkero/blob/$TINKERO_REF/README.md#what-tinkero-shares-with-gnome
 
 EOF
@@ -130,7 +138,7 @@ EOF
   not_set_up="Tinkero is installed, but setting up your user did not finish; what went wrong is above. Run this script again, or only tinkero-provision, to continue"
   tinkero-provision --plan || die "$not_set_up"
   echo
-  confirm "Create the files above and append the guarded line to ~/.bashrc?" "stopped; the tinkero package is installed, run tinkero-provision when you are ready"
+  confirm "Create the files above and append the guarded line to ~/.bashrc?" "stopped; the tinkero package is installed. Run tinkero-provision when you are ready; choosing Tinkero at the login screen creates these files too, without the line in ~/.bashrc"
   tinkero-provision --yes || die "$not_set_up"
   say "done. Log out and choose Tinkero at the GDM login screen."
 }

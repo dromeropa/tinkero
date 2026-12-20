@@ -278,9 +278,27 @@ Task 4:
 - `TINKERO_REPO_URL` names another place for that question. Task 5 needs it: its `tinkero` is in a repository inside the VM, and the COPR has none yet. What is enabled and installed from does not change with it.
 - `TINKERO_REF` is no longer read from the environment: it is the tag the script was fetched from, as `TINKERO_FEDORA` is the release.
 - A failed `tinkero-pam-sync` or `tinkero-provision` also says that the package is installed and that a second run continues.
-- The README asks for `tinkero-provision --remove` from GNOME, because the next Tinkero login would set everything up again.
+- The README asks for `tinkero-provision --remove` from GNOME, because the next Tinkero login would set everything up again. (That was not so until Task 5: such a login got Hyprland's stock settings, and nothing of Tinkero.)
 - The README's status does not say "published" or "not published": the tagged commit is older than any change Task 6 could make, so it says how to see it, and Task 6 no longer edits the README.
 - dnf counts a no to its own question about the repository as a success, so the script looks whether the repository is enabled afterwards.
 - `tinkero-provision --remove` says what the two folders it leaves hold, and names the backups that a reset made. It no longer names `~/.config/omarchy/themes` by itself.
 - The README has what master spec section 5 asks about the agents panel and voxtype, which no task had.
 - The README keeps a line for 4.0.4 on Fedora 44: its package does not delete the lockout file.
+
+Task 5, with the findings of the final review:
+
+- A user who was never set up is set up before the compositor starts, by `tinkero-provision --login` from the session's environment file, for at most 60 seconds. Until now a login without provisioning got bare Hyprland: it wrote a stock `hyprland.lua`, which Tinkero then took for the user's own. An update still waits for the session, as before.
+- A `hyprland.lua` that is exactly what Hyprland generates is replaced, and a copy is kept. "Exactly" is byte for byte: the fixed heading in Hyprland's source, then the example file of the installed Hyprland; one that an older Hyprland wrote, or that was edited, stays a conflict. The report says what a file that does not load Tinkero means for the session.
+- gpu-screen-recorder is built without its NVIDIA kernel option. The release stays 2, because release 2 was never published.
+- The installer's plan is written for 80 columns: in GNOME's terminal its lines broke in the middle of words.
+- The variable `_` no longer goes into the user manager at the start of the session: it was the one variable that GNOME still had after a logout.
+- The unit that puts the power profile back also takes the glassy look out of `gtk.css` at a restart or shutdown, and waits for that also where there are no power profiles. `tinkero-session-end` was stopped half way there.
+- After `loginctl terminate-session` the power profile stays, because polkit answers only an active session. The README says so; a rule of our own is not allowed.
+- A file called `Work` in the home folder is left alone. It made provisioning fail, so every login started it again.
+- The theme files called `omarchy` (Claude Code, Fcitx) and `omarchy-system` (Pi) are Tinkero's, so one the user had under that name is replaced. The README says so; a copy would come back with every change of theme.
+- `--remove` takes btop's link out also when a kept settings file names the theme, and the folder of the licences belongs to the package, so it goes with it.
+- `--remove` points to the README for the screenshots Omasnap keeps, and does not print their folder: its name is upstream's, and the gate for what a person reads refuses it.
+- The final package was built, the gate above failed on it, and all that the plan asks of the final package was then done again with the next one.
+- What a run of `tinkero-provision` is about to write is in a note of its own, `pending.*.tsv`, before the first file is, and a later run knows those files by their hash. Notes stay until a run has saved its record, so several kills in a row lose nothing. That is one small file more than a record saved with each file, but a kill between the file and its record leaves nothing unknown either way round.
+- `tinkero-session-end` also leaves when a `wayland-wm-env@` unit of uwsm is activating or active. The one of the session that ended cannot count: uwsm's shutdown target conflicts with it and waits for it, and the sweep comes after that target.
+- At a restart the glassy look leaves `gtk.css` before the power profile is asked for, because logind waits five seconds at most.

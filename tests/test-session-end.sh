@@ -13,7 +13,7 @@ case $1 in
   is-active) [[ -f $W/active ]] ;;
   show-environment) cat "$W/env" 2>/dev/null || true ;;
   unset-environment) exit 0 ;;
-  list-units) cat "$W/units" 2>/dev/null || true ;;
+  list-units) case "$*" in *wayland-wm-env@*) [[ "$*" == *--state=activating,active* ]] && cat "$W/env-unit" 2>/dev/null || true ;; *) cat "$W/units" 2>/dev/null || true ;; esac ;;
   show) u=${*: -1}
     case $3 in
       MainPID) cat "$W/pid.$u" 2>/dev/null || echo 0 ;;
@@ -54,6 +54,24 @@ assert_file "$d/share/glass.css" "ended: what it pointed at is not"
 : > "$W/fail.omarchy-theme-set-glass"; : > "$W/fail.omarchy-powerprofiles-set"; svc last.service 109 DCONF_PROFILE=tinkero; out=$("$T" 2>&1); rc=$?
 assert_eq "$rc:$(touched last.service)" "0:1" "ended: a failure there is no reason to leave the rest"
 assert_contains "$out" "could not take the glassy look out of gtk.css" "ended: but it is said"
+
+# shellcheck disable=SC2016  # the stub reads $W when it runs
+late() { printf '#!/bin/bash\necho "%s" > "$W/%s"\n' "$2" "$1" > "$d/bin/omarchy-powerprofiles-set"; }
+# 1b. Somebody logs in again while this runs: what the new session just made is not taken away.
+cp "$d/bin/omarchy-powerprofiles-set" "$d/ppset"
+reset; ln -sfn "$d/share" "$d/run/tinkero"; late active x; svc late.service 110 DCONF_PROFILE=tinkero; out=$("$T" 2>&1); rc=$?
+assert_symlink "$d/run/tinkero" "$d/share" "new session meanwhile: its folder stays"
+assert_eq "$rc:$(touched late.service)" "0:0" "new session meanwhile: its services too"
+# Its environment is made before the compositor is ready, and the folder with it.
+for st in "activating start" "active exited"; do
+  reset; ln -sfn "$d/share" "$d/run/tinkero"; late env-unit "wayland-wm-env@hyprland.desktop.service loaded $st x"; svc late.service 110 DCONF_PROFILE=tinkero; out=$("$T" 2>&1); rc=$?
+  assert_symlink "$d/run/tinkero" "$d/share" "new session still starting (${st% *}): its folder stays"
+  assert_eq "$rc:$(touched late.service)" "0:0" "new session still starting (${st% *}): its services too"
+done
+cp "$d/ppset" "$d/bin/omarchy-powerprofiles-set"
+reset; echo "wayland-wm-env@hyprland.desktop.service loaded active exited x" > "$W/env-unit"; echo DCONF_PROFILE=tinkero > "$W/env"; "$T" >/dev/null 2>&1
+assert_eq "$(grep -c 'unset-environment\|^omarchy-' "$LOG")" 0 "new session already there: its environment stays"
+rm -f "$d/run/tinkero"
 
 # 2. Ended session: only exact DCONF_PROFILE=tinkero main processes are touched: D-Bus's
 # transient units are stopped (they cannot be restarted), every other one restarted so a user's

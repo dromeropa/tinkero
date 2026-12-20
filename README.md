@@ -28,7 +28,7 @@ You need Fedora 45 Workstation on an x86_64 computer, with its own login screen 
 curl -fsSLO https://raw.githubusercontent.com/dromeropa/tinkero/v45.0/install.sh && bash install.sh
 ```
 
-The script first checks the computer and changes nothing. Then it shows what it will do and asks, twice: before it adds the repository and the packages, and before it writes settings into your home folder. `sudo` asks for your password, and `dnf` asks too: whether to enable the repository, perhaps how to treat packages from different sources (press `Enter` for its suggestion), then whether to install the packages it lists. A no to any of these stops the script, which says what was done until then. A settings file you already have is never overwritten.
+The script first checks the computer and changes nothing. Then it shows what it will do and asks, twice: before it adds the repository and the packages, and before it writes settings into your home folder. `sudo` asks for your password, and `dnf` asks too: whether to enable the repository, perhaps how to treat packages from different sources (press `Enter` for its suggestion), then whether to install the packages it lists, and whether to import the repository's key. A no to any of these stops the script, which says what was done until then. After a no to the question about your settings, choosing Tinkero at the login screen still creates its settings, as it does for any user. A settings file you already have is never overwritten, with one exception: a `~/.config/hypr/hyprland.lua` exactly as Hyprland itself generates it, which nobody has edited, makes room for Tinkero's, and a copy stays beside it.
 
 If it stops halfway, it says what failed. Run it again: it goes on from there. On a finished installation it changes nothing.
 
@@ -59,7 +59,7 @@ Run `tinkero-update` in a terminal, or choose Update > Packages in the menu. It 
 
 ## More than one user
 
-Everybody with an account on the computer can choose Tinkero at the login screen. Their first Tinkero login sets up their settings by itself and keeps the files they already have. Two things are left to do once for each person besides the one who ran `install.sh`:
+Everybody with an account on the computer can choose Tinkero at the login screen. Their first Tinkero login sets up their settings by itself and keeps the files they already have. If one of those files is a `~/.config/hypr/hyprland.lua` of their own that does not load Tinkero, choosing Tinkero starts Hyprland the way that file says, without Tinkero's bar, menu and lock screen; `tinkero-provision` in a terminal says so, and `tinkero-provision --reset .config/hypr/hyprland.lua` puts Tinkero's there and keeps a copy. Two things are left to do once for each person besides the one who ran `install.sh`:
 
 - **An administrator** runs `sudo tinkero-pam-sync --tally USER`, where USER is the other person's login name. Without it the lock screen does not count that person's wrong passwords, so it never makes anyone wait after ten of them.
 - **That person** runs `tinkero-provision` in a terminal and answers yes. This adds one line to their `~/.bashrc`, which gives bash Tinkero's setup in a Tinkero session. Everything else works without it.
@@ -74,33 +74,35 @@ Log into GNOME first. Then, in this order:
 What stays in a home folder is yours to delete, and the command lists it:
 
 - **`~/.local/state/omarchy`, which holds private data:** what you copied (the last 500 entries, with pictures), the notifications you got, the sign-ins of agent accounts you added in Tinkero, and the token counts of your agents.
+- **`~/.local/state/Omarchy`,** with a capital O: copies of your last screenshots, which Omasnap keeps. The command does not look there, and says so.
 - **`~/.config/omarchy`:** plugins, wallpapers, themes and hooks you added, and your choices, such as the default agent.
 - Settings files you changed, and backups of them with `.bak.` and a number in their names.
 - `~/Work`, and the commands in `~/.local/bin` of agents and tools that mise installed.
 
-To delete the first two, with everything in them:
+To delete the first three, with everything in them:
 
 ```bash
-rm -rf ~/.local/state/omarchy ~/.config/omarchy
+rm -rf ~/.local/state/omarchy ~/.local/state/Omarchy ~/.config/omarchy
 ```
 
 Two things to know before that. With several accounts of one agent, the sign-in you had first may be in there, so you may have to sign in again. And if the command listed a terminal's settings as changed, take out the line in them that names `~/.local/state/omarchy`.
 
-Not listed, and left too: programs you installed from the menu, and what mise itself keeps in `~/.local/share/mise`.
+Not listed, and left too: programs you installed from the menu, what mise itself keeps in `~/.local/share/mise` and `~/.local/state/mise`, the files that Fcitx writes for itself in `~/.config/fcitx5` and `~/.config/fcitx`, Hyprland's `~/.local/share/hyprland/lastVersion`, and empty folders.
 
 ## What Tinkero shares with GNOME
 
-Both desktops use the same home folder and the same computer. Tinkero keeps its own settings where GNOME does not look: launchers, default apps, the terminal, fonts, the glassy look and the compose sequences (`~/.config/omarchy/XCompose`, unless you have a `~/.XCompose`) belong to its session. A power profile chosen in Tinkero goes back to the one from before when the session ends. This is shared on purpose:
+Both desktops use the same home folder and the same computer. Tinkero keeps its own settings where GNOME does not look: launchers, default apps, the terminal, fonts, the glassy look and the compose sequences (`~/.config/omarchy/XCompose`, unless you have a `~/.XCompose`) belong to its session. A power profile chosen in Tinkero goes back to the one from before when you log out, restart or shut down. After a power cut, or when the session is ended with `loginctl`, it stays until you change it in GNOME's own menu or the next Tinkero session ends, and the glassy look may leave a line in `~/.config/gtk-4.0/gtk.css` that does nothing in GNOME. This is shared on purpose:
 
 - **Settings of programs you use in both.** btop, tmux, starship, alacritty, kitty, ghostty, foot, lazygit, herdr, opencode and Fcitx get Tinkero's settings, only where you have none. So tmux, for one, then behaves this way in a GNOME terminal too, and a font or text size chosen in Tinkero's menu also changes these terminals in GNOME.
-- **The theme in other programs.** Claude Code, Pi, herdr, btop, tmux, Fcitx and the terminals get a file with the colours of Tinkero's theme. VS Code, VS Code Insiders, VSCodium and Cursor are switched to it in their own settings, and get an extension with the theme; the toggles `skip-vscode-theme-changes`, `skip-vscode-insiders-theme-changes`, `skip-codium-theme-changes` and `skip-cursor-theme-changes` (`omarchy toggle NAME`) leave them alone.
+- **The theme in other programs.** Claude Code, Pi, herdr, btop, tmux, Fcitx and the terminals get a file with the colours of Tinkero's theme. The theme called `omarchy` in Claude Code and Fcitx, and `omarchy-system` in Pi, is that file: one you had under that name is replaced. VS Code, VS Code Insiders, VSCodium and Cursor are switched to it in their own settings, and get an extension with the theme; the toggles `skip-vscode-theme-changes`, `skip-vscode-insiders-theme-changes`, `skip-codium-theme-changes` and `skip-cursor-theme-changes` (`omarchy toggle NAME`) leave them alone.
 - **What the agents use.** The links to Tinkero's skills, `~/.agents/AGENTS.md` and the links to it, the launchers of installed agents (hidden in GNOME), and the programs mise installs, with their commands in `~/.local/bin`. Installing Pi, omp, Claude Code, Codex, Grok, Copilot, opencode, Antigravity or Cursor also puts herdr's hooks into that agent's own settings, so that herdr can show its state and resume it.
 - **`~/Work`**, and one line in `~/.bashrc` that does something only in a Tinkero session.
 - **The computer's own switches.** Volume, sound device, brightness, Wi-Fi, Bluetooth, a battery limit and a fingerprint are the computer's, whichever desktop you set them in.
 - **Reminders.** One that comes due after you changed to GNOME shows there.
-- **What a program does itself.** A browser's own "Set as default" button changes GNOME's default browser, wherever you press it. Tinkero's menu changes only Tinkero's.
+- **Programs that came along.** GNOME's list of programs also gains Fcitx 5 Configuration, Keyboard layout viewer, Foot, Foot Server, Foot Client, Screenshot (Omasnap) and uuctl, from the packages Tinkero needs. Removing Tinkero takes them away.
+- **What a program does itself.** A program you use in both keeps its own files, such as a browser its history and the windows it had open. A browser's own "Set as default" button changes GNOME's default browser, wherever you press it. Tinkero's menu changes only Tinkero's.
 
-`tinkero-provision --remove` takes back what you did not change, and lists what it keeps. It takes out the herdr hooks that Tinkero put in; settings files that herdr made for an agent may stay, empty, and Codex keeps its hooks switched on. The theme of VS Code, VS Code Insiders, VSCodium and Cursor is changed back in those programs, where the extension with it is removed too.
+`tinkero-provision --remove` takes back what you did not change, and lists what it keeps. It takes out the herdr hooks that Tinkero put in; settings files that herdr made for an agent may stay, empty, and Codex keeps its hooks switched on. It does not change back the theme of VS Code, VS Code Insiders, VSCodium and Cursor: choose another one in those programs yourself, and remove the extension with Tinkero's there too.
 
 ## Principles
 

@@ -1,3 +1,8 @@
+# Tinkero: somebody who was never set up is set up now, before the compositor: Hyprland writes a stock
+# hyprland.lua where it finds none, and then nothing of Tinkero starts. It comes first, so that it sees
+# GNOME's settings as they are. What it says is in the journal (journalctl --user -t uwsm_env-preloader).
+timeout -k 5 60 tinkero-provision --login </dev/null >&2 || :
+
 # Tinkero: the session reads and writes its own dconf database, ~/.config/dconf/tinkero,
 # never GNOME's ~/.config/dconf/user (spec 4.9). /etc/dconf/profile/tinkero names it.
 export DCONF_PROFILE=tinkero
