@@ -82,11 +82,13 @@ message and a line from Tinkero that names its version. After an update of the a
 reason is an option that its maker renamed. `mise up` brings newer versions, and
 `omarchy default agent NAME` chooses another agent until then.
 
-To see which agents still start as Tinkero starts them, run this in a checkout of Tinkero. It needs
-podman, downloads a few gigabytes and takes about half an hour:
+To see which agents still start as Tinkero starts them, run this, with your checkout of Tinkero in
+the place of `~/tinkero`. It needs podman, downloads a few gigabytes and takes about half an hour:
 
 ```bash
-podman run --rm --security-opt label=disable -v "$PWD":/src:ro registry.fedoraproject.org/fedora:45 bash -c '
+git -C ~/tinkero archive HEAD desktop build/check-agents tests/fixtures/agent-commands.tsv |
+podman run --rm -i --add-host opencode.ai:127.0.0.1 registry.fedoraproject.org/fedora:45 bash -c '
+  mkdir /src && tar -x -C /src &&
   dnf -y -q install dnf5-plugins && dnf -y copr enable dromero/tinkero &&
   dnf -y -q install mise libatomic git-core jq python3 procps-ng util-linux && useradd -m agents &&
   runuser -u agents -- env HOME=/home/agents /src/build/check-agents'
@@ -96,9 +98,12 @@ Names after `check-agents` check only those, for example `check-agents claude co
 line per agent: `ok` or `FAIL`, the agent, its version and the reason. Nobody is signed in and
 nothing is accepted: every start ends at a sign-in, a missing key or a running screen.
 
-Do not add `--network=host` and do not mount your home folder. The programs run there without
-asking, and two of them may work without an account: opencode, whose free models the check switches
-off, and omp, which would find the models on your computer.
+The programs run there without asking and with the network, and what they can read they can send. So
+the container gets a copy of the three things the check needs, as last committed, and nothing else:
+do not mount the checkout, which holds its history and your own notes, or your home folder. Do not
+add `--network=host` either: omp would find the models on your computer. opencode has free models
+that need no account, so the check switches them off and gives opencode no prompt while it still
+lists one, and `--add-host` keeps it from reaching them.
 
 After a `FAIL`, correct the row in `tests/fixtures/agent-commands.tsv`, then
 `desktop/bin/omarchy-agent` until `tests/test-agent-install.sh` passes, and run the check again.

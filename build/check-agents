@@ -10,8 +10,8 @@ is ever typed, so nothing is accepted and nobody is signed in. Prints one line p
 and exits 1 if one fails. What the programs showed is kept in the folder named at the end.
 
 A start passes when it ends at a sign-in, a missing key, a session that does not exist (resume and
-continue only) or a running screen. It fails when the program refuses its options, ends in another
-way, or shows nothing.
+continue only) or a running screen. It fails when the program refuses its options, crashes, ends in
+another way, or shows nothing.
 
 The agents are other people's programs: it runs in a throwaway container only, and refuses to run
 anywhere else. docs/guides/agents.md has the command.
@@ -42,10 +42,20 @@ REFUSED = re.compile(
     r"(unknown|unexpected|unrecogni[sz]ed|invalid|unsupported|no such|bad)\s+"
     r"(\w+\s+)?(option|flag|argument|command|subcommand|value|choice|permission|mode)s?\b"
     r"|too many arguments|not a valid (option|value|choice)|flag provided but not defined"
-    r"|requires an? (argument|value)|argument missing|cannot be used with", re.I)
+    r"|requires an? (argument|value)|argument missing|cannot be used with"
+    r"|(--[\w-]+|\boption|\bflag|\bargument)\W[^\n]{0,40}(no longer (supported|available|accepted)"
+    r"|(been|was) removed)", re.I)
+# What a program leaves when it crashes. It counts once the program has ended.
+CRASHED = re.compile(
+    r"\b(Type|Reference|Syntax|Range)Error\b|cannot find (module|package)|Traceback \(most recent"
+    r"|\bpanic(ked)?\b|segmentation fault|core dumped|while loading shared libraries"
+    r"|\bat [^\n]{0,200}?:\d+:\d+\b", re.I)
+# A question to sign in or a missing key, not any text with "login" or "credentials" in it.
 SIGN_IN = re.compile(
-    r"sign(ed)?[ -]?in|log(ged)?[ -]?in|/login|authenticat|api[ _-]?key|no (providers?|models?) "
-    r"(configured|available)|not authori[sz]ed|credentials", re.I)
+    r"\bsign(ed)?[ -]?in\b|(?<!the )(?<!a )(?<!this )(?<!its )\blog(ged)?[ -]in\b"
+    r"|\blogin (flow|method|cancelled|required)|(?<!\S)/login\b(?![./])|not authenticated"
+    r"|authentication required|\bapi[ _-]key\b|no (providers?|models?) (configured|available)"
+    r"|(no|missing) credentials", re.I)
 NO_SESSION = re.compile(
     r"(no|not|cannot|could not|couldn't|invalid|unknown)\b[^\n]{0,60}\b(session|conversation|thread|chat)"
     r"|(session|conversation|thread|chat)\b[^\n]{0,60}\b(not found|does not exist|invalid)"
@@ -129,8 +139,11 @@ def verdict(case, status, raw):
     if hit := REFUSED.search(text):
         if not (case in ("resume", "continue") and NO_SESSION.search(hit.group(0))):
             return False, text[max(0, hit.start() - 40):hit.end() + 80]
-    if status is not None and (hit := re.search(r"\busage:", text, re.I)):
-        return False, f"printed its help: {text[max(0, hit.start() - 80):hit.end() + 80]}"
+    if status is not None:
+        if status < 0 or status >= 128 or CRASHED.search(text):
+            return False, f"ended with {status}: {text[-160:] or 'nothing shown'}"
+        if hit := re.search(r"\busage:", text, re.I):
+            return False, f"printed its help: {text[max(0, hit.start() - 80):hit.end() + 80]}"
     if SIGN_IN.search(text):
         return True, "sign-in"
     if case in ("resume", "continue") and NO_SESSION.search(text):
@@ -140,6 +153,24 @@ def verdict(case, status, raw):
     if len(text) <= 20:
         return False, "nothing on its screen"
     return True, "running"
+
+
+def works_without_account(agent, env, cwd):
+    """Why this agent must not get a prompt, or None. opencode has free models that need no account,
+    and would set to work. main() switches them off, but a first start may come before that counts,
+    so its own list decides. The server that answered stays, and the prompt's start uses it."""
+    if agent != "opencode":
+        return None
+    try:
+        listed = subprocess.run([agent, "models"], env=env, cwd=cwd, capture_output=True,
+                                stdin=subprocess.DEVNULL, timeout=60)
+    except subprocess.TimeoutExpired:
+        return "it does not say which models it has"
+    if listed.returncode != 0:
+        return "it does not say which models it has"
+    if re.search(rb"^\s*opencode/", listed.stdout, re.M):
+        return "it still has the free models, which need no account"
+    return None
 
 
 def check(agent, rows, home, env, screens):
@@ -159,6 +190,10 @@ def check(agent, rows, home, env, screens):
         version = "unknown"
     failed, seen = [], []
     for case, command in rows:
+        if "prompt" in case and (why := works_without_account(agent, env, home / "Work")):
+            stop_all(env["HOME"], None)
+            failed.append(f"not started on a prompt: {why}")
+            break
         status, raw = start(command, env, home / "Work")
         (screens / f"{agent}-{case}").write_bytes(raw)
         passed, why = verdict(case, status, raw)
@@ -186,7 +221,7 @@ def main(names):
     screens.mkdir()
     env = {"HOME": str(home), "LANG": "C.UTF-8", "TERM": "xterm-256color", "OMARCHY_PATH": str(ROOT / "desktop"),
            "USER": os.environ.get("USER", "agents"), "SHELL": "/bin/bash",
-           # opencode has free models that need no account: it would set to work on the prompts.
+           # See works_without_account.
            "OPENCODE_CONFIG_CONTENT": '{"disabled_providers": ["opencode"]}',
            "PATH": os.pathsep.join([os.environ["PATH"], str(ROOT / "desktop/bin"), str(home / ".local/share/mise/shims")])}
     os.environ["PATH"] = env["PATH"]  # where this program itself looks for what it runs

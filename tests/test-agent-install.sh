@@ -302,11 +302,11 @@ assert_eq "$?:$(cat "$LOG")" "1:" "check-agents: nor in a toolbox, which has the
 cp "$d/bin/mise" "$d/mise.plain"
 cat > "$d/bin/mise" <<S
 #!/bin/bash
-shims=\$HOME/.local/share/mise/shims; mkdir -p "\$shims"; cp "$d/fake" "\$shims/crush"; chmod +x "\$shims/crush"
+shims=\$HOME/.local/share/mise/shims; mkdir -p "\$shims"; cp "$d/fake" "\$shims/\${!#}"; chmod +x "\$shims/\${!#}"
 S
-judge() { # judge SCRIPT: what check-agents says of a crush that does this
-  printf '#!/bin/bash\n[[ $* != --version ]] || { echo crush 1.2.3; exit; }\n%s\n' "$1" > "$d/fake"
-  out=$(TMPDIR=$d "$ROOT/build/check-agents" crush 2>/dev/null); rc=$?
+judge() { # judge SCRIPT [AGENT]: what check-agents says of a crush that does this
+  printf '#!/bin/bash\n[[ $* != --version ]] || { echo stub 1.2.3; exit; }\n%s\n' "$1" > "$d/fake"
+  out=$(TMPDIR=$d "$ROOT/build/check-agents" "${2:-crush}" 2>/dev/null); rc=$?
 }
 judge 'echo "ERROR  No providers configured - please run crush"; exit 1'
 assert_eq "$rc:$out" "0:ok"$'\t'"crush"$'\t'"1.2.3"$'\t'"start: sign-in; prompt: sign-in; dash-prompt: sign-in" "check-agents: a missing key is a good start"
@@ -315,6 +315,16 @@ judge 'printf "\e[31mUnknown\e[0m flag: %s\n" "$*"; exit 1'; assert_contains "$r
 judge '[[ $* != *--dry* ]] || { echo "Error: unrecognized option, try login"; exit 1; }; echo "Please sign in to go on"; sleep 60'
 assert_contains "$rc:$out" "1.2.3"$'\t'"dash-prompt: " "check-agents: one bad case is enough, and is named"
 judge 'echo "Usage: crush mcp [options] - manage servers and their credentials"; exit 1'; assert_contains "$rc:$out" "1:FAIL"$'\t'"crush"$'\t'"1.2.3"$'\t'"start: printed its help" "check-agents: nor one that prints its help, whatever words are in it"
+# a crash is no sign-in, whatever words are in it
+while IFS='|' read -r code text; do
+  judge "printf '%b\\n' \"$text\"; exit $code"; assert_contains "$rc:$out" "1:FAIL"$'\t'"crush"$'\t'"1.2.3"$'\t'"start: " "check-agents: ended with $code, '$text': is a failure"
+done <<'T'
+1|TypeError: Cannot read properties of undefined (reading 'apiKey')
+1|Error: Cannot find module '/opt/x/auth/login.js'
+139|see the log in /tmp/agent.log\nSegmentation fault
+1|the argument '--auto' is no longer supported. Please sign in
+139|Please sign in
+T
 judge 'echo "Segmentation fault"; exit 139'; assert_contains "$rc:$out" "start: ended with 139: Segmentation fault" "check-agents: nor a program that just ends"
 began=$SECONDS; judge 'exec python3 -c "
 import ctypes, sys, time
@@ -326,6 +336,19 @@ time.sleep(25)"'
 assert_contains "$rc:$out" "0:ok" "check-agents: a program that hides its environment is started like the rest"
 if ((SECONDS - began < 25)); then ok "check-agents: and stopped like the rest"; else not_ok "check-agents: and stopped like the rest" "after $((SECONDS - began)) s"; fi
 judge 'sleep 60'; assert_contains "$rc:$out" "start: nothing on its screen" "check-agents: nor one that shows nothing"
+# opencode is started on a prompt only when it lists none of the free models that need no account
+for models in 'echo opencode/some-free-model' 'echo "no server" >&2; exit 1' ''; do
+  : > "$d/started"
+  judge "if [[ \$1 == models ]]; then $models
+exit; fi; echo \"\$*\" >> '$d/started'; echo 'Connect a provider to begin with'; sleep 60" opencode
+  if [[ -n $models ]]; then
+    assert_contains "$rc:$out" "1:FAIL"$'\t'"opencode"$'\t'"1.2.3"$'\t'"not started on a prompt: " "check-agents: opencode, '$models': fails"
+    assert_eq "$(grep -c -- --prompt "$d/started")" 0 "check-agents: opencode, '$models': and gets no prompt"
+  else
+    assert_contains "$rc:$out" "0:ok"$'\t'"opencode" "check-agents: opencode without free models passes"
+    assert_eq "$(grep -c -- --prompt= "$d/started")" 2 "check-agents: and gets both prompts"
+  fi
+done
 out=$(TMPDIR=$d "$ROOT/build/check-agents" nope 2>&1); rc=$?; assert_eq "$rc" 1 "check-agents: an agent it does not know"; assert_contains "$out" "no such agent: nope" "check-agents: is named"
 mv "$d/mise.plain" "$d/bin/mise"
 
