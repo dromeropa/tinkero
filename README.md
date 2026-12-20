@@ -28,7 +28,7 @@ You need Fedora 45 Workstation on an x86_64 computer, with its own login screen 
 curl -fsSLO https://raw.githubusercontent.com/dromeropa/tinkero/v45.0/install.sh && bash install.sh
 ```
 
-The script first checks the computer and changes nothing. Then it shows what it will do and asks, twice: before it adds the repository and the packages, and before it writes settings into your home folder. `sudo` asks for your password, and `dnf` asks too: whether to enable the repository, perhaps how to treat packages from different sources (press `Enter` for its suggestion), then whether to install the packages it lists. A no to any of these stops the script, which says what was done until then. After a no to the last one, choosing Tinkero at the login screen still creates its settings, as it does for any user. A settings file you already have is never overwritten.
+The script first checks the computer and changes nothing. Then it shows what it will do and asks, twice: before it adds the repository and the packages, and before it writes settings into your home folder. `sudo` asks for your password, and `dnf` asks too: whether to enable the repository, perhaps how to treat packages from different sources (press `Enter` for its suggestion), then whether to install the packages it lists, and whether to import the repository's key. A no to any of these stops the script, which says what was done until then. After a no to the last one, choosing Tinkero at the login screen still creates its settings, as it does for any user. A settings file you already have is never overwritten.
 
 If it stops halfway, it says what failed. Run it again: it goes on from there. On a finished installation it changes nothing.
 
@@ -90,7 +90,7 @@ Not listed, and left too: programs you installed from the menu, and what mise it
 
 ## What Tinkero shares with GNOME
 
-Both desktops use the same home folder and the same computer. Tinkero keeps its own settings where GNOME does not look: launchers, default apps, the terminal, fonts, the glassy look and the compose sequences (`~/.config/omarchy/XCompose`, unless you have a `~/.XCompose`) belong to its session. A power profile chosen in Tinkero goes back to the one from before when the session ends. This is shared on purpose:
+Both desktops use the same home folder and the same computer. Tinkero keeps its own settings where GNOME does not look: launchers, default apps, the terminal, fonts, the glassy look and the compose sequences (`~/.config/omarchy/XCompose`, unless you have a `~/.XCompose`) belong to its session. A power profile chosen in Tinkero goes back to the one from before when you log out, restart or shut down. After a power cut, or when an administrator ends the session, it stays until you change it in GNOME's own menu or the next Tinkero session ends. This is shared on purpose:
 
 - **Settings of programs you use in both.** btop, tmux, starship, alacritty, kitty, ghostty, foot, lazygit, herdr, opencode and Fcitx get Tinkero's settings, only where you have none. So tmux, for one, then behaves this way in a GNOME terminal too, and a font or text size chosen in Tinkero's menu also changes these terminals in GNOME.
 - **The theme in other programs.** Claude Code, Pi, herdr, btop, tmux, Fcitx and the terminals get a file with the colours of Tinkero's theme. VS Code, VS Code Insiders, VSCodium and Cursor are switched to it in their own settings, and get an extension with the theme; the toggles `skip-vscode-theme-changes`, `skip-vscode-insiders-theme-changes`, `skip-codium-theme-changes` and `skip-cursor-theme-changes` (`omarchy toggle NAME`) leave them alone.
@@ -98,7 +98,8 @@ Both desktops use the same home folder and the same computer. Tinkero keeps its 
 - **`~/Work`**, and one line in `~/.bashrc` that does something only in a Tinkero session.
 - **The computer's own switches.** Volume, sound device, brightness, Wi-Fi, Bluetooth, a battery limit and a fingerprint are the computer's, whichever desktop you set them in.
 - **Reminders.** One that comes due after you changed to GNOME shows there.
-- **What a program does itself.** A browser's own "Set as default" button changes GNOME's default browser, wherever you press it. Tinkero's menu changes only Tinkero's.
+- **Programs that came along.** GNOME's list of programs also gains Fcitx 5 Configuration, Keyboard layout viewer, Foot, Foot Server, Foot Client, Screenshot (Omasnap) and uuctl, from the packages Tinkero needs. Removing Tinkero takes them away.
+- **What a program does itself.** A program you use in both keeps its own files, such as a browser its history and the windows it had open. A browser's own "Set as default" button changes GNOME's default browser, wherever you press it. Tinkero's menu changes only Tinkero's.
 
 `tinkero-provision --remove` takes back what you did not change, and lists what it keeps. It takes out the herdr hooks that Tinkero put in; settings files that herdr made for an agent may stay, empty, and Codex keeps its hooks switched on. It does not change back the theme of VS Code, VS Code Insiders, VSCodium and Cursor: choose another one in those programs yourself, and remove the extension with Tinkero's there too.
 
