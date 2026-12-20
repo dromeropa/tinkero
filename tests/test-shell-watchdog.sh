@@ -28,7 +28,7 @@ stub() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$d/bin/$1"; chmod +x "$d/bin
 # shellcheck disable=SC2016  # the stubs expand these when they run
 {
 stub systemd-cat 'while [[ $1 != -- ]]; do shift; done; shift; exec "$@"'
-stub quickshell 'echo "quickshell $*" >> "$LOG"; [[ $* == *startup-cover* ]] || date +%s.%N >> "$(dirname "$LOG")/started"; trap "exit 0" TERM; until [[ -e $(dirname "$LOG")/stop ]]; do /usr/bin/sleep 0.02; done'
+stub quickshell 'echo "quickshell $*" >> "$LOG"; [[ $* == *startup-cover* ]] || date +%s.%N >> "$(dirname "$LOG")/started"; trap "exit 0" TERM; for _ in {1..1500}; do [[ -e $(dirname "$LOG")/stop ]] && exit 0; /usr/bin/sleep 0.02; done'
 stub hyprctl 'exit 0'
 stub logger 'echo "logger $*" >> "$LOG"'
 stub omarchy-notification-send 'echo "notify $*" >> "$LOG"'
@@ -58,12 +58,17 @@ PATH=$d/bin:$R:$PATH
 # launch ANSWERS...: run the launcher with these answers to its pings, at most 20 seconds.
 launch() {
   printf '%s\n' "$@" > "$Q"; : > "$LOG"; : > "$d/started"; rm -f "$d/stop"; rm -rf "${XDG_RUNTIME_DIR:?}/omarchy"
-  timeout 20 bash "$R/omarchy-launch-shell" >/dev/null 2>&1; rc=$?
+  timeout 10 bash "$R/omarchy-launch-shell" >/dev/null 2>&1; rc=$?
   touch "$d/stop"
   # Each stub sees the stop before the next launch takes it away, or is killed.
   for _ in {1..100}; do [[ -z $(stubs list) ]] && break; /usr/bin/sleep 0.02; done
   stubs kill >/dev/null
 }
+# running PID: alive, and not a zombie. In GitHub's container PID 1 (tail -f /dev/null) reaps
+# nobody, so a killed orphan stays a zombie for good, and kill -0 says it is there.
+running() { local s; s=$(cat "/proc/$1/stat" 2>/dev/null) || return 1; s=${s##*) }; [[ ${s%% *} != Z ]]; }
+# gone PID: kill it, and wait at most 3 seconds until it is.
+gone() { kill -9 "$1" 2>/dev/null; for _ in {1..150}; do running "$1" || return 0; /usr/bin/sleep 0.02; done; return 1; }
 uptime_ms() { awk '{ printf "%d", $1 * 1000 }' /proc/uptime; }
 pings_before_kill() { awk '/stopped answering/ { print n; exit } /shell ping/ { n++ }' "$LOG"; }
 shells() { grep -c "^quickshell -n -p $D/shell$" "$LOG"; }
@@ -111,10 +116,10 @@ unset OMARCHY_SHELL_FIRST_ANSWER_LIMIT
 
 # --- omarchy-shell-stop-hung kills only a shell of this desktop
 /usr/bin/sleep 30 & other=$!
-assert_fails "stop-hung: a process that is no shell is left alone" omarchy-shell-stop-hung "$other" test
-assert_eq "$(kill -0 "$other" 2>/dev/null && echo alive)" alive "stop-hung: it is still alive"
-kill "$other"
-assert_fails "stop-hung: nor a pid that is not a number" omarchy-shell-stop-hung "1 2" test
+assert_fails "stop-hung: a process that is no shell is left alone" timeout 10 omarchy-shell-stop-hung "$other" test
+assert_eq "$(running "$other" && echo alive)" alive "stop-hung: it is still alive"
+gone "$other"; wait "$other" 2>/dev/null
+assert_fails "stop-hung: nor a pid that is not a number" timeout 10 omarchy-shell-stop-hung "1 2" test
 
 # --- the shell's plugin scan reads the flag: user plugins are not found while it stands for this session
 mkdir -p "$d/fp/a" "$d/tp/tink.x"; echo '{}' > "$d/fp/a/manifest.json"; echo '{}' > "$d/tp/tink.x/manifest.json"
@@ -124,7 +129,7 @@ text = open(sys.argv[1]).read()
 body = text[text.index('    var script = ""'):text.index("    scanProcess.command")]
 print("".join(json.loads(s) for s in re.findall(r'\+ ("(?:[^"\\]|\\.)*")', body)))
 P
-scan() { bash -c "$(cat "$d/scan.sh")" "$d/fp" "$d/tp" | grep -oE '^===(first|third)party' | sort -u | paste -sd' '; }
+scan() { timeout 10 bash -c "$(cat "$d/scan.sh")" "$d/fp" "$d/tp" | grep -oE '^===(first|third)party' | sort -u | paste -sd' '; }
 rm -rf "$XDG_RUNTIME_DIR/omarchy"; mkdir -p "$XDG_RUNTIME_DIR/omarchy"
 assert_eq "$(scan)" "===firstparty ===thirdparty" "scan: without the flag, both"
 printf 'sig\nhung\n' > "$XDG_RUNTIME_DIR/omarchy/plugins-off"
@@ -136,20 +141,20 @@ assert_eq "$(scan)" "===firstparty ===thirdparty" "scan: a flag of another sessi
 printf 'sig\ntold\n' > "$XDG_RUNTIME_DIR/omarchy/plugins-off"
 stub omarchy-plugin-catalog 'echo "[]"'
 stub omarchy-plugin-list 'echo "[{\"id\":\"tink.x\"}]"'
-: > "$LOG"; out=$(SHELL_RC=0 omarchy-plugin-enable tink.x 2>&1); rc=$?
+: > "$LOG"; out=$(SHELL_RC=0 timeout 10 omarchy-plugin-enable tink.x 2>&1); rc=$?
 assert_no_path "$XDG_RUNTIME_DIR/omarchy/plugins-off" "enable: the flag is gone"
 assert_eq "$(grep -oE 'shell (rescanPlugins|enablePlugin)' "$LOG" | paste -sd,)" "shell rescanPlugins,shell enablePlugin" "enable: the shell looks again before it enables"
 
 # --- disable while nothing answers: written where the shell reads it when it starts
 mkdir -p "$HOME/.config/omarchy"; rm -f "$HOME/.config/omarchy/shell.json"
-out=$(SHELL_RC=1 omarchy-plugin-disable tink.x 2>&1); rc=$?
+out=$(SHELL_RC=1 timeout 10 omarchy-plugin-disable tink.x 2>&1); rc=$?
 assert_eq "$rc" 0 "disable without a shell: succeeds"
 assert_eq "$(jq -c '.disabledPlugins' "$HOME/.config/omarchy/shell.json" 2>&1)" '["tink.x"]' "disable without a shell: the plugin is in disabledPlugins"
 assert_contains "$out" "when the shell starts" "disable without a shell: and says when it counts"
-out=$(SHELL_RC=1 omarchy-plugin-disable tink.x 2>&1)
+out=$(SHELL_RC=1 timeout 10 omarchy-plugin-disable tink.x 2>&1)
 assert_eq "$(jq -c '.disabledPlugins' "$HOME/.config/omarchy/shell.json")" '["tink.x"]' "disable without a shell: twice is once"
 stub omarchy-shell 'echo unknown'
-assert_fails "disable: a shell that answers 'unknown' is still believed" omarchy-plugin-disable tink.y
+assert_fails "disable: a shell that answers 'unknown' is still believed" timeout 10 omarchy-plugin-disable tink.y
 
 # --- sleep: a shell that answers nothing is restarted before the budget runs out
 # shellcheck disable=SC2016  # the stub expands these when it runs
@@ -164,9 +169,9 @@ sleep_lock() { # MODE [MS since the shell last answered | unknown]
     echo "$qs" > "$XDG_RUNTIME_DIR/omarchy/shell.pid"
     echo $(( $(uptime_ms) - ${2:-20000} )) > "$XDG_RUNTIME_DIR/omarchy/shell.answered"
   fi
-  MODE=$1 omarchy-system-sleep-lock 4500 >/dev/null 2>&1; rc=$?
-  alive=$(kill -0 "$qs" 2>/dev/null && echo alive || echo killed)
-  kill -9 "$qs" 2>/dev/null; while kill -0 "$qs" 2>/dev/null; do /usr/bin/sleep 0.02; done
+  MODE=$1 timeout 10 omarchy-system-sleep-lock 4500 >/dev/null 2>&1; rc=$?
+  alive=$(running "$qs" && echo alive || echo killed)
+  gone "$qs" || not_ok "sleep: the stub shell $qs could not be stopped"
 }
 sleep_lock hung 20000
 assert_eq "$alive" killed "sleep: a shell that answers nothing is killed, so that it is started again"
