@@ -568,4 +568,16 @@ assert_eq "$(find "$HOME/.agents/skills/omarchy" | wc -l)" 2 "skills: a folder o
 
 "$ROOT/tests/fixtures/make-payload.sh" "$d/payload" >/dev/null
 
+# A .bashrc is never lost to a full disk: when the new text cannot be written, the old one stays.
+newhome 2m; printf 'echo mine\n' > "$HOME/.bashrc"; "$T" --yes >/dev/null 2>&1; cp "$HOME/.bashrc" "$d/bashrc.before"
+mkdir -p "$d/fail"; printf '#!/bin/bash\n[[ "$*" != *line=* ]] && exec /usr/bin/awk "$@"\nexit 2\n' > "$d/fail/awk"; chmod +x "$d/fail/awk"
+out=$(PATH=$d/fail:$PATH "$T" --remove 2>&1); rc=$?
+assert_eq "$rc:$(cat "$HOME/.bashrc")" "1:$(cat "$d/bashrc.before")" "remove: a .bashrc that cannot be rewritten stays as it is"
+assert_contains "$out" "could not take Tinkero's line out of ~/.bashrc" "remove: and it is said"
+assert_eq "$(find "$HOME" -maxdepth 1 -name '.bashrc?*' | wc -l)" 0 "remove: no half-written copy is left"
+"$T" --remove >/dev/null 2>&1; assert_eq "$?:$(cat "$HOME/.bashrc")" "0:echo mine" "remove: the next try finishes it"
+newhome 2n; mkdir "$HOME/dots"; printf 'echo mine' > "$HOME/dots/rc"; chmod 600 "$HOME/dots/rc"; ln -s dots/rc "$HOME/.bashrc"; "$T" --yes >/dev/null 2>&1; "$T" --remove >/dev/null 2>&1
+assert_symlink "$HOME/.bashrc" dots/rc "remove: a linked .bashrc stays a link"
+assert_eq "$(cat "$HOME/dots/rc"; stat -c %a "$HOME/dots/rc")" "echo mine600" "remove: with its text and its mode"
+
 rm -rf "$d"; finish

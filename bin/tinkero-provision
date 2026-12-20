@@ -519,7 +519,7 @@ say_data() {
   say "kept (yours to delete): $(rel_of "$dir")${found:+, with ${found#, }}"
 }
 do_remove() {
-  local dir p t f added last kept=()
+  local dir p t f added last rc tmp keep_note="" kept=()
   load_rows
   stop_units
   rm -f -- "$config_home/dconf/tinkero"
@@ -537,7 +537,9 @@ do_remove() {
     # Only there: where $state/bashrc exists, such a blank line is the user's.
     added=$(cat -- "$state/bashrc" 2>/dev/null) || added=
     last=$(tail -n 1 -- "$HOME/.bashrc")
-    awk -v line="$bashrc_line" -v added="$added" '
+    # In one move, and beside the real file if ~/.bashrc is a link: a full disk must not empty it.
+    rc=$(readlink -f -- "$HOME/.bashrc"); tmp=$rc.tinkero-tmp
+    if cp -p -- "$rc" "$tmp" && awk -v line="$bashrc_line" -v added="$added" '
       { buf[NR] = $0 }
       END {
         for (i = 1; i <= NR; i++) {
@@ -545,11 +547,10 @@ do_remove() {
         }
         for (i = 1; i <= NR; i++) if (!(i in skip)) print buf[i]
       }
-    ' "$HOME/.bashrc" > "$HOME/.bashrc.tinkero-tmp" || true
-    cat "$HOME/.bashrc.tinkero-tmp" > "$HOME/.bashrc"
-    rm -f -- "$HOME/.bashrc.tinkero-tmp"
-    if [[ $added == line-end && $last == "$bashrc_line" ]]; then truncate -s -1 -- "$HOME/.bashrc"; fi
-    if [[ $added == created && ! -s $HOME/.bashrc ]]; then rm -f -- "$HOME/.bashrc"; fi
+    ' "$rc" > "$tmp" &&
+      { [[ $added != line-end || $last != "$bashrc_line" ]] || truncate -s -1 -- "$tmp"; } && mv -f -- "$tmp" "$rc"; then :
+    else rm -f -- "$tmp"; keep_note=bashrc; say "could not take Tinkero's line out of ~/.bashrc; it is as it was"; fi
+    if [[ -z $keep_note && $added == created && ! -s $HOME/.bashrc ]]; then rm -f -- "$HOME/.bashrc"; fi
   fi
   for p in "${!ROW_HASH[@]}"; do
     t=$(abs_of "$p")
@@ -561,7 +562,8 @@ do_remove() {
         [[ -e $t || -L $t ]] && kept+=("$p") ;;
     esac
   done
-  say "removed the files Tinkero wrote and you did not change, the skill links, the bashrc line and the session's dconf database"
+  local done_rc=", the bashrc line"; if [[ -n $keep_note ]]; then done_rc=""; fi
+  say "removed the files Tinkero wrote and you did not change, the skill links$done_rc and the session's dconf database"
   # What the theme switch rendered. A terminal's settings that stay may name a file of it.
   if ((${#kept[@]} == 0)) || ! (cd "$HOME" && grep -qsF .local/state/omarchy/current -- "${kept[@]}"); then
     rm -rf -- "$state_home/omarchy/current" "$HOME/.cache/omarchy"
@@ -591,7 +593,7 @@ do_remove() {
     plugins "plugins" backgrounds "wallpapers" themes "themes" hooks "hooks" \
     defaults "your choices, such as the default agent"
   # What could not be taken back keeps its notes.
-  find "$state" -mindepth 1 -maxdepth 1 ! -name lists ! -name herdr-integrations -exec rm -rf -- {} + 2>/dev/null || true
+  find "$state" -mindepth 1 -maxdepth 1 ! -name lists ! -name herdr-integrations ! -name "${keep_note:-lists}" -exec rm -rf -- {} + 2>/dev/null || true
   rmdir -- "$state/lists" 2>/dev/null || true
   if ! rmdir -- "$state" 2>/dev/null && [[ -d $state ]]; then
     say "not finished, see above; mend that and run 'tinkero-provision --remove' again before you remove the package"
