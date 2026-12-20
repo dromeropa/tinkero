@@ -124,4 +124,4 @@ List monitors and supported modes: `hyprctl monitors all`
 - examples that work here: `$OMARCHY_PATH/default/hypr/windows.lua` and the files in `$OMARCHY_PATH/default/hypr/apps/`
 - every name Hyprland's Lua interface knows: `/usr/share/hypr/stubs/hl.meta.lua`
 
-Window rules go in `~/.config/hypr/hyprland.lua` or a required Lua module. Prefer Tinkero's `o.window(match, rules)` helper. After saving, `hyprctl configerrors` names a rule that Hyprland does not know.
+Window rules go in `~/.config/hypr/hyprland.lua` or a required Lua module. Prefer Tinkero's `o.window(match, rules)` helper. Hyprland passes over a rule name it does not know without a word, and `hyprctl configerrors` stays empty: take each name from the stubs, and look at the window afterwards (`hyprctl clients`) to see that the rule took.
