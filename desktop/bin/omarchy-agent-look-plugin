@@ -153,7 +153,7 @@ sleep 0.5
 # The preview's own quickshell, found by its unique scratch path.
 pgrep -f -- "quickshell -p $work/config" | xargs -r kill 2>/dev/null
 
-problems=$( (grep -E "WARN|ERROR" "$work/log" | grep -F "$plugin"; grep "PREVIEW_ERROR" "$work/log" | sed 's/^.*PREVIEW_ERROR //') \
+problems=$( (grep -E "^ *(WARN|ERROR)" "$work/log" | grep -F "$plugin"; grep "PREVIEW_ERROR" "$work/log" | sed 's/^.*PREVIEW_ERROR //') \
   | sed -E 's/^ *(WARN|ERROR)[^:]*: //' | sort -u | head -20)
 if [[ ! -s $work/shot.png ]]; then
   echo "The widget didn't render." >&2

@@ -45,8 +45,11 @@ for off in "" 1; do
     look "PREVIEW_ERROR --set cuont: the widget has no property cuont" "$off"
     assert_eq "$rc" 1 "a widget that does not: exit 1$where"
     assert_contains "$out" "the widget has no property cuont" "what is wrong is told$where"
+    assert_eq "$(grep -c cuont <<<"$out")" 1 "and only once$where"
     soon "at once$where"
 done
+look "PREVIEW_ERROR file://$T/plugin/BarWidget.qml:7:11: Expected token"
+assert_eq "$(grep -c 'Expected token' <<<"$out")" 1 "a QML error in the plugin is told once"
 look "PREVIEW_SAVED 0x26 0x26"
 assert_contains "$out" "implicit size is 0x26" "a widget without a width is a problem"
 finish
