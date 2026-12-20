@@ -58,4 +58,4 @@ omarchy font current            # Current font
 omarchy font set <name>         # Change the monospace font used everywhere
 ```
 
-`omarchy font list` shows the installed monospace fonts. To add one, unpack it into `~/.local/share/fonts/` and run `fc-cache -f`.
+`omarchy font list` shows the installed monospace fonts. To add one, unpack it into `~/.local/share/fonts/` and run `fc-cache -f`. GNOME's programs then list it too, and go on using their own.

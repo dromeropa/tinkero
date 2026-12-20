@@ -21,7 +21,7 @@ you talk about the desktop; use the real command names when you give instruction
   `sudo dnf upgrade --refresh`, `mise up` and `flatpak update`), also in the menu as Update >
   Packages. Nothing else keeps the desktop current.
 - `omarchy pkg add` elevates with `pkexec` inside the session, which raises the desktop's
-  polkit dialog for the user to approve. Do not try to answer a `sudo` prompt yourself.
+  polkit dialog for the user to approve. The dialog names the packages. Do not try to answer a `sudo` prompt yourself.
 
 ## What you never edit
 

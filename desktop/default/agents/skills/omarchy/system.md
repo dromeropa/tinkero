@@ -38,12 +38,13 @@ Network and Bluetooth panels are on Super+Ctrl+N and Super+Ctrl+B, and `nmcli` w
 
 ```bash
 omarchy network band [auto|2.4|5|6]          # Pin the Wi-Fi band
-omarchy network password <interface>         # Print the Wi-Fi password
 omarchy bluetooth power <on|off|toggle>
 omarchy audio output switch                  # Next output, keeping mute
 omarchy audio input mute                     # Mute or unmute the microphone
 omarchy restart audio                        # When one gets stuck; also: restart bluetooth, restart wifi
 ```
+
+`omarchy network password <interface>` prints the Wi-Fi password. Leave it to the user, in a terminal of their own: what you read goes to your provider.
 
 DNS is set per connection in GNOME Settings or with `nmcli`; see [`host.md`](host.md).
 

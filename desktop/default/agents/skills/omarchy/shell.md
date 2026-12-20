@@ -62,6 +62,16 @@ Saving a file anywhere under `~/.config/omarchy/plugins/` reloads plugin code
 automatically. If a change somehow fails to apply, force a reload with
 `omarchy-shell shell reloadPlugins`.
 
+## Managing Plugins
+
+```bash
+omarchy plugin list                             # What is installed, and what is on
+omarchy plugin disable <id>                     # Off the bar, files kept; enable puts it back
+omarchy plugin remove <id> --yes                # Delete one; a clone's original comes back
+```
+
+`omarchy plugin add <git-url>` installs somebody else's plugin: code that runs inside the shell with all the user's rights. It shows the address and asks. Read the code with the user first, and never pass `--yes` for them.
+
 ## Idle and Lock
 
 Set `idle.screensaver` and `idle.lock` in `~/.config/omarchy/shell.json`,

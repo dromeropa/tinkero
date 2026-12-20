@@ -1,0 +1,56 @@
+# The programs and packages that the skills name besides Tinkero's own, each looked up in a
+# fedora:45 container with Tinkero's COPR enabled (2026-12-21): install the package, then
+#   rpm -qf --qf '%{NAME}' "$(type -P PROGRAM)"      for a tool
+#   dnf repoquery PACKAGE                            for a package
+# tests/test_skills.py wants a row here for every one that a guide names, and a guide for every row.
+# Tab-separated: kind (tool, package, elsewhere), name in the guides, package or where it is from.
+tool	ausearch	audit
+tool	authselect	authselect
+tool	cat	coreutils
+tool	coredumpctl	systemd-udev
+tool	cp	coreutils
+tool	curl	curl
+tool	date	coreutils
+tool	dnf	dnf5
+tool	fc-cache	fontconfig
+tool	fc-match	fontconfig
+tool	firewall-cmd	firewalld
+tool	flatpak	flatpak
+tool	free	procps-ng
+tool	gdb	gdb
+tool	gio	glib2
+tool	hyprctl	hyprland-no-session
+tool	install	coreutils
+tool	journalctl	systemd
+tool	jq	jq
+tool	magick	ImageMagick
+tool	mise	mise
+tool	mkdir	coreutils
+tool	mktemp	coreutils
+tool	nmcli	NetworkManager
+tool	pkexec	polkit
+tool	podman	podman
+tool	rpm	rpm
+tool	sudo	sudo
+tool	tesseract	tesseract
+tool	timedatectl	systemd
+tool	vi	vim-minimal
+tool	which	which
+tool	xdg-mime	xdg-utils
+tool	xdg-settings	xdg-utils
+tool	xdg-terminal-exec	xdg-terminal-exec
+package	fcitx5-chewing	fcitx5-chewing
+package	fcitx5-chinese-addons	fcitx5-chinese-addons
+package	fcitx5-hangul	fcitx5-hangul
+package	fcitx5-mozc	fcitx5-mozc
+package	fcitx5-table-extra	fcitx5-table-extra
+package	firewalld	firewalld
+package	fprintd	fprintd
+package	fprintd-pam	fprintd-pam
+package	kitty	kitty
+package	lazygit	lazygit
+package	ncdu	ncdu
+package	oo7	oo7-daemon
+elsewhere	akmod-nvidia	RPM Fusion, which the user enables
+elsewhere	localsend	not in Fedora; the guide says that Tinkero does not install it
+elsewhere	voxtype	not in Fedora; the guide says "only while it is installed"
