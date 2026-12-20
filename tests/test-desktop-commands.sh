@@ -611,15 +611,32 @@ newhome; omarchy-cmd-set-default-app a.desktop x/y; omarchy-cmd-own-list undo "$
 newhome; echo x > "$lst"; omarchy-cmd-own-list undo "$lst"; assert_eq "$(cat "$lst")" x "own-list: a list we never wrote is not touched"
 
 # --- the session
+# The environment file calls tinkero-provision: a stand-in, never one this computer may have.
+mkdir -p "$d/prov"; printf '#!/bin/bash\n' > "$d/prov/tinkero-provision"; chmod +x "$d/prov/tinkero-provision"; path_before=$PATH; PATH=$d/prov:$PATH
 for c in "MISE_UPGRADE_AUTO_PRUNE=false" "MISE_HOOK_ENV_CACHE_TTL=5s"; do assert_contains "$(bash --posix -euc '. "$1"; env' _ "$ROOT/session/uwsm-env.d/20-tinkero" 2>&1)" "$c" "uwsm: $c, for mise in this session only"; done
 assert_symlink "$d/run/tinkero" /usr/share/tinkero/session "uwsm: the session's folder is in the runtime directory, for what cannot be told by a variable"; rm -f "$d/run/tinkero"
 out=$(env -u XDG_RUNTIME_DIR bash --posix -euc '. "$1"; echo on' _ "$ROOT/session/uwsm-env.d/20-tinkero" 2>&1); assert_eq "$out" on "uwsm: no runtime directory is no reason to stop a login"
+# Before the compositor, which else writes a stock hyprland.lua that Tinkero then takes for the user's.
+uw() { "$@" bash --posix -euc 'while read -r x; do . "$1"; echo "line $x"; done <<E
+1
+2
+E
+env' _ "$ROOT/session/uwsm-env.d/20-tinkero"; }
+# shellcheck disable=SC2016  # the stub reads them when it runs
+printf '#!/bin/bash\necho "$* profile=${DCONF_PROFILE:-none}" >> "$PROV_LOG"; echo said; cat; exit 3\n' > "$d/prov/tinkero-provision"; chmod +x "$d/prov/tinkero-provision"; export PROV_LOG=$d/prov.log
+out=$(uw env 2>"$d/prov.err"); assert_eq "$?:$(grep -c ^line <<<"$out")" "0:2" "uwsm: provisioning that fails stops no login, and does not eat what uwsm reads"
+assert_eq "$(head -1 "$PROV_LOG")" "--login profile=none" "uwsm: provisioning runs first, with GNOME's settings still in view"
+assert_eq "$(grep -c said <<<"$out"):$(grep -c said "$d/prov.err")" "0:2" "uwsm: what it says goes to the journal, not into the environment"
+lacks "$out" "PROV_WAIT" "uwsm: and it leaves no variable"
+assert_contains "$(grep -v '^ *#' "$ROOT/session/uwsm-env.d/20-tinkero")" "timeout " "uwsm: a provisioning that hangs ends"
+printf '#!/bin/bash\n' > "$d/prov/tinkero-provision"
 sdir=/usr/share/tinkero/session
 for c in ":$sdir:/usr/local/share:/usr/share" "/a:/b:$sdir:/a:/b" "$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share/:/usr/share/:$sdir:$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share/:/usr/share/"; do
   want=$sdir:${c##*"$sdir":}; dirs=${c%%":$sdir:"*}
   got=$(XDG_DATA_DIRS=$dirs bash --posix -euc '[ -n "$XDG_DATA_DIRS" ] || unset XDG_DATA_DIRS; . "$1"; env | grep ^XDG_DATA_DIRS=; . "$1"; echo "$XDG_DATA_DIRS"' _ "$ROOT/session/uwsm-env.d/20-tinkero" 2>&1)
   assert_eq "$got" "XDG_DATA_DIRS=$want"$'\n'"$want" "uwsm: the session's folder comes first in '$dirs', once, and the rest stays"
 done
+PATH=$path_before; rm -rf "$d/prov"
 start=$(code "$D/default/hypr/autostart.lua")
 assert_contains "$start" 'hl.exec_cmd("tinkero-provision --session")' "autostart: first run is tinkero-provision's"
 lacks "$start" "systemctl" "autostart: starts no unit itself"
