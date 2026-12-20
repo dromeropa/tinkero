@@ -157,20 +157,25 @@ def verdict(case, status, raw):
 
 def works_without_account(agent, env, cwd):
     """Why this agent must not get a prompt, or None. opencode has free models that need no account,
-    and would set to work. main() switches them off, but a first start may come before that counts,
-    so its own list decides. The server that answered stays, and the prompt's start uses it."""
+    and would set to work. main() switches them off, but a server that has just started lists them
+    until that counts. So it is asked until two answers in a row name none, and it is left running:
+    the start on the prompt uses the server that gave these answers."""
     if agent != "opencode":
         return None
-    try:
-        listed = subprocess.run([agent, "models"], env=env, cwd=cwd, capture_output=True,
-                                stdin=subprocess.DEVNULL, timeout=60)
-    except subprocess.TimeoutExpired:
-        return "it does not say which models it has"
-    if listed.returncode != 0:
-        return "it does not say which models it has"
-    if re.search(rb"^\s*opencode/", listed.stdout, re.M):
-        return "it still has the free models, which need no account"
-    return None
+    clean = 0
+    for _ in range(8):
+        try:
+            listed = subprocess.run([agent, "models"], env=env, cwd=cwd, capture_output=True,
+                                    stdin=subprocess.DEVNULL, timeout=60)
+        except subprocess.TimeoutExpired:
+            return "it does not say which models it has"
+        if listed.returncode != 0:
+            return "it does not say which models it has"
+        clean = 0 if re.search(rb"^\s*opencode/", listed.stdout, re.M) else clean + 1
+        if clean == 2:
+            return None
+        time.sleep(0.5)
+    return "it still has the free models, which need no account"
 
 
 def check(agent, rows, home, env, screens):

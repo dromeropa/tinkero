@@ -337,15 +337,17 @@ assert_contains "$rc:$out" "0:ok" "check-agents: a program that hides its enviro
 if ((SECONDS - began < 25)); then ok "check-agents: and stopped like the rest"; else not_ok "check-agents: and stopped like the rest" "after $((SECONDS - began)) s"; fi
 judge 'sleep 60'; assert_contains "$rc:$out" "start: nothing on its screen" "check-agents: nor one that shows nothing"
 # opencode is started on a prompt only when it lists none of the free models that need no account
-for models in 'echo opencode/some-free-model' 'echo "no server" >&2; exit 1' ''; do
-  : > "$d/started"
+# (a server that has just started lists them until its settings count, so it is asked again)
+slow="echo >> '$d/asked'; [[ \$(wc -l < '$d/asked') -gt 1 ]] || echo opencode/some-free-model"
+for models in 'echo opencode/some-free-model' 'echo "no server" >&2; exit 1' '' "$slow"; do
+  : > "$d/started"; : > "$d/asked"
   judge "if [[ \$1 == models ]]; then $models
 exit; fi; echo \"\$*\" >> '$d/started'; echo 'Connect a provider to begin with'; sleep 60" opencode
-  if [[ -n $models ]]; then
+  if [[ -n $models && $models != "$slow" ]]; then
     assert_contains "$rc:$out" "1:FAIL"$'\t'"opencode"$'\t'"1.2.3"$'\t'"not started on a prompt: " "check-agents: opencode, '$models': fails"
     assert_eq "$(grep -c -- --prompt "$d/started")" 0 "check-agents: opencode, '$models': and gets no prompt"
   else
-    assert_contains "$rc:$out" "0:ok"$'\t'"opencode" "check-agents: opencode without free models passes"
+    assert_contains "$rc:$out" "0:ok"$'\t'"opencode" "check-agents: opencode without free models passes${models:+, also when its first answer had them}"
     assert_eq "$(grep -c -- --prompt= "$d/started")" 2 "check-agents: and gets both prompts"
   fi
 done
