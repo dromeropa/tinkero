@@ -483,6 +483,15 @@ assert_contains "$out" "sudo dnf remove tinkero" "remove: says what comes next"
 # the user's own data is kept, and said in words; the folders alone are not worth a line
 newhome 50; "$T" --yes >/dev/null 2>&1; out=$("$T" --remove 2>&1)
 if grep -q 'omarchy, with' <<<"$out"; then not_ok "remove: no data, no word of it" "$out"; else ok "remove: no data, no word of it"; fi
+if grep -q mise <<<"$out"; then not_ok "remove: nor of mise without its tools" "$out"; else ok "remove: nor of mise without its tools"; fi
+# the agents: where mise puts their commands, the list it keeps of them, and the account commands
+newhome 52; "$T" --yes >/dev/null 2>&1; mkdir -p "$HOME/.local/share/mise/shims" "$HOME/.config/mise" "$HOME/.local/state/omarchy/agent-accounts/bin"
+echo x > "$HOME/.local/share/mise/shims/claude"; printf '[tools]\nclaude = "latest"\n' > "$HOME/.config/mise/config.toml"; echo x > "$HOME/.local/state/omarchy/agent-accounts/bin/claude"
+out=$("$T" --remove 2>&1)
+assert_contains "$out" "kept (yours to delete): .local/share/mise, the agents and tools that mise installed, with their commands in its folder shims" "remove: the agents' commands are named where they are"
+assert_contains "$out" "kept (yours to delete): .config/mise/config.toml, mise's list of them" "remove: and mise's list"
+assert_contains "$(grep -F 'kept (yours to delete): .local/state/omarchy, with' <<<"$out")" "the commands that start an agent as its chosen account" "remove: and the account commands"
+assert_file "$HOME/.local/share/mise/shims/claude" "remove: mise's tools stay"; assert_file "$HOME/.config/mise/config.toml" "remove: and its list"
 newhome 51; "$T" --yes >/dev/null 2>&1
 mkdir -p "$HOME"/.local/state/omarchy/{clipboard-images,notifications,agents/accounts/claude/two,agents/usage} "$HOME"/.config/omarchy/{plugins/alice.counter,backgrounds/nord,themes/mine,defaults}
 echo '[]' > "$HOME/.local/state/omarchy/clipboard-history.json"; echo '[]' > "$HOME/.local/state/omarchy/notifications/history.json"; echo k > "$HOME/.local/state/omarchy/agents/accounts/claude/two/.credentials.json"
