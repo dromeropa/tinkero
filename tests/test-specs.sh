@@ -95,6 +95,12 @@ done
 for x in '%attr(0644,root,root) /etc/x' 'install -Dm0755 x /usr/bin/x' 'install -Dpm 755 x /usr/bin/x' '# setcap is not used'; do
   if raises <(echo "$x") >/dev/null; then not_ok "allowed in a spec: $x"; else ok "allowed in a spec: $x"; fi
 done
+# nor does one set a kernel module's options: they are the whole computer's, GNOME's too
+for s in "${specs[@]}" "$ROOT/tinkero.spec.in"; do
+  hits=$(sed '/^%changelog/,$d' "$s" | grep -nE '^[^#]*modprobe\.d' || true)
+  if [[ -z $hits ]]; then ok "no kernel module option in $(basename "$s")"; else not_ok "no kernel module option in $(basename "$s")" "$hits"; fi
+done
+assert_contains "$(grep '^%meson ' "$D/gpu-screen-recorder.spec")" "-Dnvidia_suspend_fix=false" "the recorder is built without its NVIDIA kernel option"
 for s in "${specs[@]}" "$ROOT/tinkero.spec.in"; do
   hits=$(raises "$s" || true)
   if [[ -z $hits ]]; then ok "$(basename "$s"): no file capability and no setuid or setgid program"; else not_ok "$(basename "$s"): no file capability and no setuid or setgid program" "$hits"; fi
