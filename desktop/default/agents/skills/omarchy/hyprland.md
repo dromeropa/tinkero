@@ -21,8 +21,8 @@ defaults, so overrides go here:
 **Key behaviors (the `.lua` files):**
 - Hyprland auto-reloads on config save (no restart needed for most changes)
 - Use `hyprctl reload` to force reload
-- After ANY Hyprland Lua config change, validate with `hyprctl reload` followed by `hyprctl configerrors`
-- If `hyprctl configerrors` reports errors, address them and rerun validation until clean or until a real blocker is identified
+- After ANY Hyprland Lua config change, check the file with `luac -p <file>`, then `hyprctl reload`. Hyprland shows a Lua error only as a red banner at the top of the screen, which you cannot see: `hyprctl configerrors` stays empty
+- If `luac -p` reports an error, address it and check again until clean or until a real blocker is identified
 - Use `omarchy refresh hyprland` to reset the Lua config files to defaults
 
 The two `.conf` files are read by separate processes, so `hyprctl` neither
@@ -105,8 +105,8 @@ omarchy hyprland monitor scaling --monitor DP-1 1.6
 omarchy hyprland monitor resolution --monitor DP-1 3840x2160@60
 omarchy hyprland monitor rotate --monitor DP-1 90
 omarchy-hyprland-monitor-layout eDP-1=0x0 DP-1=1280x0   # logical pixels, after scale
-omarchy hyprland monitor internal [on|off|toggle]      # The laptop's own display
-omarchy hyprland monitor internal mirror [on|off|toggle]  # Mirror it to every external monitor
+omarchy hyprland monitor internal <on|off|toggle>      # The laptop's own display
+omarchy hyprland monitor internal mirror <on|off|toggle>  # Mirror it to every external monitor
 omarchy display text size [9-20|reset]                 # Scale text in the shell, GTK apps and terminals together
 ```
 
@@ -119,11 +119,9 @@ List monitors and supported modes: `hyprctl monitors all`
 
 ## Window Rules
 
-**CRITICAL: Hyprland window rules syntax changes frequently between versions.**
+**Hyprland's window rules change between versions.** Take their names from the version that is installed, never from memory or from a web page, which describes another version:
 
-Before writing ANY window rules, you MUST fetch the current documentation from the official Hyprland wiki:
-- https://wiki.hypr.land/Configuring/Basics/Window-Rules/
+- examples that work here: `$OMARCHY_PATH/default/hypr/windows.lua` and the files in `$OMARCHY_PATH/default/hypr/apps/`
+- every name Hyprland's Lua interface knows: `/usr/share/hypr/stubs/hl.meta.lua`
 
-DO NOT rely on cached or memorized window rule syntax. The format has changed multiple times and using outdated syntax will cause errors or unexpected behavior.
-
-Window rules go in `~/.config/hypr/hyprland.lua` or a required Lua module. Prefer Tinkero's `o.window(match, rules)` helper — see examples in `$OMARCHY_PATH/default/hypr/windows.lua`.
+Window rules go in `~/.config/hypr/hyprland.lua` or a required Lua module. Prefer Tinkero's `o.window(match, rules)` helper. Hyprland passes over a rule name it does not know without a word, and `hyprctl configerrors` stays empty: take each name from the stubs, and look at the window afterwards (`hyprctl clients`) to see that the rule took.

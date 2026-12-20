@@ -245,5 +245,7 @@
   "window.saveWidthHint": "Use Super + Alt + Home to save one for this workspace.",
   "window.savedWidth": "Saved width for %1 on workspace %2",
   "window.squareOff": "Disable single-window square aspect ratio",
-  "window.squareOn": "Enable single-window square aspect ratio"
+  "window.squareOn": "Enable single-window square aspect ratio",
+  "shell.pluginsOffTitle": "The shell stopped answering",
+  "shell.pluginsOffBody": "Tinkero started it again without your plugins, for the rest of this session. Turn off the one that hung with omarchy plugin disable <id>; omarchy plugin enable <id> brings the others back."
 }

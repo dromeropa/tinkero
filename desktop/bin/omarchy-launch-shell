@@ -32,6 +32,8 @@ run_shell() {
     QS_DISABLE_FILE_WATCHER=1 QS_NO_RELOAD_POPUP=1 QS_DISABLE_CRASH_HANDLER=1 \
     systemd-cat -t omarchy-shell -- quickshell -n -p "$OMARCHY_PATH/shell" &
   shell_pid=$!
+  watch_shell "$shell_pid" &
+  local watcher=$!
 
   local status
   while true; do
@@ -42,8 +44,82 @@ run_shell() {
     kill -0 "$shell_pid" 2>/dev/null || break
   done
 
+  kill "$watcher" 2>/dev/null
+  wait "$watcher" 2>/dev/null
+  [[ $(cat "$state_dir/shell.pid" 2>/dev/null) != "$shell_pid" ]] || rm -f "$state_dir/shell.pid" "$state_dir/shell.answered"
   shell_pid=""
   return $status
+}
+
+# The lock screen runs in the shell's process, with the user's plugins, and a
+# plugin that never returns freezes it: the session stays locked and opens for
+# nobody. So a shell that has answered once is asked every 5 seconds, and after
+# three missed answers in a row it is killed; the loop below starts it again, and
+# it takes the lock back. One miss is a busy moment, so it does not count.
+# The pid is kept for omarchy-system-sleep-lock, which cannot wait 20 seconds
+# before a suspend.
+state_dir=${XDG_RUNTIME_DIR:-/run/user/$UID}/omarchy
+
+shell_answers() {
+  OMARCHY_SHELL_IPC_TIMEOUT=2s omarchy-shell shell ping >/dev/null 2>&1
+}
+
+# A plugin can hang the shell before it ever answers, at login. So a shell that
+# has not answered within 45 seconds of its start counts as three misses; a slow
+# start inside that is left alone. OMARCHY_SHELL_FIRST_ANSWER_LIMIT is a test seam.
+first_answer_limit=${OMARCHY_SHELL_FIRST_ANSWER_LIMIT:-45}
+[[ $first_answer_limit =~ ^[0-9]+$ ]] || first_answer_limit=45
+
+# Milliseconds on the uptime clock, which an NTP step at login does not move.
+uptime_ms() {
+  local up
+  read -r up _ </proc/uptime
+  echo $((10#${up/./} * 10))
+}
+
+# When the shell last answered, for omarchy-system-sleep-lock: a shell that the
+# watchdog has seen silent may be stopped before a suspend, a slow one not.
+answered() {
+  uptime_ms > "$state_dir/shell.answered.tmp" && mv "$state_dir/shell.answered.tmp" "$state_dir/shell.answered"
+}
+
+watch_shell() {
+  local pid=$1 misses=0 started
+  started=$(uptime_ms)
+  trap - HUP INT TERM
+
+  until shell_answers; do
+    kill -0 "$pid" 2>/dev/null || return 0
+    if (( $(uptime_ms) - started >= first_answer_limit * 1000 )); then
+      omarchy-shell-stop-hung "$pid" "no answer within $first_answer_limit seconds of its start"
+      return 0
+    fi
+    sleep 1
+  done
+  mkdir -p "$state_dir" && answered && echo "$pid" > "$state_dir/shell.pid"
+  tell_plugins_off
+
+  while sleep 5 && kill -0 "$pid" 2>/dev/null; do
+    if shell_answers; then
+      misses=0
+      answered
+    elif kill -0 "$pid" 2>/dev/null && (( ++misses >= 3 )); then
+      omarchy-shell-stop-hung "$pid" "three pings unanswered"
+      return 0
+    fi
+  done
+}
+
+# Once, in the first shell that answers after a shell was stopped for hanging:
+# the notifications are in the shell, so not before.
+tell_plugins_off() {
+  local flag=$state_dir/plugins-off session reason
+  { read -r session; read -r reason; } 2>/dev/null < "$flag" || return 0
+  [[ $reason == hung ]] || return 0
+  printf '%s\ntold\n' "$session" > "$flag"
+  omarchy-notification-send -u critical -g 󰐱 \
+    "$(omarchy-i18n shell.pluginsOffTitle)" \
+    "$(omarchy-i18n shell.pluginsOffBody)" >/dev/null 2>&1 || true
 }
 
 # A compositor busy reconfiguring outputs can miss a query without being gone,

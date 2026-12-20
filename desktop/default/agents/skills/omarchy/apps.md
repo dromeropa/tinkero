@@ -32,9 +32,10 @@ Name=Disk Usage
 Exec=xdg-terminal-exec --app-id=TUI.float -e ncdu
 Icon=utilities-terminal
 Terminal=false
+OnlyShowIn=Hyprland;
 ```
 
-GNOME lists such a launcher too, unless it has the line `OnlyShowIn=Hyprland;`. Tinkero's own launchers are in `/usr/share/tinkero/session/applications/`, which only its session looks in; a file of the same name in `~/.local/share/applications/` takes the place of one.
+Without the line `OnlyShowIn=Hyprland;` GNOME lists such a launcher too. Tinkero's own launchers are in `/usr/share/tinkero/session/applications/`, which only its session looks in; a file of the same name in `~/.local/share/applications/` takes the place of one.
 
 `omarchy tui remove "Disk Usage"` deletes it again; without a name it asks which. To put a terminal program on a key, use the `{ tui = ... }` binding form in [`hyprland.md`](hyprland.md).
 

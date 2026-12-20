@@ -19,7 +19,14 @@ fi
 id="${1:-}"
 [[ -n $id ]] || fail "plugin id is required"
 
-result=$(omarchy-shell shell setPluginEnabled "$id" false)
+# A shell that does not answer, hung or not running, reads disabledPlugins in
+# shell.json when it starts, as it does for a built-in part switched off.
+if ! result=$(omarchy-shell shell setPluginEnabled "$id" false 2>/dev/null); then
+  source omarchy-shell-config
+  commit "$NORMALIZE | .disabledPlugins = ((.disabledPlugins // []) + [\$id] | unique)" --arg id "$id"
+  echo "Disabled $id: the shell did not answer, so this counts when the shell starts again"
+  exit 0
+fi
 [[ $result == "ok" ]] ||
   fail "plugin '$id' is not known; run: omarchy-shell shell rescanPlugins"
 

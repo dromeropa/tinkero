@@ -135,13 +135,14 @@ EOF
 # caller's home: an agent working in another home sees its own plugin and
 # theme. While the display is off nothing on screen draws, so render
 # offscreen instead, which works for any widget without a popup panel.
+# Fedora's Qt drops console.log, which the preview answers with: hence the rule.
 offscreen=false
 hyprctl monitors -j | jq -e 'any(.[]; .dpmsStatus)' >/dev/null || offscreen=true
 if [[ $offscreen == "true" ]]; then
-  QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QPA_PLATFORMTHEME= QT_STYLE_OVERRIDE= \
+  QT_LOGGING_RULES=qml.debug=true QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QPA_PLATFORMTHEME= QT_STYLE_OVERRIDE= \
     timeout 20 quickshell -p "$work/config" --no-color >"$work/log" 2>&1 </dev/null &
 else
-  command="export HOME=${HOME@Q} OMARCHY_PATH=${OMARCHY_PATH@Q} QT_QPA_PLATFORMTHEME= QT_STYLE_OVERRIDE=; exec timeout 20 quickshell -p ${work@Q}/config --no-color >${work@Q}/log 2>&1"
+  command="export HOME=${HOME@Q} OMARCHY_PATH=${OMARCHY_PATH@Q} QT_LOGGING_RULES=qml.debug=true QT_QPA_PLATFORMTHEME= QT_STYLE_OVERRIDE=; exec timeout 20 quickshell -p ${work@Q}/config --no-color >${work@Q}/log 2>&1"
   hyprctl dispatch "hl.dsp.exec_cmd($(jq -Rn --arg c "bash -c ${command@Q}" '$c'), { float = true, no_initial_focus = true })" >/dev/null
 fi
 for _ in {1..50}; do
@@ -152,7 +153,7 @@ sleep 0.5
 # The preview's own quickshell, found by its unique scratch path.
 pgrep -f -- "quickshell -p $work/config" | xargs -r kill 2>/dev/null
 
-problems=$( (grep -E "WARN|ERROR" "$work/log" | grep -F "$plugin"; grep "PREVIEW_ERROR" "$work/log" | sed 's/^.*PREVIEW_ERROR //') \
+problems=$( (grep -E "^ *(WARN|ERROR)" "$work/log" | grep -F "$plugin"; grep "PREVIEW_ERROR" "$work/log" | sed 's/^.*PREVIEW_ERROR //') \
   | sed -E 's/^ *(WARN|ERROR)[^:]*: //' | sort -u | head -20)
 if [[ ! -s $work/shot.png ]]; then
   echo "The widget didn't render." >&2

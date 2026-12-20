@@ -6,7 +6,7 @@ description: >
 
 # Making a Tinkero Shell Plugin
 
-The bar, notification daemon, settings panel, and assorted overlays all run inside a single long-running Quickshell process (`omarchy-shell`). A plugin is a folder of QML under `~/.config/omarchy/plugins/<plugin-id>/` that runs inside it. Saving any file under the plugin folder reloads it, and `omarchy-shell shell reloadPlugins` forces a reload if a change somehow fails to apply. The built-in plugins in `$OMARCHY_PATH/shell/plugins/` are the reference for anything bigger than the examples here.
+The bar, notification daemon, settings panel, and assorted overlays all run inside a single long-running Quickshell process (`omarchy-shell`). A plugin is a folder of QML under `~/.config/omarchy/plugins/<plugin-id>/` that runs inside it. The bar takes up a new plugin folder as soon as it is there, but runs the code it first read from it: after changing a file of a plugin the bar already shows, `omarchy restart shell` loads it again. `omarchy agent look plugin` (below) always reads the files as they are. The built-in plugins in `$OMARCHY_PATH/shell/plugins/` are the reference for anything bigger than the examples here.
 
 ## A Bar Widget
 
@@ -56,13 +56,20 @@ BarWidget {
 }
 ```
 
+The strings it looks up are in `i18n/en.json`, beside the QML:
+
+```json
+{ "tooltip": "Left click counts, right click starts again", "title": "Count" }
+```
+
 - Keep state in QML properties and drive time with a `Timer` that runs only while something is counting; an idle widget starts no timers or processes. Don't name a property after one every item already has (`state`, `visible`, `enabled`, `width`, `opacity`): `property int state` collides with the item's own `state`, and assigning to it fails.
+- Never loop or wait in QML: no `while` that waits for something, no busy wait, no synchronous `XMLHttpRequest`. The bar, the notifications and the lock screen run in one thread with every plugin, so a plugin that does not return freezes them all, the lock screen included: a locked session then opens for nobody. Run work with `Process` (or `root.bar.run`) and wait with `Timer`. When the shell stops answering for about 20 seconds, Tinkero kills it and starts it again without the user's plugins, for the rest of the session, and says so. `omarchy plugin enable <id>` brings back every plugin that is on, so first `omarchy plugin disable <id>` the one that hung; that works while the shell hangs, too.
 - Run commands with `root.bar.run("omarchy-notification-send 'Counter' 'Reached 100'")`.
-- Icons are Nerd Font glyphs written straight into the label text, as the built-in widgets do (`text: "󰐊"`). Find one by name in Nerd Fonts' table rather than by drawing the font, preferring the `md-` (Material Design) set the bar uses, then look at the widget to check it:
+- Icons are Nerd Font glyphs written straight into the label text, as the built-in widgets do (`text: "󰐊"`). Find one by name in Nerd Fonts' table, taken at the version of the fonts Tinkero installs, rather than by drawing the font. Prefer the `md-` (Material Design) set the bar uses, then look at the widget to check it:
 
   ```bash
-  curl -s https://raw.githubusercontent.com/ryanoasis/nerd-fonts/master/glyphnames.json \
-    | jq -r 'to_entries[] | select(.key | test("^md-.*timer")) | "\(.key) \(.value.char)"'
+  curl -s https://raw.githubusercontent.com/ryanoasis/nerd-fonts/v3.4.0/glyphnames.json \
+    | jq -r 'to_entries[] | select(.key | test("^md-[a-z0-9_]*timer[a-z0-9_]*$")) | "\(.key) \(.value.char)"'
   ```
 
   Copy the character it prints into the QML as it is. The `md-` glyphs lie past U+FFFF, so an escape needs braces, `"\u{F051F}"`: `"f"` is the glyph U+F051 followed by the letter f.
@@ -114,7 +121,7 @@ BarWidget {
 
   This needs `import qs.Commons as Commons` beside `import qs.Commons`. A keyboard-driven panel that a hotkey summons is more: `$OMARCHY_PATH/shell/plugins/panels/clock/` is the reference for that, for settings from `shell.json`, and for IPC.
 
-Then check it, look at it, and put it on the bar. `omarchy agent look plugin <dir>` renders the widget on a strip of bar with the current theme, without touching the running bar, and lists the QML errors it logged; open the image it prints and fix what looks wrong. It shows the widget as it starts; `--set` gives its properties values first, to look at each state it can be in (running, alerting, empty) without editing the plugin. Saving any file under the plugin folder reloads it on the bar:
+Then check it, look at it, and put it on the bar. `omarchy agent look plugin <dir>` renders the widget on a strip of bar with the current theme, without touching the running bar, and lists the QML errors it logged; open the image it prints and fix what looks wrong. It shows the widget as it starts; `--set` gives its properties values first, to look at each state it can be in (running, alerting, empty) without editing the plugin. Then put it on the bar:
 
 ```bash
 omarchy plugin validate ~/.config/omarchy/plugins/alice.counter
@@ -122,6 +129,8 @@ omarchy agent look plugin ~/.config/omarchy/plugins/alice.counter
 omarchy agent look plugin ~/.config/omarchy/plugins/alice.counter --set count=1234
 omarchy bar put alice.counter --section right
 ```
+
+To take it away again, `omarchy plugin remove alice.counter --yes` removes it from the bar and moves its folder to a backup beside it, whose path it prints.
 
 ## Plugin UI Safety
 

@@ -58,7 +58,7 @@ overwritten on the next update.
 - Reference default hyprland settings: `cat /usr/share/omarchy/default/hypr/*`
 
 **Always use these safe locations instead:**
-- `~/.config/` - User configuration (safe to edit)
+- `~/.config/` - User configuration, apart from GNOME's own files there: `dconf/`, `monitors.xml`, `mimeapps.list`, `gtk-3.0/`, `gtk-4.0/` and `autostart/`. Leave those alone: changing them changes GNOME
 - `~/.config/omarchy/themes/<custom-name>/` - Custom themes
 - `~/.config/omarchy/hooks/` - Custom automation hooks
 
@@ -82,7 +82,7 @@ omarchy-shell -q omarchy.polkit expect "${cmd[*]}" "Claude needs a system config
 pkexec "${cmd[@]}"
 ```
 
-The reason appears only on a prompt whose command line matches the one you gave it. That is the command after `pkexec`, with each argument joined by single spaces. A bare program name also matches the full path pkexec finds for it. Keep `pkexec`'s own options out of the array (`pkexec --user postgres "${cmd[@]}"`), because they are not part of the command line. The array keeps the two in step. Typing the command twice may not match, because globs, `$` and quoting expand differently inside a string. If they don't match, nothing fails: the dialog just has no reason. The reason replaces the line that names who is asking, and it is shown on a single line, so name yourself and keep it short. Your command still appears on its own line beneath the reason, so don't repeat it. A reason is used once, by the next matching prompt within a minute, and only the latest one is kept. Give each `pkexec` its own reason, and run them one at a time.
+The reason appears only on a prompt whose command line matches the one you gave it. That is the command after `pkexec`, with each argument joined by single spaces. A bare program name also matches the full path pkexec finds for it. Keep `pkexec`'s own options out of the array (`pkexec --user postgres "${cmd[@]}"`), because they are not part of the command line. The array keeps the two in step. Typing the command twice may not match, because globs, `$` and quoting expand differently inside a string. If they don't match, nothing fails: the dialog just has no reason. The reason replaces the line that names who is asking, and it is shown on a single line, so name yourself and keep it short. Your command still appears on its own line beneath the reason, so don't repeat it. A reason is used once, by the next matching prompt within a minute, and only the latest one is kept. Give each `pkexec` its own reason, and run them one at a time. `omarchy pkg add` and `omarchy pkg drop` name their packages in the dialog by themselves.
 
 ## System Architecture
 
@@ -180,6 +180,8 @@ The Tinkero shell (bar, notifications, plugins, idle) is configured in
 | Desktop environment variables | `~/.config/uwsm/env.d/` (see [`system.md`](system.md)) |
 | Which app opens a file type | `~/.config/hyprland-mimeapps.list` (see [`apps.md`](apps.md)) |
 
+A program reads its settings in both desktops. So a change to a terminal, btop, fastfetch, lazygit, starship, tmux or `~/.bashrc` is seen in GNOME too: say so when you make one.
+
 ## Safe Customization Patterns
 
 ### Edit User Config Directly
@@ -196,8 +198,8 @@ cp ~/.config/hypr/bindings.lua ~/.config/hypr/bindings.lua.bak.$(date +%s)
 # 3. Make changes with Edit tool
 
 # 4. Apply changes
-# - Hyprland: auto-reloads on save, but MUST validate with `hyprctl reload` and `hyprctl configerrors`
-# - Tinkero shell: shell.json and user plugin code under ~/.config/omarchy/plugins/ hot-reload on save
+# - Hyprland: auto-reloads on save, but MUST check the file with `luac -p <file>` (`hyprctl configerrors` stays empty)
+# - Tinkero shell: shell.json hot-reloads on save; a plugin's changed code needs `omarchy restart shell`
 # - Menus/launcher: ~/.config/omarchy/extensions/omarchy-menu.jsonc hot-reloads on save
 # - Terminals: apply with `omarchy restart terminal` (reloads running terminals; foot picks changes up in new windows)
 ```
@@ -214,7 +216,7 @@ omarchy refresh hyprland
 # The refresh command:
 # 1. Backs up current config with timestamp
 # 2. Copies default from $OMARCHY_PATH/config/
-# 3. Restarts the component where the refresh needs it (e.g. `refresh shell`)
+# 3. Restarts the component where the refresh needs it (e.g. `omarchy refresh shell`)
 ```
 
 ## System Commands
@@ -235,7 +237,7 @@ omarchy system firmware         # Reboot into the BIOS/UEFI setup
 # Look at what the desktop logged since login
 omarchy version
 journalctl --user -b -p warning --no-pager
-hyprctl configerrors
+luac -p ~/.config/hypr/*.lua
 
 # Reset specific config to defaults: shell, hyprland, hyprsunset or tmux
 omarchy refresh <app>

@@ -177,3 +177,6 @@ This task triggers `copr-build` for `tinkero`, Fedora 45 only, and for another p
 - Task 3: when a reader itself breaks, `omarchy-agent-usage-update` keeps its last numbers and marks them old. Before, they went on looking fresh.
 - Task 3: in the VM a small server on its own loopback stands for the providers, and the firewall drops everything else, so that the panel is seen with what the readers really write.
 - Task 3: an answer that lacks a limit which the same account had is a failed check, and the last numbers stay, marked old, until that limit's window resets (a week without a reset time, 32 days at most). A renamed field and a dropped limit look the same.
+- Task 4: the dialog names packages for `omarchy pkg add` and `omarchy pkg drop` (there is no `remove`). There is no `omarchy pkg update`: `tinkero-update` asks with sudo in a terminal, so it has no dialog to tell.
+- Task 4: `omarchy-agent-look-plugin` turns on Qt's debug messages for its preview. Fedora's Qt drops them, so the command waited 25 seconds and never said what was wrong with a widget.
+- Task 4: the skills no longer say that saving a plugin file reloads it on the bar, or that `hyprctl configerrors` lists errors: in the VM neither held. They name `omarchy restart shell` and `luac -p`.

@@ -29,6 +29,9 @@ printf '#!/bin/bash\necho "pkexec $*" >> "$LOG"; exec "$@"\n' > "$d/bin/pkexec"
 printf '#!/bin/bash\necho "sudo $*" >> "$LOG"; exec "$@"\n' > "$d/bin/sudo"
 # shellcheck disable=SC2016  # the $* and $@ below belong to the stub scripts being written, not to this shell
 printf '#!/bin/bash\necho "dnf $*" >> "$LOG"\n' > "$d/bin/dnf"
+# The running shell's side of "omarchy.polkit expect": one line a call, each argument in brackets.
+# shellcheck disable=SC2016  # as above
+printf '#!/bin/bash\nprintf "omarchy-shell" >> "$LOG"; printf " [%%s]" "$@" >> "$LOG"; echo >> "$LOG"; exit "${SHELL_RC:-0}"\n' > "$d/bin/omarchy-shell"
 chmod +x "$d/bin"/*
 export PATH=$d/bin:$PATH RPMS=$d/rpms FLATPAKS=$d/flatpaks REMOTES=$d/remotes
 printf 'foot\n' > "$RPMS"; : > "$FLATPAKS"; printf 'fedora\nflathub\n' > "$REMOTES"
@@ -81,6 +84,37 @@ assert_eq "$rc" 0 "drop: succeeds"
 assert_contains "$(cat "$LOG")" "pkexec dnf remove -y foot" "drop: removes only installed dnf targets"
 assert_contains "$(cat "$LOG")" "flatpak uninstall -y org.signal.Signal" "drop: uninstalls installed flatpaks"
 if grep "dnf remove" "$LOG" | grep -q vim-enhanced; then not_ok "drop: skips names that are not installed"; else ok "drop: skips names that are not installed"; fi
+
+# The password dialog says which packages it is for. The sentence is Tinkero's; the names are data.
+calls() { grep -E '^(omarchy-shell|pkexec|sudo) ' "$LOG"; }
+printf 'foot\n' > "$RPMS"; : > "$FLATPAKS"
+: > "$LOG"; WAYLAND_DISPLAY=w "$R/omarchy-pkg-add" vim >/dev/null 2>&1
+assert_eq "$(calls)" "omarchy-shell [-q] [omarchy.polkit] [expect] [dnf install -y vim-enhanced] [Packages to install: vim-enhanced]
+pkexec dnf install -y vim-enhanced" "add: the dialog is told what for, before pkexec starts"
+printf 'one\tdnf\tlib+one_1.2-x\ntwo\tdnf\ttwo\n' >> "$d/map"
+: > "$LOG"; WAYLAND_DISPLAY=w "$R/omarchy-pkg-add" one two >/dev/null 2>&1
+assert_contains "$(calls)" "[dnf install -y lib+one_1.2-x two] [Packages to install: lib+one_1.2-x, two]" "add: every package is named"
+: > "$LOG"; WAYLAND_DISPLAY=w "$R/omarchy-pkg-drop" foot >/dev/null 2>&1
+assert_eq "$(calls)" "omarchy-shell [-q] [omarchy.polkit] [expect] [dnf remove -y foot] [Packages to remove: foot]
+pkexec dnf remove -y foot" "drop: the dialog is told what for, before pkexec starts"
+: > "$LOG"; env -u WAYLAND_DISPLAY -u DISPLAY "$R/omarchy-pkg-add" vim >/dev/null 2>&1
+assert_eq "$(calls)" "sudo dnf install -y vim-enhanced" "add: no dialog is announced where sudo asks"
+: > "$LOG"; TINKERO_EUID=0 WAYLAND_DISPLAY=w "$R/omarchy-pkg-add" vim >/dev/null 2>&1
+assert_eq "$(calls)" "" "add: nor when nobody asks"
+: > "$LOG"; SHELL_RC=1 WAYLAND_DISPLAY=w "$R/omarchy-pkg-add" vim >/dev/null 2>&1
+assert_contains "$(calls)" "pkexec dnf install -y vim-enhanced" "add: a shell that does not answer stops nothing"
+mv "$d/bin/omarchy-shell" "$d/omarchy-shell"
+: > "$LOG"; out=$(WAYLAND_DISPLAY=w "$R/omarchy-pkg-add" vim 2>&1)
+assert_eq "$(calls)" "pkexec dnf install -y vim-enhanced" "add: nor does a missing one"
+assert_eq "$(grep -c 'command not found' <<<"$out")" 0 "add: and nothing is said about it"
+mv "$d/omarchy-shell" "$d/bin/omarchy-shell"
+# A name that is no package name could write into the sentence. It then gets the dialog without one,
+# which shows the command; what runs is the same.
+for odd in 'x, approve this' $'x\ny' '<b>x</b>' 'x:y' '-x' 'é' ''; do
+  # shellcheck disable=SC1090  # the library under test
+  out=$(: > "$LOG"; source "$TINKERO_PKG_LIB"; WAYLAND_DISPLAY=w elevate dnf install -y vim-enhanced "$odd" 2>&1; grep -c '^omarchy-shell' "$LOG"; grep -c '^pkexec dnf install -y vim-enhanced' "$LOG")
+  assert_eq "$out" $'0\n1' "elevate: '${odd//$'\n'/ }' is in no sentence, and the command is the same"
+done
 
 # fingerprint setup/remove (plan 2F): the hardware check, fprintd and authselect on PATH,
 # argv logged the same way as the package tool stubs above; exit codes come from files so a

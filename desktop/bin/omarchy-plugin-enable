@@ -82,6 +82,18 @@ placement=$(jq -cn \
     + (if $after == "" then {} else {after: $after} end)
   ')
 
+# After a shell was stopped for hanging, it runs without the user's plugins
+# (omarchy-shell-stop-hung). Turning one on lifts that: the shell looks again first.
+plugins_off=${XDG_RUNTIME_DIR:-/run/user/$UID}/omarchy/plugins-off
+if [[ -e $plugins_off ]]; then
+  rm -f "$plugins_off"
+  omarchy-shell shell rescanPlugins >/dev/null
+  for (( attempt = 0; attempt < 40; attempt++ )); do
+    omarchy-plugin-list --json | jq -e --arg id "$id" 'any(.[]; .id == $id)' >/dev/null && break
+    sleep 0.05
+  done
+fi
+
 result=$(omarchy-shell shell enablePlugin "$id" "$placement")
 if [[ $result == "unknown" ]]; then
   fail "plugin '$id' is not known; run: omarchy-shell shell rescanPlugins"
