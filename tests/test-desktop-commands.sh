@@ -562,14 +562,17 @@ assert_eq "$(power init)" balanced "power: so does one after a power cut"; asser
 rm -f "$HOME/.local/state/omarchy/powerprofiles/before"; echo power-saver > "$POWER"; power set ac balanced >/dev/null; mv "$POWER" "$POWER.away"; omarchy-powerprofiles-set restore >/dev/null 2>&1; mv "$POWER.away" "$POWER"
 assert_eq "$(power set restore)" power-saver "power: when the service could not be asked, as while the computer goes down, the next try does it"
 stub systemd-inhibit 'while [[ $1 == --* ]]; do shift; done; exec "$@"'; stub dbus-monitor 'printf "signal\n   boolean false\nsignal\n   boolean true\n"; exec tail -f /dev/null'
+glassy; echo 'a { }' > "$css"; omarchy-theme-set-glass
 power set ac balanced >/dev/null; : > "$LOG"; timeout 20 omarchy-powerprofiles-init >/dev/null 2>&1; assert_eq "$?:$(cat "$POWER")" 0:power-saver "power: a restart from within the session waits until the profile is back"
+assert_eq "$(cat "$css")" 'a { }' "power: and until the glassy look is out of the gtk.css that GNOME reads"
 assert_contains "$(cat "$LOG")" "--what=shutdown --mode=delay" "power: with a delay, which is no veto"
 stub dbus-monitor ''
 assert_eq "$(cat "$d/power-real" 2>/dev/null; echo balanced > "$POWER"; omarchy-powerprofiles-list --active-state | paste -sd,)" $'power-saver\t0,balanced\t1,performance\t0' "power: the list comes from the service, whichever package offers it"
 assert_eq "$(cd "$D" && grep -rl powerprofilesctl bin shell default | paste -sd' ')" "" "power: nothing needs powerprofilesctl, which stock Fedora does not have"
 newhome; rm "$POWER"; for c in "list" "set ac balanced" "set autodetect unavailable"; do read -ra a <<<"$c"; out=$("omarchy-powerprofiles-${a[0]}" "${a[@]:1}" 2>&1); rc=$?; assert_eq "$rc" 1 "power: no service, '$c' fails"; assert_contains "$out" "No power profile service answers" "power: and says why"; done
 assert_contains "$(cat "$LOG")" "Notify" "power: to who chose in the menu too, with a notification"
-omarchy-powerprofiles-init >/dev/null 2>&1; assert_eq "$?" 0 "power: no service is no failed unit"
+stub dbus-monitor 'printf "   boolean true\n"; exec tail -f /dev/null'; glassy; omarchy-theme-set-glass
+timeout 20 omarchy-powerprofiles-init >/dev/null 2>&1; assert_eq "$?" 0 "power: no service is no failed unit"; assert_no_path "$css" "power: and a restart takes the glassy look out all the same"
 assert_contains "$(cat "$D/shell/plugins/menu/Menu.qml")" 'I18n.t("menu.powerProfilesUnavailable")' "power: the menu says it as well"
 assert_contains "$(cat "$D/shell/plugins/panels/power/Panel.qml")" 'I18n.t("power.noProfileService")' "power: and the panel"
 echo power-saver > "$POWER"; newhome; power set ac balanced >/dev/null
