@@ -28,7 +28,7 @@ You need Fedora 45 Workstation on an x86_64 computer, with its own login screen 
 curl -fsSLO https://raw.githubusercontent.com/dromeropa/tinkero/v45.0/install.sh && bash install.sh
 ```
 
-The script first checks the computer and changes nothing. Then it shows what it will do and asks, twice: before it adds the repository and the packages, and before it writes settings into your home folder. `sudo` asks for your password, and `dnf` asks too: whether to enable the repository, perhaps how to treat packages from different sources (press `Enter` for its suggestion), then whether to install the packages it lists. A no to any of these stops the script, which says what was done until then. A settings file you already have is never overwritten.
+The script first checks the computer and changes nothing. Then it shows what it will do and asks, twice: before it adds the repository and the packages, and before it writes settings into your home folder. `sudo` asks for your password, and `dnf` asks too: whether to enable the repository, perhaps how to treat packages from different sources (press `Enter` for its suggestion), then whether to install the packages it lists. A no to any of these stops the script, which says what was done until then. After a no to the last one, choosing Tinkero at the login screen still creates its settings, as it does for any user. A settings file you already have is never overwritten.
 
 If it stops halfway, it says what failed. Run it again: it goes on from there. On a finished installation it changes nothing.
 
@@ -59,7 +59,7 @@ Run `tinkero-update` in a terminal, or choose Update > Packages in the menu. It 
 
 ## More than one user
 
-Everybody with an account on the computer can choose Tinkero at the login screen. Their first Tinkero login sets up their settings by itself and keeps the files they already have. Two things are left to do once for each person besides the one who ran `install.sh`:
+Everybody with an account on the computer can choose Tinkero at the login screen. Their first Tinkero login sets up their settings by itself and keeps the files they already have. If one of those files is a `~/.config/hypr/hyprland.lua` of their own that does not load Tinkero, choosing Tinkero starts Hyprland the way that file says, without Tinkero's bar, menu and lock screen; `tinkero-provision` in a terminal says so, and `tinkero-provision --reset .config/hypr/hyprland.lua` puts Tinkero's there and keeps a copy. Two things are left to do once for each person besides the one who ran `install.sh`:
 
 - **An administrator** runs `sudo tinkero-pam-sync --tally USER`, where USER is the other person's login name. Without it the lock screen does not count that person's wrong passwords, so it never makes anyone wait after ten of them.
 - **That person** runs `tinkero-provision` in a terminal and answers yes. This adds one line to their `~/.bashrc`, which gives bash Tinkero's setup in a Tinkero session. Everything else works without it.
@@ -100,7 +100,7 @@ Both desktops use the same home folder and the same computer. Tinkero keeps its 
 - **Reminders.** One that comes due after you changed to GNOME shows there.
 - **What a program does itself.** A browser's own "Set as default" button changes GNOME's default browser, wherever you press it. Tinkero's menu changes only Tinkero's.
 
-`tinkero-provision --remove` takes back what you did not change, and lists what it keeps. It takes out the herdr hooks that Tinkero put in; settings files that herdr made for an agent may stay, empty, and Codex keeps its hooks switched on. The theme of VS Code, VS Code Insiders, VSCodium and Cursor is changed back in those programs, where the extension with it is removed too.
+`tinkero-provision --remove` takes back what you did not change, and lists what it keeps. It takes out the herdr hooks that Tinkero put in; settings files that herdr made for an agent may stay, empty, and Codex keeps its hooks switched on. It does not change back the theme of VS Code, VS Code Insiders, VSCodium and Cursor: choose another one in those programs yourself, and remove the extension with Tinkero's there too.
 
 ## Principles
 

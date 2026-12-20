@@ -278,9 +278,15 @@ Task 4:
 - `TINKERO_REPO_URL` names another place for that question. Task 5 needs it: its `tinkero` is in a repository inside the VM, and the COPR has none yet. What is enabled and installed from does not change with it.
 - `TINKERO_REF` is no longer read from the environment: it is the tag the script was fetched from, as `TINKERO_FEDORA` is the release.
 - A failed `tinkero-pam-sync` or `tinkero-provision` also says that the package is installed and that a second run continues.
-- The README asks for `tinkero-provision --remove` from GNOME, because the next Tinkero login would set everything up again.
+- The README asks for `tinkero-provision --remove` from GNOME, because the next Tinkero login would set everything up again. (That was not so until Task 5: such a login got Hyprland's stock settings, and nothing of Tinkero.)
 - The README's status does not say "published" or "not published": the tagged commit is older than any change Task 6 could make, so it says how to see it, and Task 6 no longer edits the README.
 - dnf counts a no to its own question about the repository as a success, so the script looks whether the repository is enabled afterwards.
 - `tinkero-provision --remove` says what the two folders it leaves hold, and names the backups that a reset made. It no longer names `~/.config/omarchy/themes` by itself.
 - The README has what master spec section 5 asks about the agents panel and voxtype, which no task had.
 - The README keeps a line for 4.0.4 on Fedora 44: its package does not delete the lockout file.
+
+Task 5, with the findings of the final review:
+
+- A user who was never set up is set up before the compositor starts, by `tinkero-provision --login` from the session's environment file, for at most 60 seconds. Until now a login without provisioning got bare Hyprland: it wrote a stock `hyprland.lua`, which Tinkero then took for the user's own. An update still waits for the session, as before.
+- A `hyprland.lua` that is exactly what Hyprland generates is replaced, and a copy is kept. "Exactly" is the heading and the example file of the installed Hyprland; one that an older Hyprland wrote, or that was edited, stays a conflict. The report says what a file that does not load Tinkero means for the session.
+- gpu-screen-recorder is built without its NVIDIA kernel option. The release stays 2, because release 2 was never published.
