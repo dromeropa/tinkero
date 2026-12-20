@@ -849,4 +849,6 @@ assert_contains "$env_lua" 'hl.env("QT_QPA_SYSTEM_ICON_THEME", "Adwaita")' "Qt u
 assert_eq "$(grep -rlE 'qtengine|omarchy-theme-set-qt' "$D" | paste -sd' ')" "" "nothing names the Qt theme that Fedora does not have"
 assert_no_path "$D/etc/mise" "mise: no settings for the whole computer, which other sessions would follow"
 
+newhome; bash "$D/install/user/mise-work.sh"; assert_eq "$([[ -d $HOME/Work/tries ]] && echo yes)" yes "work: the folder is made"
+newhome; echo mine > "$HOME/Work"; bash "$D/install/user/mise-work.sh" 2>/dev/null; assert_eq "$?:$(cat "$HOME/Work")" "0:mine" "work: a file of that name stays, and setting up goes on"
 rm -rf "$d"; finish
