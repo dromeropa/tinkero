@@ -194,6 +194,41 @@ PATH=$d/killer:$PATH "$T" --reset-all >/dev/null 2>&1; assert_eq "$(grep -c '^mo
 newhome 2o; "$T" --yes >/dev/null 2>&1; echo mine > "$HOME/.config/hypr/bindings.lua"; awk -F'\t' -v OFS='\t' '/bindings.lua/ { $2 = "0ld" } 1' "$HOME/.local/state/tinkero/seeded.tsv" > "$d/t" && cp "$d/t" "$HOME/.local/state/tinkero/seeded.tsv"; printf '4\n4\n4\n4\n' > "$KILLS"
 PATH=$d/killer:$PATH "$T" --reset .config/hypr/bindings.lua >/dev/null 2>&1; assert_contains "$("$T" --plan)" $'current\t.config/hypr/bindings.lua' "killed in a reset: the restored file is Tinkero's"
 
+# Killed again before it could save: the files of every run before it are still known, and a file the user
+# put where one of them was about to write stays theirs, also in --remove. KILL_AT says after which file.
+sed -i 's/-lt 5 \]\]/-lt "${KILL_AT:-5}" ]]/' "$d/killer/mv"
+killed() { : > "$KILLS"; KILL_AT=$1 PATH=$d/killer:$PATH "$T" "${@:2}" </dev/null >/dev/null 2>&1; assert_eq "$?" 137 "killed again: $2 after file $1"; }
+conflicts() { "$T" --plan | grep '^conflict' | cut -f2 | paste -sd' '; }
+untouched() { find "$HOME/.config" -type f ! -path '*/dconf/*' | wc -l; }
+for second in --session '--reset .config/hypr/bindings.lua'; do
+  newhome 2p; killed 5 --login; n=$(untouched)
+  # shellcheck disable=SC2086  # an option and its path
+  killed 1 $second
+  assert_eq "$n:$(conflicts)" "5:" "killed again (${second%% *}): no file of the first run is taken for the user's"
+  one=$(cd "$HOME" && find .config -type f ! -name hyprland.lua ! -name bindings.lua | sort | head -1); echo mine > "$HOME/$one"
+  assert_eq "$(conflicts)" "$one" "killed again (${second%% *}): the user's own file in such a place is"
+  "$T" --login </dev/null >/dev/null 2>&1; assert_eq "$(tsv | wc -l):$(conflicts)" "9:$one" "killed again (${second%% *}): the next login records the rest"
+  assert_eq "$(find "$HOME/.local/state/tinkero" -maxdepth 1 -name 'pending*' | wc -l)" 0 "killed again (${second%% *}): nothing is left pending"
+  "$T" --remove >/dev/null 2>&1; assert_eq "$(untouched):$(cat "$HOME/$one")" "1:mine" "killed again (${second%% *}): --remove takes Tinkero's files and leaves the user's"
+done
+newhome 2q; killed 5 --login; killed 1 --session; killed 1 --session; "$T" --remove >/dev/null 2>&1; assert_eq "$(untouched)" 0 "killed three times: --remove right after leaves no file"
+# Two runs at once: one that saves leaves the note of one that is still going, and clears up after a dead one.
+newhome 2s; st=$HOME/.local/state/tinkero; mkdir -p "$st"; sleep 600 & live=$!; sleep 0 & dead=$!; wait "$dead"
+for p in $live $dead; do printf '.config/hypr/bindings.lua\tnone\t45.0-1\n' > "$st/pending.$p.aaaaaa.tsv"; done
+"$T" --login </dev/null >/dev/null 2>&1; assert_eq "$(basename -a "$st"/pending*)" "pending.$live.aaaaaa.tsv" "two runs: the note of the one that is still going stays, a dead one's goes"
+kill "$live"; wait "$live" 2>/dev/null || true
+# The record cannot be saved, twice: the first run wrote every file, the second one a default that came since.
+cat > "$d/killer/mv" <<'S'
+#!/bin/bash
+[[ ${*: -1} != */seeded.tsv ]] || exit 1
+exec /usr/bin/mv "$@"
+S
+newhome 2r; PATH=$d/killer:$PATH "$T" --login </dev/null >/dev/null 2>&1; rc=$?
+mkdir -p "$OMARCHY_PATH/config/new"; echo new > "$OMARCHY_PATH/config/new/one.conf"
+PATH=$d/killer:$PATH "$T" --login </dev/null >/dev/null 2>&1; assert_eq "$rc:$?:$(conflicts)" "1:1:" "the record not saved, twice: no file is taken for the user's"
+"$T" --login </dev/null >/dev/null 2>&1; assert_eq "$(tsv | wc -l):$(conflicts)" "11:" "the record not saved, twice: the next run records them all"
+rm -r "$OMARCHY_PATH/config/new"
+
 # 4e. The help names every mode.
 for m in --yes --plan --login --session '--reset PATH' '--reset dconf' --reset-all --remove; do assert_contains "$("$T" --help)" "$m" "help: $m"; done
 if grep -q 'Per file\|never overwrite' <<<"$("$T" --help)"; then not_ok "help: and nothing of the notes below"; else ok "help: and nothing of the notes below"; fi

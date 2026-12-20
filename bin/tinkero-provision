@@ -13,7 +13,7 @@
 #
 # Per file, never overwrite. Every file written is recorded in $XDG_STATE_HOME/tinkero/seeded.tsv
 # (path, sha256, release, state), and a later run decides per file with seed_decide below. What a run
-# is about to write is in pending.tsv first, so that one killed halfway still knows its own files.
+# is about to write is in a pending.*.tsv of its own first, so that one killed halfway still knows its files.
 set -euo pipefail
 
 OMARCHY_PATH=${OMARCHY_PATH:-/usr/share/omarchy}
@@ -26,11 +26,10 @@ config_home=${XDG_CONFIG_HOME:-$HOME/.config}
 state_home=${XDG_STATE_HOME:-$HOME/.local/state}
 state=$state_home/tinkero
 seeded=$state/seeded.tsv
-pending=$state/pending.tsv
 log=$state/provision.log
 bashrc_tag='# tinkero-provision'
 bashrc_line="[[ \${XDG_SESSION_DESKTOP:-} == Hyprland && -r /usr/share/omarchy/default/bash/rc ]] && source /usr/share/omarchy/default/bash/rc  $bashrc_tag"
-RELEASE=""; IN_SESSION=0; REPLACED=""; FAILED=(); SCRATCH=()
+RELEASE=""; IN_SESSION=0; REPLACED=""; FAILED=(); SCRATCH=(); NOTES=()
 declare -A SRC ROW_HASH ROW_REL ROW_STATE DECISION
 trap 'rm -rf "${SCRATCH[@]}"' EXIT
 
@@ -122,21 +121,36 @@ load_rows() {
   done < "$seeded"
   load_pending
 }
-# load_pending: after a run that was killed. A file that holds what that run was writing is Tinkero's;
-# any other is what it was before, or the user's.
+# load_pending: after runs that were killed. A file that holds what one of them was writing is Tinkero's;
+# any other is what it was before, or the user's. Their notes stay until a run has saved its record.
 load_pending() {
-  local p h r
-  [[ -f $pending ]] || return 0
-  while IFS=$'\t' read -r p h r; do
-    if [[ -n $p && -n $r && $(hash_of "$(abs_of "$p")") == "$h" ]]; then ROW_HASH[$p]=$h; ROW_REL[$p]=$r; ROW_STATE[$p]=seeded; fi
-  done < "$pending"
+  local p h r f
+  NOTES=()
+  for f in "$state"/pending.*.tsv; do
+    [[ -f $f ]] || continue
+    NOTES+=("$f")
+    while IFS=$'\t' read -r p h r; do
+      if [[ -n $p && -n $r && $(hash_of "$(abs_of "$p")") == "$h" ]]; then ROW_HASH[$p]=$h; ROW_REL[$p]=$r; ROW_STATE[$p]=seeded; fi
+    done < "$f"
+  done
 }
-# note_pending TARGET...: these are about to be written. On the disk before the first of them is.
+# note_pending TARGET...: these are about to be written. On the disk before the first of them is. The
+# name holds this run's process, so that no run writes over another's note.
 note_pending() {
-  local t
+  local t f
   mkdir -p "$state"
-  for t in "$@"; do printf '%s\t%s\t%s\n' "$(rel_of "$t")" "$(sha "${SRC[$t]}")" "$RELEASE"; done > "$pending.tmp" &&
-    { sync -- "$pending.tmp" 2>/dev/null || true; } && mv "$pending.tmp" "$pending"
+  f=$(mktemp "$state/pending.$$.XXXXXX.tsv") || return 1
+  NOTES+=("$f")
+  for t in "$@"; do printf '%s\t%s\t%s\n' "$(rel_of "$t")" "$(sha "${SRC[$t]}")" "$RELEASE"; done > "$f" || return 1
+  sync -- "$f" 2>/dev/null || true
+}
+# drop_notes: the record holds what they say. One of a run that is still going stays: it may be killed yet.
+drop_notes() {
+  local f pid
+  for f in "${NOTES[@]}"; do
+    pid=${f##*/pending.}; pid=${pid%%.*}
+    if [[ $pid == "$$" ]] || ! kill -0 "$pid" 2>/dev/null; then rm -f -- "$f"; fi
+  done
 }
 save_rows() {
   local p
@@ -146,7 +160,7 @@ save_rows() {
     for p in "${!ROW_HASH[@]}"; do
       printf '%s\t%s\t%s\t%s\n' "$p" "${ROW_HASH[$p]}" "${ROW_REL[$p]}" "${ROW_STATE[$p]}"
     done | LC_ALL=C sort
-  } > "$seeded.tmp" && { sync -- "$seeded.tmp" 2>/dev/null || true; } && mv "$seeded.tmp" "$seeded" && rm -f -- "$pending"
+  } > "$seeded.tmp" && { sync -- "$seeded.tmp" 2>/dev/null || true; } && mv "$seeded.tmp" "$seeded" && drop_notes
 }
 set_row() { ROW_HASH[$1]=$2; ROW_REL[$1]=$RELEASE; ROW_STATE[$1]=$3; }
 # shellcheck disable=SC2016  # bash expands the subscript itself; single quotes keep spaces and globs in the key intact
@@ -259,7 +273,7 @@ write_file() {   # SRC TGT
 apply_plan() {
   local t rel writes=()
   for t in "${!DECISION[@]}"; do case ${DECISION[$t]} in seed | update | replace) writes+=("$t") ;; esac; done
-  if ((${#writes[@]})); then note_pending "${writes[@]}" || die "cannot write $pending"; fi
+  if ((${#writes[@]})); then note_pending "${writes[@]}" || die "cannot write to $state"; fi
   for t in "${!DECISION[@]}"; do
     rel=$(rel_of "$t")
     if [[ ${DECISION[$t]} == replace ]]; then
@@ -681,7 +695,7 @@ login_mode() {
 do_reset() {   # REL...
   local rel t src bak writes=()
   for rel in "$@"; do t=$(abs_of "$rel"); if [[ -n ${SRC[$t]:-} ]]; then writes+=("$t"); fi; done
-  if ((${#writes[@]})); then note_pending "${writes[@]}" || die "cannot write $pending"; fi
+  if ((${#writes[@]})); then note_pending "${writes[@]}" || die "cannot write to $state"; fi
   for rel in "$@"; do
     t=$(abs_of "$rel"); src=${SRC[$t]:-}
     [[ -n $src ]] || die "not a packaged default: $rel (tinkero-provision --plan lists them)"
