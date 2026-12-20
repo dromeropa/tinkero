@@ -124,7 +124,7 @@ The agents panel in the bar shows how much of your plans is used. For every agen
 | Agent | Who is asked | What is sent besides the sign-in |
 |---|---|---|
 | Claude Code | Anthropic, `api.anthropic.com` | Nothing |
-| Codex | OpenAI, `chatgpt.com`, by Codex's own program, which the panel starts for a moment | What Codex sends when it starts: it may renew the sign-in and fetch its list of plugins |
+| Codex | OpenAI, by Codex's own program, which the panel starts for a moment and which chooses the address | What Codex sends when it starts: it may renew the sign-in and fetch its list of plugins |
 | Grok Build | xAI, `cli-chat-proxy.grok.com` | Nothing |
 | Cursor | Cursor, `api2.cursor.sh` | The last seven days, as dates, because the token counts come from there too |
 | Copilot | GitHub, `api.github.com`, once there is a `~/.copilot` | Nothing. The sign-in is the one of the `gh` command, or a token in `COPILOT_QUOTA_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN` |
@@ -133,7 +133,7 @@ The agents panel in the bar shows how much of your plans is used. For every agen
 | opencode, for its Go plan | OpenCode, `opencode.ai` | The id of your workspace, if you signed in to the OpenCode Console. The key is opencode's, Pi's or omp's, or the one in `OPENCODE_API_KEY` or `OPENCODE_GO_API_KEY` |
 | Qwen Code | Nobody | |
 
-For an agent without a sign-in nothing is asked. A sign-in goes only to the address in its row, also when the answer points elsewhere. To count tokens the panel also reads the sessions these agents, Pi and omp keep on this computer, and those counts stay here.
+For an agent without a sign-in nothing is asked. What the panel asks by itself goes only to the address in its row, with the sign-in, also when the answer points elsewhere. Codex's program, `agy` and omp, which the panel starts for this, also contact their own sign-in and plugin servers, which are not listed here. To count tokens the panel also reads the sessions these agents, Pi and omp keep on this computer, and those counts stay here.
 
 It asks at login, every 15 minutes, and when you open the panel. With several accounts of one agent it asks every 3 minutes while the one in use is nearly used up. A provider that cannot be reached is asked again after half a minute. In a terminal in the Tinkero session:
 
