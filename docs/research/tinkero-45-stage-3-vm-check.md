@@ -87,6 +87,31 @@ What differs in the home folder is on the README's list "What Tinkero shares wit
 | Removal | F | Pass, by the README's steps: every user ran `--remove`, then dnf took away 107 packages. GNOME is as before the installation, the login screen offers GNOME and GNOME Classic, `/etc` holds nothing of Tinkero and its repository. What stays in the home folder is what the command and the README say, and empty folders |
 | SELinux: `ausearch -m AVC -ts boot` | all | Nothing, in every boot it was asked in |
 
+## The published packages
+
+On 2026-12-20 the packages were built in the COPR `dromero/tinkero`, for `fedora-45-x86_64` only, from commit `1024e7b`, which is tagged `v45.0`. Apart from `docs/` that commit is the same source as build F.
+
+| Package | Build |
+|---|---|
+| `gpu-screen-recorder` 5.14.1-2 | 11565677 |
+| `omarchy-screensaver` 1.3.1-1 | 11565680 |
+| `tinkero` 45.0-1 | 11565686 |
+
+Then Tinkero was installed once more as a stranger would, in the same VM from its clean state, with no repository of our own in it and `TINKERO_REPO_URL` not set. This was a short round; the tables above were not repeated.
+
+| Check | Result |
+|---|---|
+| The README's install command, word for word, typed in GNOME's terminal, every question answered by hand, with yes | Pass, 107 packages. dnf names the COPR as the source of `tinkero` and 21 others, and rpm shows the signature of the COPR's key (`61882ff71c79e3bd`) on the three packages above |
+| First login, Tinkero chosen with the gear | Pass: complete, 40 files set up, no configuration error, no failed unit |
+| The lock | Pass: a wrong password is refused and counted, the right one opens and clears the count |
+| Change the theme with `Super` + `Ctrl` + `T` | Pass |
+| Claude Code from Install > AI > CLI | Pass: 2.1.353 installed and starts (`--version`). Nobody signed in |
+| Log out in the menu, then GNOME, compared with the record from before the installation | Pass: only what the README names, and what GNOME and dnf write themselves |
+| Removal by the README's steps | GNOME and the login screen are as before, and 107 packages are gone. One file that stays is not named, see below |
+| `ausearch -m AVC -ts boot`, before the removal, after it and after a restart | Nothing |
+
+**Not in the README or in what `--remove` prints:** after an agent was installed, `~/.config/mise/config.toml` stays too. It is mise's own list of what it installed (here `claude = "latest"`) and does nothing without mise. The README also says that the commands of agents are in `~/.local/bin`; Claude Code's was in `~/.local/share/mise/shims` and `~/.local/state/omarchy/agent-accounts/bin`, and there was no `~/.local/bin`. The earlier rounds with Claude Code left the same file, and this document did not say so.
+
 ## What was found and fixed
 
 | What a person would have seen | Fix |

@@ -9,8 +9,9 @@ and each stage has its own plan under `docs/superpowers/plans/`.
 
 - Tinkero 4.0.4, for Fedora 44, is finished and no longer built. Its plans (phases 1 to 3), and the
   guides that describe its build, are history.
-- Tinkero 45: stage 0 (spike), stage 1 (packages) and stage 2 (the desktop) are done. Stage 3
-  (provisioning, GNOME protection, `install.sh`, publishing) comes next.
+- Tinkero 45: stage 0 (spike), stage 1 (packages), stage 2 (the desktop) and stage 3 (provisioning,
+  GNOME protection, `install.sh`, publishing) are done. 45.0 is in the COPR since 2026-12-20, tagged
+  `v45.0`. Stage 4 (agents, accounts, console) comes next.
 
 ## The loop
 
