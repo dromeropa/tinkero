@@ -173,3 +173,6 @@ This task triggers `copr-build` for `tinkero`, Fedora 45 only, and for another p
 - Task 2: signing in again for Codex and Grok goes through a folder of its own, as it did for Claude. The real Codex deletes the old sign-in before the new one is there, so a cancelled one lost the account.
 - Task 2: adding somebody who is there already renews that account's sign-in, and still says that no account was added. It replaces nothing when only the account number is the same (a colleague in one ChatGPT workspace, another Claude organization).
 - Task 2: a command that was killed leaves what only the next check, at most 15 minutes later, can finish or clean up: half-made sign-ins, drafts, and folders of removed accounts.
+- Task 3: one variable, `OMARCHY_AGENT_USAGE_TEST_URL`, points all readers at a test address, not one each, and only at a loopback address written as a number. The three older variables and one option that took any https address are gone, since they could send a token anywhere.
+- Task 3: when a reader itself breaks, `omarchy-agent-usage-update` keeps its last numbers and marks them old. Before, they went on looking fresh.
+- Task 3: in the VM a small server on its own loopback stands for the providers, and the firewall drops everything else, so that the panel is seen with what the readers really write.
