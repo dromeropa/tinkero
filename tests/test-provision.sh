@@ -416,7 +416,7 @@ mkdir -p "$HOME"/.local/state/omarchy/{clipboard-images,notifications,agents/acc
 echo '[]' > "$HOME/.local/state/omarchy/clipboard-history.json"; echo '[]' > "$HOME/.local/state/omarchy/notifications/history.json"; echo k > "$HOME/.local/state/omarchy/agents/accounts/claude/two/.credentials.json"
 for f in plugins/alice.counter/a.qml backgrounds/nord/a.png themes/mine/colors.toml defaults/agent; do echo x > "$HOME/.config/omarchy/$f"; done
 echo old > "$HOME/.config/hypr/hyprland.lua.bak.1797720566"
-mkdir -p "$HOME/.local/state/Omarchy/omasnap/recent" "$HOME/.local/state/omarchy/current/theme" "$HOME/.config/btop/themes"; echo png > "$HOME/.local/state/Omarchy/omasnap/recent/1.png"; echo x > "$HOME/.local/state/omarchy/current/theme/btop.theme"
+mkdir -p "$HOME/.local/state/omarchy/current/theme" "$HOME/.config/btop/themes"; echo x > "$HOME/.local/state/omarchy/current/theme/btop.theme"
 echo "-- $HOME/.local/state/omarchy/current/theme" >> "$HOME/.config/hypr/hyprland.lua"; ln -sfn "$HOME/.local/state/omarchy/current/theme/btop.theme" "$HOME/.config/btop/themes/current.theme"
 out=$("$T" --remove 2>&1)
 said=$(grep -F 'kept (yours to delete): .local/state/omarchy, with' <<<"$out")
@@ -424,7 +424,7 @@ for w in "what you copied" "notifications" "sign-ins of the agent accounts you a
 if grep -q "token counts" <<<"$said"; then not_ok "remove: what is not there is not named"; else ok "remove: what is not there is not named"; fi
 said=$(grep -F 'kept (yours to delete): .config/omarchy, with' <<<"$out")
 for w in plugins wallpapers themes "default agent"; do assert_contains "$said" "$w" "remove: the settings folder: $w"; done
-assert_contains "$out" "kept (yours to delete): .local/state/Omarchy, with copies of your last screenshots" "remove: the screenshot program's copies are named"
+assert_contains "$out" "not looked at: the copies Omasnap keeps of your last screenshots; 'Remove' in Tinkero's README says where" "remove: the screenshot program's copies are mentioned"
 assert_no_path "$HOME/.config/btop/themes/current.theme" "remove: btop's link goes, also when a kept file names the theme"; assert_contains "$out" "the theme that a file above still names" "remove: which it does"
 assert_contains "$out" "kept (a backup, yours to delete): .config/hypr/hyprland.lua.bak.1797720566" "remove: a backup from a reset is named"
 assert_file "$HOME/.local/state/omarchy/clipboard-history.json" "remove: the data itself stays"; assert_file "$HOME/.config/omarchy/plugins/alice.counter/a.qml" "remove: and the plugins"

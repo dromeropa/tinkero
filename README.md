@@ -74,7 +74,7 @@ Log into GNOME first. Then, in this order:
 What stays in a home folder is yours to delete, and the command lists it:
 
 - **`~/.local/state/omarchy`, which holds private data:** what you copied (the last 500 entries, with pictures), the notifications you got, the sign-ins of agent accounts you added in Tinkero, and the token counts of your agents.
-- **`~/.local/state/Omarchy`,** with a capital O: copies of your last screenshots.
+- **`~/.local/state/Omarchy`,** with a capital O: copies of your last screenshots, which Omasnap keeps. The command does not look there, and says so.
 - **`~/.config/omarchy`:** plugins, wallpapers, themes and hooks you added, and your choices, such as the default agent.
 - Settings files you changed, and backups of them with `.bak.` and a number in their names.
 - `~/Work`, and the commands in `~/.local/bin` of agents and tools that mise installed.

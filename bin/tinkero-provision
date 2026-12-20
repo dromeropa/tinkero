@@ -592,7 +592,7 @@ do_remove() {
   say_data "$config_home/omarchy" \
     plugins "plugins" backgrounds "wallpapers" themes "themes" hooks "hooks" \
     defaults "your choices, such as the default agent"
-  say_data "$state_home/Omarchy" omasnap "copies of your last screenshots"
+  say "not looked at: the copies Omasnap keeps of your last screenshots; 'Remove' in Tinkero's README says where they are"
   # What could not be taken back keeps its notes.
   find "$state" -mindepth 1 -maxdepth 1 ! -name lists ! -name herdr-integrations ! -name "${keep_note:-lists}" -exec rm -rf -- {} + 2>/dev/null || true
   rmdir -- "$state/lists" 2>/dev/null || true
