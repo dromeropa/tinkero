@@ -254,7 +254,7 @@ done <<<"$agents"
 cat > "$d/window.py" <<'S'
 # window.py SECONDS COMMAND...: runs it on a terminal; after SECONDS presses a key. Prints whether it
 # was still open then, and what it showed.
-import os, pty, select, sys, time
+import os, pty, select, signal, sys, time
 pid, tty = pty.fork()
 if pid == 0:
     os.execvp(sys.argv[2], sys.argv[2:])
@@ -266,11 +266,25 @@ while (left := end - time.monotonic()) > 0:
         except OSError:
             open_ = False
             break
-print("open" if open_ else "closed", raw.decode(errors="replace"))
-if open_:
-    os.write(tty, b"q")
-os.waitpid(pid, 0)
+# A key that comes before the window waits for one is thrown away, so it is pressed again until the
+# window closes; one still open after 10 seconds is killed, and said to be stuck.
+end = time.monotonic() + 10
+while not os.waitpid(pid, os.WNOHANG)[0]:
+    if time.monotonic() > end:
+        os.killpg(pid, signal.SIGKILL)
+        os.waitpid(pid, 0)
+        open_ = "stuck"
+        break
+    if open_:
+        try:
+            os.write(tty, b"q")
+        except OSError:
+            pass
+    time.sleep(0.3)
+print({True: "open", False: "closed"}.get(open_, open_), raw.decode(errors="replace"))
 S
+out=$(timeout 30 python3 "$d/window.py" 1 sleep 300); rc=$?
+assert_eq "$rc:${out%% *}" "0:stuck" "window.py: a window that never closes is killed in time, and said to be stuck"
 newhome; stub_agent crush 3
 out=$(python3 "$d/window.py" 2 omarchy-agent --agent crush)
 assert_contains "$out" "open " "broken: its window stays open"
@@ -281,6 +295,15 @@ for code in 0 130 143 129; do
   assert_contains "$out" "closed " "ended with $code: the window closes"
   if grep -q 'mise up' <<<"$out"; then not_ok "ended with $code: no word of it" "$out"; else ok "ended with $code: no word of it"; fi
 done
+# crush run answers a prompt and ends: its window stays until a key, or the answer goes with it
+for code in 0 1; do
+  stub_agent crush $code; out=$(python3 "$d/window.py" 3 omarchy-agent --agent crush --prompt "$dashed")
+  assert_contains "$out" "open " "crush with a prompt, ended with $code: its window stays with the answer"
+done
+stub_agent crush 130; out=$(python3 "$d/window.py" 3 omarchy-agent --agent crush --prompt "$dashed")
+assert_contains "$out" "closed " "crush with a prompt, stopped with Ctrl-C: the window closes"
+stub_agent crush 0; out=$(python3 "$d/window.py" 3 omarchy-agent --inline --agent crush --prompt "$dashed")
+assert_contains "$out" "closed " "crush with a prompt, in this terminal: the answer is there already"
 stub_agent crush 3 5.2; out=$(python3 "$d/window.py" 9 omarchy-agent --agent crush)
 assert_contains "$out" "closed " "an error after five seconds is the agent's own business: the window closes"
 printf '#!/bin/bash\nexit 1\n' > "$HOME/.local/share/mise/shims/crush"
@@ -291,6 +314,99 @@ cp "$d/launch-tui.plain" "$d/bin/omarchy-launch-tui"
 for agent in claude muse; do stub_agent "$agent"; assert_contains "$(ran omarchy-agent --inline --agent "$agent" --prompt "update all")" "<--><update all>" "$agent: a longer prompt stays as it is"; done
 # a variable called prompt in the environment is nobody's prompt
 stub_agent crush; assert_eq "$(prompt=stray ran omarchy-agent --inline --agent crush)" "<crush><--yolo> piped:" "a prompt comes from --prompt only"
+
+# --- the other ways to an agent: each ends in the right agent, with the whole text
+cp "$d/launch-tui.runs" "$d/bin/omarchy-launch-tui"
+# shellcheck disable=SC2016  # the stubs read their variables when they run
+for s in systemctl nm-online omarchy-notification-wait logger; do printf '#!/bin/bash\necho "%s $*" >> "$LOG"\n' "$s" > "$d/bin/$s"; done
+# shellcheck disable=SC2016  # the stubs read their variables when they run
+printf '#!/bin/bash\n{ printf "wl-copy:"; cat; echo; } >> "$LOG"\n' > "$d/bin/wl-copy"
+chmod +x "$d/bin"/*
+default() { mkdir -p "$HOME/.config/omarchy/defaults"; echo "$1" > "$HOME/.config/omarchy/defaults/agent"; }
+# what the stub of Codex writes down when it is started so (with nothing on its input)
+codex_got() { printf '<codex><--approve-for-me>%s<--><%s> piped:' "${2:-}" "$1"; }
+newhome; default codex; stub_agent codex; stub_agent claude
+# omarchy agent prompt, as typed
+assert_eq "$(ran omarchy agent prompt "$dashed")" "$(codex_got "$dashed")" "agent prompt: the default agent gets the whole text"
+assert_eq "$(ran omarchy agent prompt --inline "$dashed")" "$(codex_got "$dashed")" "agent prompt --inline: the same, in this terminal"
+assert_eq "$(ran omarchy agent prompt fix "the 'bug'")" "$(codex_got "fix the 'bug'")" "agent prompt: words without quotes around them are one text"
+# Make something: the panel's tiles, and the make icons of a line, which name its agent
+for kind in theme plugin; do
+  text=$(sed -n "s/^$kind) prompt=\"\(.*\)\" ;;\$/\1/p" "$R/omarchy-agent-make")
+  assert_eq "$(ran omarchy-agent-make "$kind")" "$(codex_got "$text")" "make $kind: the default agent gets the task"
+  assert_eq "$(ran omarchy-agent-make --agent claude "$kind")" "<claude><--permission-mode><auto><--><$text> piped:" "make $kind: a line's agent gets it from its icon"
+done
+newhome; stub_agent codex; : > "$RAN"; omarchy-agent-make theme </dev/null >/dev/null 2>&1
+assert_eq "$(cat "$RAN")" "" "make, with no agent chosen: nothing starts"
+assert_contains "$(cat "$LOG")" "wl-copy:Make me a new Tinkero theme." "make, with no agent chosen: the task waits on the clipboard"
+assert_contains "$(cat "$LOG")" "omarchy-shell omarchy.agents open" "make, with no agent chosen: and the agents panel opens"
+# the crash notice: what systemd-coredump wrote, through the watcher's notice, to the agent
+newhome; default codex; stub_agent codex
+cat > "$d/bin/omarchy-notification-send" <<'S'
+#!/bin/bash
+while (($#)) && [[ $1 != --exec ]]; do shift; done; shift
+printf '%s\0' "$@" > "$NOTICE"
+S
+# shellcheck disable=SC2016  # the stubs read their variables when they run
+printf '#!/bin/bash\nprintf "%%s\\n" "$JOURNAL"\n' > "$d/bin/journalctl"; chmod +x "$d/bin/omarchy-notification-send" "$d/bin/journalctl"
+export NOTICE=$d/notice JOURNAL; : > "$NOTICE"
+JOURNAL=$(jq -cn --arg uid "$(id -u)" '{MESSAGE_ID: "fc2e22bc6ee647b6b90729ab34a250b1", _UID: $uid, COREDUMP_COMM: "x", COREDUMP_PID: "4242", COREDUMP_EXE: "/opt/a b/--dry \"run\" it'"'"'s", COREDUMP_SIGNAL_NAME: "SIGSEGV"}')
+timeout 20 omarchy-crash-watch </dev/null >/dev/null 2>&1
+mapfile -d '' -t notice < "$NOTICE"
+assert_eq "${notice[*]:0:2}" "omarchy-agent-crash 4242" "crash: the notice offers the diagnosis"
+got=$(ran "${notice[@]}")
+assert_contains "$got" "<codex><--approve-for-me><--><A process crashed" "crash: the default agent gets it"
+assert_contains "$got" $'process:  --dry "run" it\'s' "crash: with the program's name as it is"
+assert_contains "$got" $'binary:   /opt/a b/--dry "run" it\'s' "crash: and its path"
+# shellcheck disable=SC2016  # the stubs read their variables when they run
+printf '#!/bin/bash\necho "omarchy-notification-send $*" >> "$LOG"\n' > "$d/bin/omarchy-notification-send"; rm "$d/bin/journalctl"
+# resuming a session after a restart: armed without a unit, started by the Tinkero session itself
+export OMARCHY_BOOT_ID_FILE=$d/boot_id; echo boot-a > "$OMARCHY_BOOT_ID_FILE"
+newhome; default codex; stub_agent codex; mkdir -p "$HOME/a dir"
+out=$(cd "$HOME/a dir" && omarchy-agent-resume set --continue --prompt "$dashed" 2>&1); rc=$?
+assert_eq "$rc" 0 "resume: is armed"; assert_contains "$out" "(continue latest)" "resume: and says what"
+assert_eq "$(find "$HOME" -path '*systemd*' | wc -l):$(grep -c systemctl "$LOG")" "0:0" "resume: no unit is written or enabled"
+assert_eq "$(ran omarchy-agent-resume login):$(omarchy-agent-resume --active; echo $?)" ":0" "resume: a login of the same boot opens nothing and leaves it armed"
+echo boot-b > "$OMARCHY_BOOT_ID_FILE"
+assert_eq "$(ran omarchy-agent-resume login)" "$(codex_got "$dashed" "<resume><--last>")" "resume: the first login of the next boot opens the agent with the whole text"
+assert_eq "$(omarchy-agent-resume --active; echo $?):$(ran omarchy-agent-resume login)" "1:" "resume: once"
+# it keeps 12 hours: a resume armed earlier is dropped with one line in the journal, and opens nothing
+newhome; default codex; stub_agent codex; echo boot-a > "$OMARCHY_BOOT_ID_FILE"; (cd "$HOME" && omarchy-agent-resume set --prompt hello >/dev/null 2>&1)
+f=$HOME/.local/state/omarchy/agent-resume.json
+jq '.armed_epoch -= 43260' "$f" > "$f.x" && mv "$f.x" "$f"; echo boot-b > "$OMARCHY_BOOT_ID_FILE"
+assert_eq "$(ran omarchy-agent-resume login):$(omarchy-agent-resume --active; echo $?)" ":1" "resume, armed over 12 hours ago: nothing opens, and it is dropped"
+assert_eq "$(grep -c '^logger ' "$LOG")" 1 "resume, armed over 12 hours ago: one line in the journal"
+assert_contains "$(cat "$LOG")" "older than 12 hours" "resume, armed over 12 hours ago: the line says why"
+newhome; default codex; stub_agent codex; echo boot-a > "$OMARCHY_BOOT_ID_FILE"; (cd "$HOME" && omarchy-agent-resume set --prompt hello >/dev/null 2>&1)
+jq '.armed_epoch -= 43140' "$f" > "$f.x" && mv "$f.x" "$f"; echo boot-b > "$OMARCHY_BOOT_ID_FILE"
+assert_eq "$(ran omarchy-agent-resume login)" "$(codex_got hello)" "resume, armed under 12 hours ago: it opens"
+# a state that cannot be read is cleared, not kept
+for junk in 'not json' '{"agent":"codex"}' '{"agent":"codex","armed_epoch":"soon","boot_id":"x"}' '[]'; do
+  newhome; default codex; stub_agent codex; mkdir -p "${f%/*}"; printf '%s\n' "$junk" > "$f"
+  assert_eq "$(ran omarchy-agent-resume login):$([[ -e $f ]] && echo kept)" ":" "resume, a state of '$junk': nothing opens, and it is cleared"
+  assert_eq "$(grep -c '^logger ' "$LOG")" 1 "resume, a state of '$junk': one line in the journal"
+done
+autostart=$ROOT/desktop/default/hypr/autostart.lua
+assert_contains "$(sed -n '/hyprland.start/,/^end)/p' "$autostart")" 'hl.exec_cmd("omarchy-agent-resume login")' "resume: the session's own start does it"
+assert_eq "$(grep -rl 'omarchy-agent-resume' "$ROOT/desktop/default" "$ROOT/desktop/config" "$ROOT/systemd" "$ROOT/session" "$ROOT/provision" "$ROOT/distro" | grep -v '/skills/' | sed "s|$ROOT/||")" "desktop/default/hypr/autostart.lua" "resume: and nothing else, so nothing of it runs under GNOME"
+assert_eq "$(grep -rl '\[Install\]' "$ROOT/desktop/bin" "$ROOT/bin")" "" "resume: no command of ours writes a unit with [Install]"
+# an old enabled unit, armed or not, is taken away for this user, and only the session's start resumes
+for how in login run off set; do
+  newhome; default codex; stub_agent codex; echo boot-a > "$OMARCHY_BOOT_ID_FILE"; (cd "$HOME" && omarchy-agent-resume set --prompt hello >/dev/null 2>&1); echo boot-b > "$OMARCHY_BOOT_ID_FILE"
+  u=$HOME/.config/systemd/user; mkdir -p "$u/graphical-session.target.wants"; : > "$LOG"
+  printf '[Unit]\nDescription=old\n[Service]\nExecStart=/bin/true\n[Install]\nWantedBy=graphical-session.target\n' > "$u/omarchy-agent-resume.service"
+  ln -s ../omarchy-agent-resume.service "$u/graphical-session.target.wants/omarchy-agent-resume.service"
+  case $how in set) args=(set --prompt again) ;; *) args=("$how") ;; esac
+  got=$(ran omarchy-agent-resume "${args[@]}")
+  assert_eq "$(find "$u" -mindepth 1 ! -type d | wc -l)" 0 "resume, an old unit: '$how' takes it away"
+  assert_contains "$(cat "$LOG")" "systemctl --user daemon-reload" "resume, an old unit: '$how' tells systemd"
+  case $how in
+    login) assert_eq "$got" "$(codex_got hello)" "resume, an old unit: the session's start still resumes" ;;
+    run) assert_eq "$got:$(omarchy-agent-resume --active; echo $?)" ":0" "resume, an old unit: started by it, nothing opens, and the session's start resumes later" ;;
+    *) assert_eq "$got" "" "resume, an old unit: '$how' opens nothing" ;;
+  esac
+done
+cp "$d/launch-tui.plain" "$d/bin/omarchy-launch-tui"
 
 # build/check-agents: what it makes of an agent, with stubs in the place of mise and the agents
 export CHECK_AGENTS_ROOT=$d/ctr CHECK_AGENTS_SECONDS=3; mkdir -p "$d/ctr/run"

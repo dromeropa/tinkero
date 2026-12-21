@@ -228,6 +228,52 @@ PATH=$d/killer:$PATH "$T" --login </dev/null >/dev/null 2>&1; assert_eq "$rc:$?:
 "$T" --login </dev/null >/dev/null 2>&1; assert_eq "$(tsv | wc -l):$(conflicts)" "11:" "the record not saved, twice: the next run records them all"
 rm -r "$OMARCHY_PATH/config/new"
 
+# 4f. One run at a time. Two that overlapped (one by hand during a login) could lose records, and
+# leave a seeded.tsv that stopped every later run. A run in its theme step waits there while the file
+# WAIT_THEME names is there; HOLD_THEME leaves a program of the step's running in the same way.
+# Every wait has a deadline, and a process nobody reaps (PID 1 of a container) counts as gone.
+gone() { for _ in {1..100}; do [[ $(ps -o stat= -p "$1" 2>/dev/null) == [^Z]* ]] || return 0; sleep 0.1; done; return 1; }
+appear() { for _ in {1..100}; do [[ -s $1 ]] && return 0; sleep 0.1; done; return 1; }
+ms() { echo $(((${EPOCHREALTIME/[.,]/} - ${1/[.,]/}) / 1000)); }
+w=$d/wait h=$d/hold
+newhome 2t; WAIT_THEME=$w "$T" --yes </dev/null >"$d/first" 2>&1 & first=$!
+appear "$w"; "$T" --yes </dev/null >"$d/second" 2>&1 & second=$!
+sleep 1; assert_eq "$(grep -c '^leaf theme' "$LOG")" 1 "one at a time: a second run waits for the first"
+assert_contains "$(cat "$d/second")" "waiting for another tinkero-provision" "one at a time: and says so"
+rm -f "$w"; gone "$first"; gone "$second"; wait "$first"; r1=$?; wait "$second"; r2=$?
+assert_eq "$r1:$r2:$(grep -o '^leaf [a-z-]*' "$LOG" | paste -sd' ')" "0:0:leaf theme leaf mise-work leaf theme leaf mise-work" "one at a time: and goes on when it is done"
+assert_eq "$(tsv | wc -l):$(conflicts)" "10:" "one at a time: no record is lost"
+# at login, no longer than the login's own limit, and never for good
+limit=$(sed -n 's/.*timeout -k [0-9]* \([0-9]*\) tinkero-provision --login.*/\1/p' "$ROOT/session/uwsm-env.d/20-tinkero")
+waits=$(TINKERO_PROVISION_SOURCED=1 bash -c 'source "$1"; echo "$login_wait"' bash "$T")
+if [[ -n $limit && -n $waits ]] && ((waits > 0 && waits + 20 <= limit)); then ok "one at a time: a login waits $waits s of its $limit, and has time left to provision"; else not_ok "one at a time: a login waits less than its own limit" "waits '$waits', limit '$limit'"; fi
+newhome 2u; WAIT_THEME=$w "$T" --yes </dev/null >/dev/null 2>&1 & first=$!; appear "$w"
+began=$EPOCHREALTIME; out=$(TINKERO_PROVISION_WAIT=1 "$T" --login </dev/null 2>&1); rc=$?; took=$(ms "$began")
+assert_eq "$rc:$((took < 4000))" "1:1" "one at a time: a login gives up when its time is over"
+assert_contains "$out" "gave up waiting for another tinkero-provision" "one at a time: and says so"
+rm -f "$w"; gone "$first"; wait "$first"
+# a session start that gives up still starts the session's units
+newhome 2x; "$T" --yes >/dev/null 2>&1; sed -i 's/^release=1/release=2/' "$TINKERO_SHARE/versions.lock"
+WAIT_THEME=$w "$T" --yes </dev/null >/dev/null 2>&1 & first=$!; appear "$w"; : > "$LOG"
+out=$(TINKERO_PROVISION_WAIT=1 "$T" --session </dev/null 2>&1); rc=$?
+assert_eq "$rc:$(grep -c '^leaf' "$LOG")" "1:0" "one at a time: a session start that gives up provisions nothing"
+assert_contains "$(cat "$LOG")" "systemctl --user start omarchy-keep.service" "one at a time: and still starts the session's units"
+rm -f "$w"; gone "$first"; wait "$first"; sed -i 's/^release=2/release=1/' "$TINKERO_SHARE/versions.lock"
+# the lock of a killed run does not count, nor does a program that a step left running
+newhome 2v; WAIT_THEME=$w "$T" --yes </dev/null >/dev/null 2>&1 & first=$!; appear "$w"
+kill -9 "$first"; gone "$first"; wait "$first" 2>/dev/null
+began=$EPOCHREALTIME; TINKERO_PROVISION_WAIT=5 "$T" --yes </dev/null >/dev/null 2>&1; rc=$?; took=$(ms "$began")
+assert_eq "$rc:$((took < 4000))" "0:1" "one at a time: the lock of a killed run does not count, though its step still runs"
+rm -f "$w"
+newhome 2w; HOLD_THEME=$h "$T" --yes </dev/null >/dev/null 2>&1; appear "$h"
+began=$EPOCHREALTIME; TINKERO_PROVISION_WAIT=5 "$T" --yes </dev/null >/dev/null 2>&1; rc=$?; took=$(ms "$began")
+assert_eq "$rc:$((took < 4000))" "0:1" "one at a time: a program that a step left running holds no lock"
+rm -f "$h"
+# what a killed run was writing: --remove takes it too
+newhome 2y; "$T" --yes >/dev/null 2>&1; echo half > "$HOME/.config/hypr/bindings.lua.tinkero-tmp"; mkdir -p "$HOME/.config/new"; echo half > "$HOME/.config/new/one.conf.tinkero-tmp"
+"$T" --remove >/dev/null 2>&1; rc=$?
+assert_eq "$rc:$(find "$HOME" -name '*.tinkero-tmp' | wc -l)" "0:0" "--remove: also takes what a killed run was writing"
+
 # 4e. The help names every mode.
 for m in --yes --plan --login --session '--reset PATH' '--reset dconf' --reset-all --remove; do assert_contains "$("$T" --help)" "$m" "help: $m"; done
 if grep -q 'Per file\|never overwrite' <<<"$("$T" --help)"; then not_ok "help: and nothing of the notes below"; else ok "help: and nothing of the notes below"; fi
@@ -307,8 +353,31 @@ assert_eq "$rc" 1 "refuses to run as root"
 newhome 5; "$T" --yes >/dev/null 2>&1
 echo 'broken line' >> "$HOME/.local/state/tinkero/seeded.tsv"
 out=$("$T" --plan 2>&1) && rc=0 || rc=$?
-assert_eq "$rc" 1 "a malformed seeded.tsv stops the run"
-assert_contains "$out" "seeded.tsv line 12" "and names the line"
+assert_eq "$rc:$(grep -c 'broken line' "$HOME/.local/state/tinkero/seeded.tsv")" "0:1" "an unreadable seeded.tsv: --plan goes on, and changes nothing"
+assert_contains "$out" "seeded.tsv: line 12 is not" "an unreadable seeded.tsv: the line is named"
+out=$("$T" --yes 2>&1) && rc=0 || rc=$?
+bad=$(find "$HOME/.local/state/tinkero" -name 'seeded.tsv.unreadable.*')
+assert_eq "$rc:$(grep -c 'broken line' "$bad" 2>/dev/null)" "0:1" "an unreadable seeded.tsv is set aside, and the run goes on"
+assert_contains "$out" "set aside as $(basename "$bad")" "an unreadable seeded.tsv: the message says where it is"
+assert_eq "$(tsv | wc -l):$(conflicts)" "10:" "an unreadable seeded.tsv: what could be read of it is kept"
+printf '\0\0\1\2 half a\tline' > "$HOME/.local/state/tinkero/seeded.tsv"
+out=$("$T" --yes 2>&1) && rc=0 || rc=$?
+assert_eq "$rc:$(find "$HOME/.local/state/tinkero" -name 'seeded.tsv.unreadable.*' | wc -l)" "0:2" "a seeded.tsv of nothing readable: set aside too"
+assert_eq "$("$T" --yes >/dev/null 2>&1; echo $?)" 0 "and every later run goes on"
+# a line that cannot be read may have been a file the user deleted: absent, it is not brought back
+newhome 5; "$T" --yes >/dev/null 2>&1
+rm "$HOME/.config/hypr/looknfeel.lua"; "$T" --yes >/dev/null 2>&1
+s=$HOME/.local/state/tinkero/seeded.tsv
+sed -i 's|^\(\.config/hypr/looknfeel\.lua\)\t.*|\1\tcut short|' "$s"
+rm "$HOME/.config/hypr/hyprland.lua"; sed -i 's|^\(\.config/hypr/hyprland\.lua\)\t\(.*\)\tseeded$|\1\t\2\tsee|' "$s"
+printf '../escape\tx\n/etc/abs\tx\n' >> "$s"
+"$T" --yes >/dev/null 2>&1
+assert_no_path "$HOME/.config/hypr/looknfeel.lua" "an unreadable line naming a file the user deleted: it is not seeded again"
+assert_no_path "$HOME/.config/hypr/hyprland.lua" "an unreadable line naming a seeded file now absent: not seeded either"
+assert_eq "$(row .config/hypr/looknfeel.lua | cut -f3):$(row .config/hypr/hyprland.lua | cut -f3)" "removed-by-user:removed-by-user" "an unreadable line: its file is recorded as removed by the user"
+assert_eq "$(tsv | grep -c 'escape\|/etc/abs')" 0 "an unreadable line: a path outside the home is not recorded"
+"$T" --reset .config/hypr/looknfeel.lua >/dev/null 2>&1
+assert_eq "$(cat "$HOME/.config/hypr/looknfeel.lua" 2>/dev/null)" "-- looknfeel v1" "an unreadable line: --reset brings the file back"
 
 # 8b. Robustness (review of plan 2E, Task 3)
 # (1) a write failure mid apply_plan does not abort the run or lose already-written rows

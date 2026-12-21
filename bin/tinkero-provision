@@ -29,7 +29,7 @@ seeded=$state/seeded.tsv
 log=$state/provision.log
 bashrc_tag='# tinkero-provision'
 bashrc_line="[[ \${XDG_SESSION_DESKTOP:-} == Hyprland && -r /usr/share/omarchy/default/bash/rc ]] && source /usr/share/omarchy/default/bash/rc  $bashrc_tag"
-RELEASE=""; IN_SESSION=0; REPLACED=""; FAILED=(); SCRATCH=(); NOTES=()
+RELEASE=""; IN_SESSION=0; REPLACED=""; FAILED=(); SCRATCH=(); NOTES=(); MODE=""
 declare -A SRC ROW_HASH ROW_REL ROW_STATE DECISION
 trap 'rm -rf "${SCRATCH[@]}"' EXIT
 
@@ -108,18 +108,40 @@ seed_decide() {
 }
 
 # --- seeded.tsv ------------------------------------------------------------------------------
+# load_rows: a record that cannot be read, wholly or in part, stops no run: it is set aside, and what
+# could be read of it is used (a line cut short or mixed with another, as a power cut can leave).
 load_rows() {
   ROW_HASH=(); ROW_REL=(); ROW_STATE=()
-  local n=0 p h r s
-  [[ -f $seeded ]] || { load_pending; return 0; }
-  while IFS=$'\t' read -r p h r s; do
-    n=$((n + 1))
-    [[ -z $p || $p == \#* ]] && continue
-    [[ -n $h && -n $r && -n $s ]] || die "$seeded line $n is not 'path<TAB>sha256<TAB>release<TAB>state'; fix or remove the file"
-    case $s in seeded|removed-by-user|orphaned) ;; *) die "$seeded line $n: unknown state '$s'" ;; esac
-    ROW_HASH[$p]=$h; ROW_REL[$p]=$r; ROW_STATE[$p]=$s
-  done < "$seeded"
+  local n=0 p h r s bad="" lost=()
+  if [[ -f $seeded && ! -r $seeded ]]; then bad="it cannot be read"
+  elif [[ -f $seeded ]]; then
+    while IFS=$'\t' read -r p h r s || [[ -n $p ]]; do
+      n=$((n + 1))
+      [[ -z $p || $p == \#* ]] && continue
+      case $s in
+        seeded|removed-by-user|orphaned) [[ -n $h && -n $r ]] && { ROW_HASH[$p]=$h; ROW_REL[$p]=$r; ROW_STATE[$p]=$s; continue; } ;;
+      esac
+      bad=${bad:-"line $n is not 'path<TAB>sha256<TAB>release<TAB>state'"}; lost+=("$p")
+    done < "$seeded"
+  fi
+  # The line may have said that the user deleted its file: one that is not there stays out.
+  for p in "${lost[@]}"; do
+    [[ -z ${ROW_STATE[$p]:-} && $p != /* && /$p/ != */../* && /$p/ != */./* && $p != *[[:cntrl:]]* ]] || continue
+    [[ -e $(abs_of "$p") || -L $(abs_of "$p") ]] && continue
+    ROW_HASH[$p]=unknown; ROW_REL[$p]=${RELEASE:-unknown}; ROW_STATE[$p]=removed-by-user
+  done
+  if [[ -n $bad ]]; then set_aside "$bad"; fi
   load_pending
+}
+# set_aside WHY: keep the unreadable record beside it, for whoever wants to look; the next save
+# writes a whole one. --plan writes nothing and only says so.
+set_aside() {
+  local copy name
+  copy=$seeded.unreadable.$(date +%s).$$; name=$(rel_of "$seeded")
+  if [[ $MODE == plan ]]; then say "$name: $1; a run sets it aside and goes on with what can be read"; return 0; fi
+  if [[ -r $seeded ]]; then cp -p -- "$seeded" "$copy" || die "$name: $1, and it cannot be copied aside"
+  else mv -- "$seeded" "$copy" || die "$name: $1, and it cannot be moved aside"; fi
+  say "$name: $1. It is set aside as ${copy##*/}, and what could be read of it is used"
 }
 # load_pending: after runs that were killed. A file that holds what one of them was writing is Tinkero's;
 # any other is what it was before, or the user's. Their notes stay until a run has saved its record.
@@ -352,7 +374,8 @@ leaf() {
 run_step() {
   local name=$1; shift
   printf '[%s] step %s\n' "$(date '+%F %T')" "$name" >> "$log"
-  if ( "$@" ) >> "$log" 2>&1; then say "step $name: ok"
+  # 9>&-: a program the step starts, and leaves running, must not keep the lock (one_at_a_time).
+  if ( "$@" ) >> "$log" 2>&1 9>&-; then say "step $name: ok"
   else FAILED+=("$name"); say "step $name: failed (see $log)"; fi
 }
 # step_skills: every skill directory is linked for each agent that reads its own folder, so a
@@ -452,6 +475,29 @@ seed_dconf() {
   fi
 }
 
+# --- one run at a time -------------------------------------------------------------------------
+# Two runs that overlap (one by hand during a login) would each save their own record, and the later
+# would lose what the earlier wrote. So a run waits for the one before it, on a lock that the kernel
+# lets go of when that run ends, also when it is killed; no program a step starts keeps it (run_step).
+# A login waits no longer than login_wait, inside the limit of the timeout that session/uwsm-env.d/
+# 20-tinkero puts on it, and leaves time to provision; a session start no longer than session_wait.
+# A run by hand waits as long as it takes. TINKERO_PROVISION_WAIT stands for either limit in tests.
+login_wait=30 session_wait=60
+one_at_a_time() {   # SECONDS (0: as long as it takes)
+  local dir=${XDG_RUNTIME_DIR:-} limit=${TINKERO_PROVISION_WAIT:-$1}
+  # The runtime folder is the user's own and goes at the end of the last session; --remove leaves it.
+  if [[ -z $dir || ! -d $dir || ! -w $dir ]]; then dir=$state; mkdir -p "$dir" || die "cannot create $dir"; fi
+  exec 9>>"$dir/tinkero-provision.lock" || die "cannot open $dir/tinkero-provision.lock"
+  if flock -n 9; then return 0; fi
+  say "waiting for another tinkero-provision to finish"
+  if ((limit == 0)) && flock 9; then return 0; fi
+  if ((limit > 0)) && flock -w "$limit" 9; then return 0; fi
+  exec 9>&-
+  say "gave up waiting for another tinkero-provision after $limit s; when it is done, 'tinkero-provision' or the next session start finishes the work"
+  return 1
+}
+let_go() { exec 9>&-; }
+
 # --- the session ------------------------------------------------------------------------------
 unit_list() {
   local f=$TINKERO_SHARE/provision/session-units.list
@@ -495,7 +541,8 @@ first_session_notices() {
 }
 session_mode() {   # FORCE (0|1)
   local rc=0
-  if [[ $1 == 1 || ! -f $state/release || $(cat "$state/release") != "$RELEASE" ]]; then
+  if ! one_at_a_time "$session_wait"; then rc=1
+  elif [[ $1 == 1 || ! -f $state/release || $(cat "$state/release") != "$RELEASE" ]]; then
     provision skip || rc=1
   else
     FAILED=(); mkdir -p "$state/done"
@@ -503,6 +550,8 @@ session_mode() {   # FORCE (0|1)
     in_session_steps
     if ((${#FAILED[@]})); then rc=1; fi
   fi
+  # What follows writes no record, and a run by hand need not wait for the notification service.
+  let_go
   # tinkero-session-end took the block out of gtk.css, which GNOME reads too.
   omarchy-theme-set-glass --set-gtk || say "the glassy look could not be put into gtk.css"
   start_units
@@ -564,7 +613,7 @@ do_remove() {
   load_rows
   stop_units
   rm -f -- "$config_home/dconf/tinkero"
-  remove_choices
+  remove_choices 9>&-
   for dir in ~/.agents/skills ~/.claude/skills ~/.codex/skills ~/.pi/agent/skills ~/.hermes/skills ~/.hermes/profiles/*/skills; do
     [[ -d $dir ]] || continue
     for p in "$dir"/*; do
@@ -603,6 +652,8 @@ do_remove() {
         [[ -e $t || -L $t ]] && kept+=("$p") ;;
     esac
   done
+  # What a killed run was writing (write_file): the name is Tinkero's alone.
+  find "$config_home" "$state_home" -name '*.tinkero-tmp' -type f -delete 2>/dev/null || true
   local done_rc=", the bashrc line"; if [[ -n $keep_note ]]; then done_rc=""; fi
   say "removed the files Tinkero wrote and you did not change, the skill links$done_rc and the session's dconf database"
   # What the theme switch rendered. A terminal's settings that stay may name a file of it.
@@ -698,6 +749,7 @@ provision() {   # CONSENT (yes|ask|skip)
 # where there is none. Only who was never set up waits for this; an update is --session's.
 login_mode() {
   if [[ -f $state/release ]] && ! generated_hypr; then return 0; fi
+  one_at_a_time "$login_wait" || return 1
   provision skip
 }
 do_reset() {   # REL...
@@ -741,6 +793,11 @@ main() {
   export OMARCHY_PATH OMARCHY_INSTALL="$OMARCHY_PATH/install"
   OMARCHY_USER_NAME=$(git config --global user.name 2>/dev/null || true); export OMARCHY_USER_NAME
   OMARCHY_USER_EMAIL=$(git config --global user.email 2>/dev/null || true); export OMARCHY_USER_EMAIL
+  MODE=$mode
+  case $mode in
+    plan | login | session) ;;
+    *) one_at_a_time 0 || exit 1 ;;
+  esac
   case $mode in
     plan)      load_rows; collect_sources; compute_plan; print_plan; print_steps ;;
     provision) provision "$consent" ;;

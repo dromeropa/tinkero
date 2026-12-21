@@ -180,3 +180,7 @@ This task triggers `copr-build` for `tinkero`, Fedora 45 only, and for another p
 - Task 4: the dialog names packages for `omarchy pkg add` and `omarchy pkg drop` (there is no `remove`). There is no `omarchy pkg update`: `tinkero-update` asks with sudo in a terminal, so it has no dialog to tell.
 - Task 4: `omarchy-agent-look-plugin` turns on Qt's debug messages for its preview. Fedora's Qt drops them, so the command waited 25 seconds and never said what was wrong with a widget.
 - Task 4: the skills no longer say that saving a plugin file reloads it on the bar, or that `hyprctl configerrors` lists errors: in the VM neither held. They name `omarchy restart shell` and `luac -p`.
+- Task 5: the Tinkero session's start (autostart) runs `omarchy-agent-resume login`; `run` is left only so that an old enabled unit, when it starts, takes itself away and opens nothing. GNOME reaches graphical-session.target too, so a unit could not be the way.
+- Task 5: the provisioning lock is a file in the runtime folder. A login waits 30 s (its limit is 60), a session start 60 s and then still starts its units; a run by hand waits as long as it takes.
+- Task 5: an unreadable `seeded.tsv` is copied aside and its good rows are kept, rather than all of it set aside, so files already seeded are not taken for the user's own.
+- Task 5: `crush run` holds its window like a failed start does, since it ends after its answer; Ctrl-C and a closed window still close it.

@@ -20,6 +20,10 @@ run_agent() {
     printf "\n%s %s stopped with an error as it started. If its own message does not help: 'mise up' brings newer versions, and 'omarchy default agent <name>' chooses another agent.\n" \
       "$agent" "${version:-(version unknown)}" >&2
     [[ $where == "hold" ]] && omarchy-show-done "$status"
+  # crush run answers a prompt and ends, and its window would take the answer
+  # with it: that window stays too, unless it was stopped.
+  elif [[ $where == "hold" && $1 == crush && ${2:-} == run ]] && ((status != 129 && status != 130 && status != 143)); then
+    omarchy-show-done "$status"
   fi
   return "$status"
 }
