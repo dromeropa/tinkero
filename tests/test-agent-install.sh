@@ -107,6 +107,20 @@ HERDR_FAILS=claude omarchy-agent-integrate-herdr claude 2>/dev/null; assert_eq "
 assert_eq "$(grep uninstall "$LOG" | paste -sd'|')" "herdr integration uninstall claude $HOME/cc|herdr integration uninstall codex |herdr integration uninstall claude " "herdr: takes out what it put in, where it put it"
 assert_eq "$rc:$(cut -f1 "$note")" "1:codex" "herdr: what could not be taken out stays noted"; assert_contains "$out" "codex" "herdr: and is said"
 out=$(omarchy-agent-integrate-herdr --remove 2>&1); assert_eq "$?" 0 "herdr: the next try"; assert_no_path "$note" "herdr: leaves no note"; assert_contains "$out" ".codex/config.toml" "herdr: names the switch in Codex's settings that its uninstall leaves on"
+# opencode: herdr's plugin for it does not load in opencode 2.6 ("1 plugin failed"), so it is not
+# installed, and one that Tinkero 45.0 installed and noted is taken out again.
+newhome; note=$HOME/.local/state/tinkero/herdr-integrations; : > "$LOG"; omarchy-agent-integrate-herdr opencode 2>"$d/err"
+assert_eq "$(grep -c 'integration install opencode' "$LOG")" 0 "herdr: opencode gets no integration"
+assert_no_path "$note" "herdr: and nothing is noted for it"
+mkdir -p "${note%/*}"; printf 'opencode\t%s\nclaude\t%s\n' "$HOME/.config/opencode" "$HOME/.claude" > "$note"; : > "$LOG"
+omarchy-agent-integrate-herdr opencode pi 2>"$d/err"
+assert_contains "$(cat "$LOG")" "herdr integration uninstall opencode" "herdr: the noted opencode integration is taken out"
+assert_eq "$(cut -f1 "$note" | paste -sd' ')" "claude" "herdr: its note goes, the others stay"
+assert_contains "$(cat "$LOG")" "herdr integration install pi" "herdr: the other agents still get theirs"
+printf 'opencode\t%s\n' "$HOME/.config/opencode" > "$note"; : > "$LOG"
+out=$(HERDR_FAILS=opencode omarchy-agent-integrate-herdr opencode 2>&1); rc=$?
+assert_eq "$rc:$(cut -f1 "$note")" "0:opencode" "herdr: an uninstall that fails only warns, and the note stays"
+assert_contains "$out" "opencode" "herdr: and says so"
 mv "$d/herdr.plain" "$d/bin/herdr"
 
 # the account dispatcher is not the agent

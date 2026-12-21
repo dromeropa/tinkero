@@ -52,7 +52,20 @@ for agent in "$@"; do
   codex) target=codex dir=${CODEX_HOME:-$HOME/.codex} ;;
   grok) target=grok dir=${GROK_HOME:-$HOME/.grok} ;;
   copilot) target=copilot dir=$HOME/.copilot ;;
-  opencode) target=opencode dir=$config/opencode ;;
+  # herdr's plugin for opencode does not load in opencode 2.6, which then says "1 plugin failed"
+  # at every start, so opencode gets none. One that Tinkero 45.0 put in, and noted, comes out.
+  opencode)
+    if grep -qs $'^opencode\t' "$notes"; then
+      if herdr integration uninstall opencode >/dev/null </dev/null; then
+        grep -v $'^opencode\t' "$notes" >"$notes.new" || true
+        mv "$notes.new" "$notes"
+        [[ -s $notes ]] || rm -f "$notes"
+      else
+        echo "Could not take the herdr integration out of opencode; it is in $config/opencode" >&2
+      fi
+    fi
+    continue
+    ;;
   agy) target=antigravity-cli dir=$HOME/.gemini/config ;;
   cursor-agent) target=cursor dir=$HOME/.cursor ;;
   devin) target=devin dir=$config/devin ;;
