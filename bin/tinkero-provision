@@ -112,19 +112,24 @@ seed_decide() {
 # could be read of it is used (a line cut short or mixed with another, as a power cut can leave).
 load_rows() {
   ROW_HASH=(); ROW_REL=(); ROW_STATE=()
-  local n=0 p h r s bad=""
+  local n=0 p h r s bad="" lost=()
   if [[ -f $seeded && ! -r $seeded ]]; then bad="it cannot be read"
   elif [[ -f $seeded ]]; then
     while IFS=$'\t' read -r p h r s || [[ -n $p ]]; do
       n=$((n + 1))
       [[ -z $p || $p == \#* ]] && continue
       case $s in
-        seeded|removed-by-user|orphaned) [[ -n $h && -n $r ]] || { bad=${bad:-"line $n is not 'path<TAB>sha256<TAB>release<TAB>state'"}; continue; } ;;
-        *) bad=${bad:-"line $n is not 'path<TAB>sha256<TAB>release<TAB>state'"}; continue ;;
+        seeded|removed-by-user|orphaned) [[ -n $h && -n $r ]] && { ROW_HASH[$p]=$h; ROW_REL[$p]=$r; ROW_STATE[$p]=$s; continue; } ;;
       esac
-      ROW_HASH[$p]=$h; ROW_REL[$p]=$r; ROW_STATE[$p]=$s
+      bad=${bad:-"line $n is not 'path<TAB>sha256<TAB>release<TAB>state'"}; lost+=("$p")
     done < "$seeded"
   fi
+  # The line may have said that the user deleted its file: one that is not there stays out.
+  for p in "${lost[@]}"; do
+    [[ -z ${ROW_STATE[$p]:-} && $p != /* && /$p/ != */../* && /$p/ != */./* && $p != *[[:cntrl:]]* ]] || continue
+    [[ -e $(abs_of "$p") || -L $(abs_of "$p") ]] && continue
+    ROW_HASH[$p]=unknown; ROW_REL[$p]=${RELEASE:-unknown}; ROW_STATE[$p]=removed-by-user
+  done
   if [[ -n $bad ]]; then set_aside "$bad"; fi
   load_pending
 }

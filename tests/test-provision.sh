@@ -364,6 +364,20 @@ printf '\0\0\1\2 half a\tline' > "$HOME/.local/state/tinkero/seeded.tsv"
 out=$("$T" --yes 2>&1) && rc=0 || rc=$?
 assert_eq "$rc:$(find "$HOME/.local/state/tinkero" -name 'seeded.tsv.unreadable.*' | wc -l)" "0:2" "a seeded.tsv of nothing readable: set aside too"
 assert_eq "$("$T" --yes >/dev/null 2>&1; echo $?)" 0 "and every later run goes on"
+# a line that cannot be read may have been a file the user deleted: absent, it is not brought back
+newhome 5; "$T" --yes >/dev/null 2>&1
+rm "$HOME/.config/hypr/looknfeel.lua"; "$T" --yes >/dev/null 2>&1
+s=$HOME/.local/state/tinkero/seeded.tsv
+sed -i 's|^\(\.config/hypr/looknfeel\.lua\)\t.*|\1\tcut short|' "$s"
+rm "$HOME/.config/hypr/hyprland.lua"; sed -i 's|^\(\.config/hypr/hyprland\.lua\)\t\(.*\)\tseeded$|\1\t\2\tsee|' "$s"
+printf '../escape\tx\n/etc/abs\tx\n' >> "$s"
+"$T" --yes >/dev/null 2>&1
+assert_no_path "$HOME/.config/hypr/looknfeel.lua" "an unreadable line naming a file the user deleted: it is not seeded again"
+assert_no_path "$HOME/.config/hypr/hyprland.lua" "an unreadable line naming a seeded file now absent: not seeded either"
+assert_eq "$(row .config/hypr/looknfeel.lua | cut -f3):$(row .config/hypr/hyprland.lua | cut -f3)" "removed-by-user:removed-by-user" "an unreadable line: its file is recorded as removed by the user"
+assert_eq "$(tsv | grep -c 'escape\|/etc/abs')" 0 "an unreadable line: a path outside the home is not recorded"
+"$T" --reset .config/hypr/looknfeel.lua >/dev/null 2>&1
+assert_eq "$(cat "$HOME/.config/hypr/looknfeel.lua" 2>/dev/null)" "-- looknfeel v1" "an unreadable line: --reset brings the file back"
 
 # 8b. Robustness (review of plan 2E, Task 3)
 # (1) a write failure mid apply_plan does not abort the run or lose already-written rows
