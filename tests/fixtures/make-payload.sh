@@ -29,7 +29,12 @@ leaf() {
   printf 'echo "leaf %s headless=${OMARCHY_THEME_HEADLESS:-} name=${OMARCHY_USER_NAME:-}" >> "$LOG"\n%s\n' "$1" "${3:-}" > "$o/install/user/$2"
 }
 # shellcheck disable=SC2016  # the leaf reads FAIL_THEME when it is sourced
-leaf theme theme.sh 'if [[ ${FAIL_THEME:-} == 1 ]]; then exit 1; fi'
+leaf theme theme.sh 'if [[ ${FAIL_THEME:-} == 1 ]]; then exit 1; fi
+# HOLD_THEME=FILE: the step leaves a program running that writes its number to FILE and waits until
+# FILE is removed (for at most a minute), as a theme that starts a program of its own does
+if [[ -n ${HOLD_THEME:-} ]]; then bash -c '"'"'echo $$ > "$1.tmp"; mv "$1.tmp" "$1"; for _ in $(seq 600); do [[ -e $1 ]] || exit 0; sleep 0.1; done'"'"' hold "$HOLD_THEME" & fi
+# WAIT_THEME=FILE: the step itself waits the same way
+if [[ -n ${WAIT_THEME:-} ]]; then echo $$ > "$WAIT_THEME.tmp"; mv "$WAIT_THEME.tmp" "$WAIT_THEME"; for _ in $(seq 600); do [[ -e $WAIT_THEME ]] || break; sleep 0.1; done; fi'
 # shellcheck disable=SC2016  # the leaf reads FAIL_MISE_WORK when it is sourced
 leaf mise-work mise-work.sh 'if [[ ${FAIL_MISE_WORK:-} == 1 ]]; then exit 1; fi'
 leaf hardware-asus hardware/asus/fix-mic.sh
