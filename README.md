@@ -117,6 +117,10 @@ Both desktops use the same home folder and the same computer. Tinkero keeps its 
 
 The desktop portal asks what to record, and nothing else. The recorder's authors report that this fails with AMD graphics under Hyprland, and it has not been tried on such a machine here. When the portal fails, the notification offers to record directly, which asks for an administrator's password each time. To record directly always, put `hl.env("OMARCHY_SCREENRECORD_USE_PORTAL", "false")` in `~/.config/hypr/hyprland.lua`.
 
+## Plugins and the lock screen
+
+The bar, the panels and the lock screen are one program, the shell, and the plugins you add run inside it. A plugin that hangs freezes the lock screen with it. So Tinkero asks the shell every 5 seconds whether it still answers. After about 20 seconds without an answer it starts the shell again, without your plugins for the rest of that session, and says so; `omarchy plugin enable ID` turns one on again. If the lid is closed, or the computer suspended, in the half minute after a plugin hung, the screen cannot lock first and the computer sleeps unlocked. When it wakes, the first shell that answers locks the screen before anything else.
+
 ## What the agents panel asks
 
 The agents panel in the bar shows how much of your plans is used. For every agent you are signed in to, it asks that agent's own provider. Every question carries your sign-in there, and nothing of your conversations:

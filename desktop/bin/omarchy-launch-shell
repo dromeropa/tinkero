@@ -96,6 +96,7 @@ watch_shell() {
     fi
     sleep 1
   done
+  lock_if_asked
   mkdir -p "$state_dir" && answered && echo "$pid" > "$state_dir/shell.pid"
   tell_plugins_off
 
@@ -103,11 +104,23 @@ watch_shell() {
     if shell_answers; then
       misses=0
       answered
+      lock_if_asked
     elif kill -0 "$pid" 2>/dev/null && (( ++misses >= 3 )); then
       omarchy-shell-stop-hung "$pid" "three pings unanswered"
       return 0
     fi
   done
+}
+
+# A suspend that could not lock, because the shell hung or said nothing, leaves
+# this flag (omarchy-system-sleep-lock): the machine slept with the session open.
+# So the first shell that answers, a new one or the old one come back, locks
+# before anything else. Asking twice is harmless; a request that fails or does
+# not end in time is asked again at the next answer.
+lock_if_asked() {
+  [[ -e $state_dir/lock-on-answer ]] || return 0
+  OMARCHY_SHELL_IPC_TIMEOUT=2s timeout --kill-after=1s 3s omarchy-shell lock lock >/dev/null 2>&1 &&
+    rm -f "$state_dir/lock-on-answer"
 }
 
 # Once, in the first shell that answers after a shell was stopped for hanging:
