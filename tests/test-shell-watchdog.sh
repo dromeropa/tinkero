@@ -69,6 +69,14 @@ launch() {
 running() { local s; s=$(cat "/proc/$1/stat" 2>/dev/null) || return 1; s=${s##*) }; [[ ${s%% *} != Z ]]; }
 # gone PID: kill it, and wait at most 3 seconds until it is.
 gone() { kill -9 "$1" 2>/dev/null; for _ in {1..150}; do running "$1" || return 0; /usr/bin/sleep 0.02; done; return 1; }
+# fails_in_time DESC CMD...: CMD fails within 10 seconds. A hang (timeout's 124) is no failure.
+fails_in_time() {
+  local desc=$1 rc=0; shift
+  timeout 10 "$@" >/dev/null 2>&1 || rc=$?
+  if (( rc == 124 )); then not_ok "$desc" "still running after 10 s"
+  elif (( rc == 0 )); then not_ok "$desc" "command succeeded"
+  else ok "$desc"; fi
+}
 uptime_ms() { awk '{ printf "%d", $1 * 1000 }' /proc/uptime; }
 pings_before_kill() { awk '/stopped answering/ { print n; exit } /shell ping/ { n++ }' "$LOG"; }
 shells() { grep -c "^quickshell -n -p $D/shell$" "$LOG"; }
@@ -116,10 +124,10 @@ unset OMARCHY_SHELL_FIRST_ANSWER_LIMIT
 
 # --- omarchy-shell-stop-hung kills only a shell of this desktop
 /usr/bin/sleep 30 & other=$!
-assert_fails "stop-hung: a process that is no shell is left alone" timeout 10 omarchy-shell-stop-hung "$other" test
+fails_in_time "stop-hung: a process that is no shell is left alone" omarchy-shell-stop-hung "$other" test
 assert_eq "$(running "$other" && echo alive)" alive "stop-hung: it is still alive"
 gone "$other"; wait "$other" 2>/dev/null
-assert_fails "stop-hung: nor a pid that is not a number" timeout 10 omarchy-shell-stop-hung "1 2" test
+fails_in_time "stop-hung: nor a pid that is not a number" omarchy-shell-stop-hung "1 2" test
 
 # --- the shell's plugin scan reads the flag: user plugins are not found while it stands for this session
 mkdir -p "$d/fp/a" "$d/tp/tink.x"; echo '{}' > "$d/fp/a/manifest.json"; echo '{}' > "$d/tp/tink.x/manifest.json"
@@ -154,7 +162,7 @@ assert_contains "$out" "when the shell starts" "disable without a shell: and say
 out=$(SHELL_RC=1 timeout 10 omarchy-plugin-disable tink.x 2>&1)
 assert_eq "$(jq -c '.disabledPlugins' "$HOME/.config/omarchy/shell.json")" '["tink.x"]' "disable without a shell: twice is once"
 stub omarchy-shell 'echo unknown'
-assert_fails "disable: a shell that answers 'unknown' is still believed" timeout 10 omarchy-plugin-disable tink.y
+fails_in_time "disable: a shell that answers 'unknown' is still believed" omarchy-plugin-disable tink.y
 
 # --- sleep: a shell that answers nothing is restarted before the budget runs out
 # shellcheck disable=SC2016  # the stub expands these when it runs
