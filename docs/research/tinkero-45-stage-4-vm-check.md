@@ -103,5 +103,7 @@ Things that need a real account, on the laptop:
 5. Ask it "install the Korean keyboard, fcitx5-hangul": auto mode does not refuse, the dialog says "Packages to install: fcitx5-hangul", and the password installs it.
 6. Compare the panel's numbers with each provider's own usage page; with Grok, look again at the start of a new week: the numbers are not marked old.
 7. Sign in to Antigravity and Copilot: Passwords and Keys shows their entries (Antigravity's as service `gemini`, user `antigravity`); forgetting Antigravity in the panel takes only that entry out.
-8. Log out of Copilot (`/logout`), Muse, Cursor and opencode: their sign-in is gone and the panel no longer shows them as signed in.
-9. In a terminal, `crush run "say hello"` and then `echo $?`: the answer, then 0.
+8. Sign in a second time to Antigravity, Copilot, Cursor, Muse and opencode, and cancel each second sign-in halfway (close the browser): the first sign-in still works. That is the program's own doing, and Codex shows that it need not be so.
+9. Log out of Copilot (`/logout`), Muse, Cursor and opencode: their sign-in is gone and the panel no longer shows them as signed in.
+10. In a terminal, `crush run "say hello"` and then `echo $?`: the answer, then 0.
+11. On a computer that ran Tinkero 45.0 with opencode installed, update to 45.1 and log in again: opencode starts without "1 plugin failed", `~/.local/state/tinkero/herdr-integrations` has no `opencode` line, and the screen locks before suspend.
