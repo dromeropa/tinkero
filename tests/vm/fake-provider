@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """fake-provider --port P --script FILE [--log FILE]: a pretend model provider for the VM check.
 
-It answers Claude Code's Messages API (written against Claude Code 2.1.355) on 127.0.0.1 only,
+It answers Claude Code's Messages API (written against Claude Code 2.1.353) on 127.0.0.1 only,
 with the replies in FILE, so that the check needs no account and nothing leaves the machine. It
 proves that skills are found and commands run; it proves nothing about a model.
 
@@ -12,7 +12,8 @@ is a list of blocks: {"text": "..."} or {"tool": "Bash", "input": {...}}. In a t
 Past the end of the list, the reply is "Done.". Each request is a JSON line in the log: what
 the agent was shown and its last tool result.
 """
-import argparse, http.server, json, re
+import argparse, http.server, itertools, json, re
+ids = itertools.count(1)  # a tool call id is never used twice: Claude Code drops a repeated one
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--port", type=int, required=True), ap.add_argument("--script", required=True)
@@ -55,7 +56,7 @@ def events(model, reply):
         "stop_reason": None, "stop_sequence": None, "usage": {"input_tokens": 1, "output_tokens": 1}}}
     for i, b in enumerate(reply):
         if "tool" in b:
-            start = {"type": "tool_use", "id": f"toolu_fake_{i}", "name": b["tool"], "input": {}}
+            start = {"type": "tool_use", "id": f"toolu_fake_{next(ids)}", "name": b["tool"], "input": {}}
             delta = {"type": "input_json_delta", "partial_json": json.dumps(b["input"])}
         else:
             start, delta = {"type": "text", "text": ""}, {"type": "text_delta", "text": b["text"]}
@@ -90,10 +91,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not req.get("stream"):
             msg = evs[0][1]["message"] | {"content": [], "stop_reason": evs[-2][1]["delta"]["stop_reason"]}
             for b in reply:
-                msg["content"].append({"type": "tool_use", "id": "toolu_fake", "name": b["tool"], "input": b["input"]}
+                msg["content"].append({"type": "tool_use", "id": f"toolu_fake_{next(ids)}", "name": b["tool"], "input": b["input"]}
                                       if "tool" in b else {"type": "text", "text": b["text"]})
             return self.send(200, json.dumps(msg).encode())
         self.send(200, "".join(f"event: {e}\ndata: {json.dumps(d)}\n\n" for e, d in evs).encode(), "text/event-stream")
-
 
 http.server.ThreadingHTTPServer(("127.0.0.1", args.port), Handler).serve_forever()
