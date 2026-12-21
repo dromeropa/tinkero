@@ -145,6 +145,10 @@ It asks at login, every 15 minutes, and when you open the panel. With several ac
 - One off: `omarchy bar set omarchy.agents providers '{"codex": {"enabled": false}}' --json`. Name every agent you want off in the same command, because the next one replaces it. The names are `claude`, `codex`, `grok`, `cursor`, `copilot`, `muse`, `agy`, `qwen` and `opencode`.
 - Less often: `omarchy bar set omarchy.agents refreshIntervalSec 3600 --json` is once an hour.
 
+## The network panel
+
+While the network panel is open, it pings `1.1.1.1` (Cloudflare) and your router every second and a half, to show how fast they answer.
+
 ## Dictation
 
 Dictation needs [voxtype](https://github.com/peteonrails/voxtype), which Tinkero does not install. It records the microphone only while you dictate: from `Alt` + `Space` until you press it again, or while you hold the right `Alt` key. As it comes, it turns speech into text on this computer and keeps neither. It downloads the speech model you choose once, when you set it up. Its own settings can change this: they can name a server to send the recordings to, or turn on a history.

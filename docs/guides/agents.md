@@ -37,7 +37,10 @@ Good to know:
 
 - **Web pages.** Tinkero gives Pi two tools of its own: one fetches the web pages that Pi asks for,
   the other sends Pi's searches to Exa. A page can hold text meant to mislead an agent, and Pi asks
-  before nothing. Tinkero itself never puts fetched text into a prompt.
+  before nothing. Tinkero itself never puts fetched text into a prompt. Two of its skills do send
+  the agent to the web: the one for a theme has it download pictures from Wallhaven, which anybody
+  can upload to, and look at them, and the one for a plugin has it read a table of icons from
+  GitHub. A picture can hold text meant for the agent too.
 - **opencode works without an account.** It then uses free models of its maker, which get what you
   type and the files it reads, and it acts on its own there too.
 - **omp finds models on your computer,** such as those of Ollama, and may use them.
@@ -78,7 +81,7 @@ is there already renews that account and adds none.
 `omarchy default agent` says which one the key, the console and the menu open, and
 `omarchy default agent NAME` chooses another, which it installs first if need be, and opens it. The
 star in the agents panel chooses one without opening it. If the default agent was
-removed, Tinkero offers to install it again.
+removed, Tinkero installs it again, in a window you can close.
 
 ## When an agent does not start
 
