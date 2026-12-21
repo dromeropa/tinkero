@@ -38,6 +38,7 @@ stub sleep 'exec /usr/bin/sleep 0.01'
 # time), end (answers, and the shell then exits by itself).
 stub omarchy-shell '[[ $1 == -q ]] && shift
 echo "omarchy-shell $* timeout=${OMARCHY_SHELL_IPC_TIMEOUT:-}" >> "$LOG"
+[[ "$1 $2" != "lock lock" || -z ${LOCK_HANGS:-} ]] || exec /usr/bin/sleep 30
 [[ "$1 $2" == "shell ping" ]] || exit "${SHELL_RC:-0}"
 # FIRST_AT: the first shell answers nothing until that many seconds after it started.
 started=$(wc -l < "$(dirname "$LOG")/started")
@@ -50,6 +51,9 @@ case $a in
   up) echo ok ;;
   slow) /usr/bin/sleep 0.3; echo ok ;;
   end) echo "answered=$(cat "$XDG_RUNTIME_DIR/omarchy/shell.answered" 2>/dev/null)" >> "$LOG"; touch "$(dirname "$LOG")/stop"; echo ok ;;
+  # a suspend that could not lock leaves its flag: while the shell answers (relock), or not (nolock)
+  relock) touch "$XDG_RUNTIME_DIR/omarchy/lock-on-answer"; echo ok ;;
+  nolock) touch "$XDG_RUNTIME_DIR/omarchy/lock-on-answer"; echo "omarchy-shell is not responding" >&2; exit 1 ;;
   *) echo "omarchy-shell is not responding" >&2; exit 1 ;;
 esac'
 }
@@ -111,6 +115,25 @@ launch no no no no no up no no end
 assert_eq "$(pings_before_kill)" "" "misses before the first answer: a shell that is starting is not killed"
 n=$(grep -c 'shell ping' "$LOG"); if (( n >= 9 )); then ok "and it is asked until it answers"; else not_ok "and it is asked until it answers" "$n pings"; fi
 
+# A suspend that could not lock, because the shell hung, leaves a flag: the first shell that answers
+# locks before anything else, also one that was only slow.
+flag=$XDG_RUNTIME_DIR/omarchy/lock-on-answer
+order() { grep -oE 'stopped answering|omarchy-shell lock lock|^notify' "$LOG" | paste -sd,; }
+launch up nolock no no up up end
+assert_eq "$(order)" "stopped answering,omarchy-shell lock lock,notify" "no lock before a suspend: the next shell locks first, then says what happened"
+assert_no_path "$flag" "no lock before a suspend: the flag is gone once the lock is asked"
+assert_contains "$(grep 'lock lock' "$LOG")" "timeout=2s" "no lock before a suspend: the lock request waits two seconds for its answer"
+launch up relock up end
+assert_eq "$(order)" "omarchy-shell lock lock" "no lock before a suspend: a shell that answers again locks at once"
+assert_no_path "$flag" "and the flag is gone"
+SHELL_RC=1 launch up relock up up end
+n=$(grep -c 'lock lock' "$LOG"); if (( n >= 2 )); then ok "a lock request that fails: asked again at the next answer"; else not_ok "a lock request that fails: asked again at the next answer" "$n requests"; fi
+assert_file "$flag" "a lock request that fails: the flag stays"
+LOCK_HANGS=1 launch up relock end
+assert_eq "$rc:$(grep -c '^answered=' "$LOG")" 0:1 "a lock request that hangs: the watchdog goes on"
+assert_file "$flag" "a lock request that hangs: the flag stays"
+assert_eq "$(stubs list | paste -sd' ')" "" "no stub of this test is left running"
+
 # A plugin can hang the shell before it ever answers, at login. That shell gets 45 seconds (here 2).
 export OMARCHY_SHELL_FIRST_ANSWER_LIMIT=2
 FIRST_AT=99 launch up end
@@ -166,10 +189,11 @@ fails_in_time "disable: a shell that answers 'unknown' is still believed" omarch
 
 # --- sleep: a shell that answers nothing is restarted before the budget runs out
 # shellcheck disable=SC2016  # the stub expands these when it runs
-stub omarchy-shell '[[ $1 == -q ]] && shift; echo "omarchy-shell $*" >> "$LOG"; case ${MODE:-} in hung) /usr/bin/sleep 5 ;; locking) [[ $2 == status ]] && echo "{\"requested\":true}" ;; esac; exit 0'
+stub omarchy-shell '[[ $1 == -q ]] && shift; echo "omarchy-shell $*" >> "$LOG"; case ${MODE:-} in hung) /usr/bin/sleep 5 ;; locking) [[ $2 == status ]] && echo "{\"requested\":true}" ;; secure) [[ $2 == status ]] && echo "{\"secure\":true}" ;; esac; exit 0'
 stub omarchy-hyprland-monitor-clamshell 'exit 0'; stub busctl 'exit 1'
 sleep_lock() { # MODE [MS since the shell last answered | unknown]
   rm -rf "$XDG_RUNTIME_DIR/omarchy"; mkdir -p "$XDG_RUNTIME_DIR/omarchy"; rm -f "$d/stop"; : > "$LOG"
+  [[ -z ${PRE_FLAG:-} ]] || touch "$flag"
   # Not a job of this shell: started in a new session, its pid read back.
   # shellcheck disable=SC2016  # the inner shell expands these
   qs=$(setsid bash -c '"$1" -n -p "$2" >/dev/null 2>&1 & echo $!' _ "$d/bin/quickshell" "$D/shell")
@@ -185,11 +209,18 @@ sleep_lock hung 20000
 assert_eq "$alive" killed "sleep: a shell that answers nothing is killed, so that it is started again"
 assert_eq "$(off)" "sig hung" "sleep: and comes back without plugins"
 assert_contains "$(cat "$LOG")" "stopped answering" "sleep: and the journal says why"
+assert_file "$flag" "sleep: and the next shell is asked to lock first"
 sleep_lock hung 1000
 assert_eq "$alive" alive "sleep: a shell that answered the watchdog a moment ago is slow, not hung: left to lock"
+assert_file "$flag" "sleep: it said nothing, so the first shell to answer locks"
 sleep_lock locking
 assert_eq "$alive" alive "sleep: a shell that answers, but is slow to lock, is not"
+assert_no_path "$flag" "sleep: it has the request, so no flag"
 sleep_lock hung unknown
 assert_eq "$alive:$rc" alive:1 "sleep: a shell that never answered since it started is not either, and the failure is told as before"
+assert_file "$flag" "sleep: and the first shell to answer locks"
+PRE_FLAG=1 sleep_lock secure
+assert_eq "$rc" 0 "sleep: a secure lock"
+assert_no_path "$flag" "sleep: takes away a flag of an earlier suspend, since the session is locked now"
 assert_eq "$(stubs list | paste -sd' ')" "" "no stub of this test is left running"
 finish

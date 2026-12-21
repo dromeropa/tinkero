@@ -86,6 +86,18 @@ Note: Claude Code added `x-scheme-handler/claude-cli=claude-code-url-handler.des
 | The next login sets up 45.1 | Pass: the release is `45.1-1`, the steps ran again at that login, the desktop is complete (`update-next-login.png`) |
 | The user's files are kept | Pass: the theme chosen before (Nord), a line of the user's own at the end of `~/.config/hypr/bindings.lua` and `~/Work/notes.txt`: the same checksums before and after. Of the files in the home folder, with their sizes, four are not the same afterwards: Tinkero's dconf database, Hyprland's note of its version and two ibus session files. 40 files recorded, as before |
 
+## After the final review
+
+A local 45.1 built from the fix wave (#130), from the clean checkpoint, with the firewall closed but for the installation of the published 45.0:
+
+| Check | Result |
+|---|---|
+| 45.0 with herdr's opencode plugin and its note, made by 45.0's own `omarchy-agent-integrate-herdr opencode`; `dnf upgrade` to 45.1; log out and in | Pass: the plugin and the note are gone, herdr says "opencode: not installed", `omarchy-sleep-lock.service` is active, no unit failed |
+| A plugin hangs the shell; `systemctl suspend` 7 seconds later; woken by a key | Pass: sleep-lock leaves its flag, the machine sleeps unlocked; on waking the watchdog starts the shell again, which locks before it says that the plugins are off: secure 16 seconds after waking. The password opens it |
+| The same, with the suspend just after the watchdog had started the shell again | Pass: secure 4 seconds after waking |
+
+The virtual screen stays dark after waking (virtio-gpu reports errors), so the lock was read from the shell and from Hyprland, not seen. The clock alarm did not wake the virtual machine; a key did.
+
 ## Left as it is
 
 - The first-login notices ("Welcome to Tinkero", "Set your default agent") are critical: they stay on screen until clicked, also after a restart, and the invitation stays after an agent was chosen in the panel.
@@ -103,5 +115,7 @@ Things that need a real account, on the laptop:
 5. Ask it "install the Korean keyboard, fcitx5-hangul": auto mode does not refuse, the dialog says "Packages to install: fcitx5-hangul", and the password installs it.
 6. Compare the panel's numbers with each provider's own usage page; with Grok, look again at the start of a new week: the numbers are not marked old.
 7. Sign in to Antigravity and Copilot: Passwords and Keys shows their entries (Antigravity's as service `gemini`, user `antigravity`); forgetting Antigravity in the panel takes only that entry out.
-8. Log out of Copilot (`/logout`), Muse, Cursor and opencode: their sign-in is gone and the panel no longer shows them as signed in.
-9. In a terminal, `crush run "say hello"` and then `echo $?`: the answer, then 0.
+8. Sign in a second time to Antigravity, Copilot, Cursor, Muse and opencode, and cancel each second sign-in halfway (close the browser): the first sign-in still works. That is the program's own doing, and Codex shows that it need not be so.
+9. Log out of Copilot (`/logout`), Muse, Cursor and opencode: their sign-in is gone and the panel no longer shows them as signed in.
+10. In a terminal, `crush run "say hello"` and then `echo $?`: the answer, then 0.
+11. On a computer that ran Tinkero 45.0 with opencode installed, update to 45.1 and log in again: opencode starts without "1 plugin failed", `~/.local/state/tinkero/herdr-integrations` has no `opencode` line, and the screen locks before suspend.

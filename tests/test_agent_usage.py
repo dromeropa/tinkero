@@ -431,6 +431,19 @@ class RequireKnown(unittest.TestCase):
                     else:
                         c.require_known(cache, [])
 
+    def test_the_message_says_how_to_end_it(self):
+        """A plan that changed is the ordinary reason: the panel names the file to delete."""
+        c = collectors()
+        with tempfile.TemporaryDirectory() as folder:
+            kept = {"fetchedAtMs": int(NOW * 1000), "limits": [{"label": "Weekly", "percent": 0.5, "resetsAt": SOON}]}
+            for home, shown in ((f"{folder}/elsewhere", f"{folder}/kept.json"), (folder, "~/kept.json")):
+                with self.subTest(home=home), unittest.mock.patch.dict(os.environ, {"HOME": home}):
+                    write(f"{folder}/kept.json", kept)
+                    with self.assertRaises(c.BadAnswer) as raised:
+                        c.require_known(c.LimitsCache.at(c.Path(f"{folder}/kept.json")), [])
+                    self.assertIn("lacks a limit that it had before", str(raised.exception))
+                    self.assertIn(f"If the plan changed, delete {shown} ", str(raised.exception))
+
 
 class Readers(unittest.TestCase):
     def check(self, reader, run, home, status=0):

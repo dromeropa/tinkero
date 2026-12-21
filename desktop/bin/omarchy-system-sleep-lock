@@ -100,8 +100,9 @@ lock_state() {
 # again without plugins, and the loop below asks the new one to lock. A new
 # shell needs about 10 seconds to lock, more than logind's default 5 second
 # window leaves (Tinkero ships no logind drop-in), so then the machine still
-# sleeps unlocked, and the notice below goes to no shell; on waking the new
-# shell says that it was started again without plugins.
+# sleeps unlocked, and the notice below goes to no shell. So it leaves a flag
+# that asks the first shell to answer to lock (omarchy-launch-shell): on waking
+# the new shell locks, then says that it was started again without plugins.
 # Lid close is also when Hyprland IPC stalls, so silence here alone proves
 # nothing: only a shell the watchdog had already seen silent before this began.
 # It pings every 5 seconds and waits 2 for each answer, so a last answer older
@@ -115,7 +116,15 @@ stop_hung_shell() {
   answered=$(cat "$state/shell.answered" 2>/dev/null) || return 0
   [[ $answered =~ ^[0-9]+$ ]] || return 0
   (( deadline_ms - budget_ms - answered >= missed_ms )) || return 0
-  omarchy-shell-stop-hung "$pid" "no answer to the lock before suspend" >/dev/null 2>&1 || true
+  omarchy-shell-stop-hung "$pid" "no answer to the lock before suspend" >/dev/null 2>&1 && lock_on_answer
+  return 0
+}
+
+# The session may sleep open: the first shell that answers, after waking or
+# before, locks first. A shell that answered "locking" has the request already.
+lock_on_answer() {
+  local state=${XDG_RUNTIME_DIR:-/run/user/$UID}/omarchy
+  mkdir -p "$state" && : > "$state/lock-on-answer"
 }
 
 sync_clamshell() {
@@ -157,7 +166,7 @@ while (( $(remaining_ms) > 0 )); do
     stopped=1
   fi
   case $state in
-    secure) exit 0 ;;
+    secure) rm -f "${XDG_RUNTIME_DIR:-/run/user/$UID}/omarchy/lock-on-answer"; exit 0 ;;
     locking) ;;
     *) request_lock ;;
   esac
@@ -165,4 +174,5 @@ while (( $(remaining_ms) > 0 )); do
   sleep "$poll_interval"
 done
 
+[[ $state != silent ]] || lock_on_answer
 report_unsecured "the shell did not secure the session within ${budget_ms}ms" "$(omarchy-i18n lock.unlockedTimeout "$budget_ms")"

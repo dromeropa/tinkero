@@ -40,7 +40,7 @@ S
 chmod +x "$d/bin"/*
 install -m 755 "$ROOT/tests/fixtures/stub-power-bus.sh" "$d/bin/busctl"
 # shellcheck disable=SC2016  # the stub reads its variables when it runs
-printf '#!/bin/bash\necho "herdr $*" >> "$LOG"\n[[ $2 != uninstall || $3 != "${HERDR_FAILS:-}" ]]\n' > "$d/bin/herdr"; chmod +x "$d/bin/herdr"
+printf '#!/bin/bash\necho "herdr $*" >> "$LOG"\n[[ $2 != uninstall || $3 != "${HERDR_HANGS:-}" ]] || exec sleep 60\n[[ $2 != uninstall || $3 != "${HERDR_FAILS:-}" ]]\n' > "$d/bin/herdr"; chmod +x "$d/bin/herdr"
 export PATH=$d/bin:$PATH:$ROOT/desktop/bin DCONF_IN=$d/dconf.in POWER=$d/power XDG_RUNTIME_DIR=$d/run; mkdir -p "$d/run"; echo balanced > "$POWER"
 export OMARCHY_PATH=$pay/usr/share/omarchy TINKERO_SHARE=$pay/usr/share/tinkero
 export TINKERO_DCONF_PROFILE=$pay/etc/dconf/profile/tinkero TINKERO_UNIT_DIR=$pay/usr/lib/systemd/user
@@ -542,6 +542,12 @@ printf 'opencode\t%s\n' "$HOME/.config/opencode" > "$note"
 assert_eq "$rc:$(cut -f1 "$note")" "$rc0:opencode" "session: an uninstall that fails does not change the login's outcome, and the note stays for the next"
 assert_contains "$out" "Could not take the herdr integration out of opencode" "session: and it says so"
 assert_contains "$(cat "$LOG")" "systemctl --user start omarchy-keep.service" "session: the units still start"
+# an uninstall that waits (for herdr's server, for input) holds up neither the units nor the login
+s0=$SECONDS; : > "$LOG"; HERDR_HANGS=opencode timeout 40 "$T" --session >/dev/null 2>&1; rc=$?
+assert_eq "$(grep -oE 'systemctl --user start omarchy-keep.service|herdr integration uninstall opencode' "$LOG" | paste -sd,)" \
+  "systemctl --user start omarchy-keep.service,herdr integration uninstall opencode" "session: the units start before herdr is asked"
+if (( rc != 124 && SECONDS - s0 < 30 )); then ok "session: an uninstall that hangs is given up after 10 seconds"; else not_ok "session: an uninstall that hangs is given up after 10 seconds" "rc $rc after $((SECONDS - s0)) s"; fi
+assert_eq "$(cut -f1 "$note")" opencode "session: and its note stays for the next login"
 
 # 11. --remove undoes what was written and keeps what the user changed
 export HOME=$d/home8; : > "$LOG"

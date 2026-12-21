@@ -3390,7 +3390,13 @@ def require_known(cache: LimitsCache, limits: list[dict[str, Any]], gone: Iterab
     if isinstance(entry, dict) and limit_window_open(entry, now) and cache.younger_than(86400 * (32 if entry.get("resetsAt") else 7))
   }
   if missed - {name(entry) for entry in limits} - set(gone):
-    raise BadAnswer("The answer lacks a limit that it had before.")
+    # A plan that changed is the ordinary reason, and nothing else would say
+    # how to end it before the reset.
+    path = str(cache.path)
+    home = os.environ.get("HOME", "")
+    if home and path.startswith(home.rstrip("/") + "/"):
+      path = "~/" + path[len(home.rstrip("/")) + 1:]
+    raise BadAnswer(f"The answer lacks a limit that it had before. If the plan changed, delete {path} and open this panel again to see the new numbers.")
 
 
 # -------------------------------------------------------------------- http
