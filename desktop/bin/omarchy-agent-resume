@@ -1,9 +1,9 @@
 #!/bin/bash
 
-# omarchy:summary=Resume a coding agent session once on the next login
+# omarchy:summary=Resume a coding agent session once on the next Tinkero login
 # omarchy:subcommand=set [--agent <name>] [--session <id>|--continue] [--dir <path>] [--prompt <text>|--prompt-file <path>] [--app-id=<id>] — Arm a one-shot resume on the next login
 # omarchy:subcommand=status [--json] — Show the armed resume state
-# omarchy:subcommand=off — Disarm resume on next login and remove its user service
+# omarchy:subcommand=off — Disarm resume on next login
 # omarchy:subcommand=--active — Exit 0 when a one-shot resume is armed
 # omarchy:examples=omarchy agent resume set --prompt "Check kernel logs after reboot" | omarchy agent resume status | omarchy agent resume off
 
@@ -12,6 +12,9 @@ set -euo pipefail
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
 state_file="$state_dir/agent-resume.json"
 lock_file="$state_dir/agent-resume.lock"
+# Until Tinkero 45.1, set enabled a user unit for graphical-session.target, which a GNOME login reaches
+# too. Now the Tinkero session's own start runs `login` (default/hypr/autostart.lua), and this unit
+# is taken away wherever it is met, for this user only.
 unit_name="omarchy-agent-resume.service"
 unit_dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 unit_file="$unit_dir/$unit_name"
@@ -64,63 +67,28 @@ write_state_atomic() {
   mv -f "$tmp_file" "$state_file"
 }
 
-remove_unit_and_state() {
-  systemctl --user disable "$unit_name" >/dev/null 2>&1 || true
-  rm -f "$unit_file" "$state_file"
+drop_old_unit() {
+  local wants="$unit_dir/graphical-session.target.wants/$unit_name"
+  [[ -e $unit_file || -L $unit_file || -L $wants ]] || return 0
+  rm -f "$wants" "$unit_file"
   systemctl --user daemon-reload >/dev/null 2>&1 || true
 }
 
-disarm_without_reload() {
-  # Keep the unit file so a reload while this service is running preserves
-  # KillMode=process and the detached uwsm-app launcher survives its exit.
-  rm -f "$unit_dir/graphical-session.target.wants/$unit_name" "$state_file"
-}
-
-install_and_enable_unit() {
-  mkdir -p "$unit_dir"
-  cat >"$unit_file" <<'UNIT'
-[Unit]
-Description=Resume coding agent session once after login
-After=graphical-session.target wayland-session-waitenv.service wayland-wm-app-daemon.service
-ConditionEnvironment=OMARCHY_PATH
-ConditionEnvironment=WAYLAND_DISPLAY
-
-[Service]
-Type=oneshot
-KillMode=process
-ExecStart=/bin/bash -c 'exec "$OMARCHY_PATH/bin/omarchy-agent-resume" run'
-
-[Install]
-WantedBy=graphical-session.target
-UNIT
-
-  systemctl --user daemon-reload || return 1
-  systemctl --user enable "$unit_name" >/dev/null || return 1
+remove_state() {
+  rm -f "$state_file"
+  drop_old_unit
 }
 
 arm_locked() {
-  local state_json=$1 was_armed=false
-  is_armed && was_armed=true
-
-  # Enable the user unit before replacing the state file so a systemd failure
-  # never discards an earlier armed resume.
-  if ! install_and_enable_unit; then
-    if [[ $was_armed != "true" ]]; then
-      rm -f "$unit_file"
-    fi
-    return 1
-  fi
-  write_state_atomic "$state_json"
+  write_state_atomic "$1"
+  drop_old_unit
 }
 
 consume_state_locked() {
-  if ! is_armed; then
-    disarm_without_reload
-    return 0
-  fi
-
+  drop_old_unit
+  is_armed || return 0
   cat "$state_file"
-  disarm_without_reload
+  rm -f "$state_file"
 }
 
 cmd_set() {
@@ -313,11 +281,17 @@ cmd_off() {
     return 2
   fi
 
-  with_lock remove_unit_and_state
+  with_lock remove_state
   echo "Resume on next login is off."
 }
 
-cmd_run() {
+# What the old unit runs: it only takes itself away, under GNOME too. The session's start resumes.
+cmd_old_unit() {
+  with_lock drop_old_unit
+}
+
+# The Tinkero session's start, once a login.
+cmd_login() {
   if (( $# > 0 )); then
     echo "Unexpected argument: $1" >&2
     return 2
@@ -366,17 +340,16 @@ cmd_run() {
   fi
   [[ -n $prompt ]] && agent_args+=(--prompt "$prompt")
 
-  if [[ -n ${INVOCATION_ID:-} ]]; then
-    # Passwordless login reaches graphical-session.target before Wi-Fi finishes
-    # DHCP; wait briefly so the resumed agent does not fail its first request.
-    nm-online -q -t 30 || true
-    if [[ -n ${XDG_RUNTIME_DIR:-} ]]; then
-      local i
-      for (( i = 0; i < 20; i++ )); do
-        [[ -p "$XDG_RUNTIME_DIR/uwsm-app-daemon-in" && -p "$XDG_RUNTIME_DIR/uwsm-app-daemon-out" ]] && break
-        sleep 0.5
-      done
-    fi
+  # A login without a password comes before Wi-Fi has finished DHCP; wait
+  # briefly so the resumed agent does not fail its first request, and for the
+  # app daemon of uwsm that opens its window.
+  nm-online -q -t 30 || true
+  if [[ -n ${XDG_RUNTIME_DIR:-} ]]; then
+    local i
+    for (( i = 0; i < 20; i++ )); do
+      [[ -p "$XDG_RUNTIME_DIR/uwsm-app-daemon-in" && -p "$XDG_RUNTIME_DIR/uwsm-app-daemon-out" ]] && break
+      sleep 0.5
+    done
   fi
 
   exec omarchy-agent "${agent_args[@]}"
@@ -395,9 +368,12 @@ case "${1:-status}" in
     shift
     cmd_off "$@"
     ;;
-  run)
+  login)
     shift
-    cmd_run "$@"
+    cmd_login "$@"
+    ;;
+  run)
+    cmd_old_unit
     ;;
   --active)
     is_armed

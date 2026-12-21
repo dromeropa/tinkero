@@ -6,6 +6,8 @@ hl.on("hyprland.start", function()
 
   hl.exec_cmd("omarchy-launch-shell")
   hl.exec_cmd("tinkero-provision --session")
+  -- An agent session armed with `omarchy agent resume set` reopens here, at a Tinkero login only.
+  hl.exec_cmd("omarchy-agent-resume login")
   hl.exec_cmd("omarchy-hyprland-software-rendering")
   hl.exec_cmd(o.launch("omarchy-hyprland-monitor-watch"))
 
