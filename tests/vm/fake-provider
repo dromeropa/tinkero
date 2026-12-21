@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""fake-provider --port P --script FILE [--log FILE]: a pretend model provider for the VM check.
+
+It answers Claude Code's Messages API (written against Claude Code 2.1.355) on 127.0.0.1 only,
+with the replies in FILE, so that the check needs no account and nothing leaves the machine. It
+proves that skills are found and commands run; it proves nothing about a model.
+
+FILE is a JSON list. Reply N is given to a request that holds N tool results, since Claude Code
+sends helper requests in between; a request without tools (a helper) gets a short text. A reply
+is a list of blocks: {"text": "..."} or {"tool": "Bash", "input": {...}}. In a tool's input,
+{base} is the folder that Claude Code last named for a skill ("Base directory for this skill").
+Past the end of the list, the reply is "Done.". Each request is a JSON line in the log: what
+the agent was shown and its last tool result.
+"""
+import argparse, http.server, json, re
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--port", type=int, required=True), ap.add_argument("--script", required=True)
+ap.add_argument("--log", default="/dev/null")
+args = ap.parse_args()
+
+
+def texts(x):  # every string in a request, in order
+    if isinstance(x, str):
+        yield x
+    elif isinstance(x, dict):
+        for v in x.values():
+            yield from texts(v)
+    elif isinstance(x, list):
+        for v in x:
+            yield from texts(v)
+
+
+def reply_for(req):
+    results = [b for m in req.get("messages", []) if isinstance(m.get("content"), list)
+               for b in m["content"] if b.get("type") == "tool_result"]
+    whole = "\n".join(texts(req))
+    bases = re.findall(r"Base directory for this skill: (\S+)", whole)
+    entry = {"tools": len(req.get("tools") or []), "tool_results": len(results),
+             "skills_listed": sorted(set(re.findall(r"^- ([a-z0-9-]+): ", whole, re.M))),
+             "last_result": "\n".join(texts(results[-1].get("content", "")))[:3000] if results else None,
+             "skill_text": [t[:200] for t in texts(req.get("messages", [])) if "Base directory for this skill" in t]}
+    if not req.get("tools"):
+        return entry, [{"text": "OK"}]
+    script = json.load(open(args.script))
+    reply = script[len(results)] if len(results) < len(script) else [{"text": "Done."}]
+    base = bases[-1] if bases else ""
+    return entry, json.loads(json.dumps(reply).replace("{base}", base))
+
+
+def events(model, reply):
+    stop = "tool_use" if any("tool" in b for b in reply) else "end_turn"
+    yield "message_start", {"type": "message_start", "message": {
+        "id": "msg_fake", "type": "message", "role": "assistant", "model": model, "content": [],
+        "stop_reason": None, "stop_sequence": None, "usage": {"input_tokens": 1, "output_tokens": 1}}}
+    for i, b in enumerate(reply):
+        if "tool" in b:
+            start = {"type": "tool_use", "id": f"toolu_fake_{i}", "name": b["tool"], "input": {}}
+            delta = {"type": "input_json_delta", "partial_json": json.dumps(b["input"])}
+        else:
+            start, delta = {"type": "text", "text": ""}, {"type": "text_delta", "text": b["text"]}
+        yield "content_block_start", {"type": "content_block_start", "index": i, "content_block": start}
+        yield "content_block_delta", {"type": "content_block_delta", "index": i, "delta": delta}
+        yield "content_block_stop", {"type": "content_block_stop", "index": i}
+    yield "message_delta", {"type": "message_delta", "delta": {"stop_reason": stop, "stop_sequence": None},
+                            "usage": {"output_tokens": 1}}
+    yield "message_stop", {"type": "message_stop"}
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    log_message = lambda self, *a: None
+
+    def send(self, code, body, kind="application/json"):
+        self.send_response(code), self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body))), self.end_headers(), self.wfile.write(body)
+
+    def do_GET(self):
+        with open(args.log, "a") as log:
+            log.write(json.dumps({"path": self.path, "method": self.command}) + "\n")
+        self.send(404, b'{"type":"error","error":{"type":"not_found_error","message":"fake"}}')
+
+    def do_POST(self):
+        req = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+        if not self.path.startswith("/v1/messages") or "count_tokens" in self.path:
+            return self.send(200, b'{"input_tokens":1}') if "count_tokens" in self.path else self.do_GET()
+        entry, reply = reply_for(req)
+        with open(args.log, "a") as log:
+            log.write(json.dumps({"path": self.path, **entry, "reply": reply}) + "\n")
+        evs = list(events(req.get("model", "fake"), reply))
+        if not req.get("stream"):
+            msg = evs[0][1]["message"] | {"content": [], "stop_reason": evs[-2][1]["delta"]["stop_reason"]}
+            for b in reply:
+                msg["content"].append({"type": "tool_use", "id": "toolu_fake", "name": b["tool"], "input": b["input"]}
+                                      if "tool" in b else {"type": "text", "text": b["text"]})
+            return self.send(200, json.dumps(msg).encode())
+        self.send(200, "".join(f"event: {e}\ndata: {json.dumps(d)}\n\n" for e, d in evs).encode(), "text/event-stream")
+
+
+http.server.ThreadingHTTPServer(("127.0.0.1", args.port), Handler).serve_forever()
