@@ -85,7 +85,9 @@ removed, Tinkero offers to install it again.
 An agent that ends with an error in its first five seconds leaves its window open, with its own
 message and a line from Tinkero that names its version. After an update of the agent, the usual
 reason is an option that its maker renamed. `mise up` brings newer versions, and
-`omarchy default agent NAME` chooses another agent until then.
+`omarchy default agent NAME` chooses another agent until then. Started with `a` in a terminal, the
+agent runs in place of Tinkero's command, so its message stays in that terminal, without Tinkero's
+line.
 
 To see which agents still start as Tinkero starts them, run this, with your checkout of Tinkero in
 the place of `~/tinkero`. It needs podman, downloads a few gigabytes and takes about half an hour:

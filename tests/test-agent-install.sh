@@ -250,15 +250,25 @@ while read -r agent _; do
   title=$agent; [[ $agent == agy ]] && title="◆ Antigravity"
   assert_contains "$(cat "$LOG")" "omarchy-launch-tui --app-id=org.omarchy.agent --title=$title " "$agent: its window has its name"
 
-  # it ends with an error as it starts
-  stub_agent "$agent" 3; : > "$LOG"
-  out=$(omarchy-agent --inline --agent "$agent" </dev/null 2>&1); rc=$?
+  # it ends with an error as it starts, in its window (whose wait for a key is a stub here)
+  stub_agent "$agent" 3; : > "$LOG"; printf '#!/bin/bash\necho "omarchy-show-done $*" >> "$LOG"\n' > "$d/bin/omarchy-show-done"; chmod +x "$d/bin/omarchy-show-done"
+  out=$(omarchy-agent --agent "$agent" </dev/null 2>&1); rc=$?; rm "$d/bin/omarchy-show-done"
   assert_eq "$rc" 3 "$agent, broken: its exit status is passed on"
   assert_contains "$out" "error: unknown option" "$agent, broken: its own message is there"
   line=$(grep -F "$agent 7.8.9-beta.1 " <<<"$out")
   assert_contains "$line" "mise up" "$agent, broken: one line names it, its version and mise up"
   assert_contains "$line" "omarchy default agent" "$agent, broken: and how to choose another"
   assert_eq "$(grep -c 'mise up' <<<"$out")" 1 "$agent, broken: once"
+  assert_contains "$(cat "$LOG")" "omarchy-show-done 3" "$agent, broken: and the window waits"
+  # in this terminal (the alias a) the agent takes the script's place, as in 45.0: the person's
+  # own shell is its parent, so Ctrl-Z stops it as a job of that shell and fg brings it back
+  stub_agent "$agent"; printf 'echo $$ > %q\n' "$d/agent.pid" >> "$HOME/.local/share/mise/shims/$agent"
+  # shellcheck disable=SC2016  # the inner shell expands $$
+  bash -c 'echo $$ > "$1"; exec omarchy-agent --inline --agent "$2"' _ "$d/caller.pid" "$agent" </dev/null >/dev/null 2>&1
+  assert_eq "$(cat "$d/agent.pid" 2>&1)" "$(cat "$d/caller.pid")" "$agent, in this terminal: the agent replaces omarchy-agent"
+  stub_agent "$agent" 3; out=$(omarchy-agent --inline --agent "$agent" </dev/null 2>&1); rc=$?
+  assert_eq "$rc" 3 "$agent, broken, in this terminal: its exit status is passed on"
+  assert_contains "$out" "error: unknown option" "$agent, broken, in this terminal: its own message stays on screen"
 
   # it was removed: offered for installation, also when its account dispatcher is still there
   newhome; w=$HOME/.local/state/omarchy/agent-accounts/bin; mkdir -p "$w" "$HOME/.config/omarchy/defaults"; echo "$agent" > "$HOME/.config/omarchy/defaults/agent"
@@ -326,7 +336,7 @@ assert_contains "$out" "closed " "crush with a prompt, in this terminal: the ans
 stub_agent crush 3 5.2; out=$(python3 "$d/window.py" 9 omarchy-agent --agent crush)
 assert_contains "$out" "closed " "an error after five seconds is the agent's own business: the window closes"
 printf '#!/bin/bash\nexit 1\n' > "$HOME/.local/share/mise/shims/crush"
-assert_contains "$(omarchy-agent --inline --agent crush </dev/null 2>&1)" "crush (version unknown) " "broken: says so when it cannot name its version either"
+assert_contains "$(python3 "$d/window.py" 2 omarchy-agent --agent crush)" "crush (version unknown) " "broken: says so when it cannot name its version either"
 cp "$d/launch-tui.plain" "$d/bin/omarchy-launch-tui"
 
 # a prompt of several words is passed on untouched

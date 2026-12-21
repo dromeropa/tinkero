@@ -4,13 +4,13 @@
 # omarchy:args=[--inline] [--pick] [--agent <id>] [--session <id>|--continue] [--app-id=<app-id>]
 # omarchy:examples=omarchy agent | omarchy agent --inline | omarchy agent --agent codex
 
-# Runs the agent and stays behind it. One that ends with an error as it starts,
-# such as after an update that renamed a flag, would take its window and what it
-# said with it. So the window (hold) stays until a key is pressed, with a line on
-# how to go on. Closed (129), Ctrl-C (130) and stopped (143) are no errors.
+# Runs the agent in its window and stays behind it. One that ends with an error
+# as it starts, such as after an update that renamed a flag, would take its window
+# and what it said with it. So the window stays until a key is pressed, with a
+# line on how to go on. Closed (129), Ctrl-C (130) and stopped (143) are no errors.
 run_agent() {
-  local where=$1 agent=$2 began=$EPOCHREALTIME status version
-  shift 2
+  local agent=$1 began=$EPOCHREALTIME status version
+  shift
   "$@"
   status=$?
   if ((status != 0 && status != 129 && status != 130 && status != 143 &&
@@ -19,10 +19,10 @@ run_agent() {
     version=${version%.}
     printf "\n%s %s stopped with an error as it started. If its own message does not help: 'mise up' brings newer versions, and 'omarchy default agent <name>' chooses another agent.\n" \
       "$agent" "${version:-(version unknown)}" >&2
-    [[ $where == "hold" ]] && omarchy-show-done "$status"
+    omarchy-show-done "$status"
   # crush run answers a prompt and ends, and its window would take the answer
   # with it: that window stays too, unless it was stopped.
-  elif [[ $where == "hold" && $1 == crush && ${2:-} == run ]] && ((status != 129 && status != 130 && status != 143)); then
+  elif [[ $1 == crush && ${2:-} == run ]] && ((status != 129 && status != 130 && status != 143)); then
     omarchy-show-done "$status"
   fi
   return "$status"
@@ -34,7 +34,7 @@ export PATH="$PATH:${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}/s
 # This script's own call, from inside the window it opens below.
 if [[ ${1:-} == "--run" ]]; then
   shift
-  run_agent hold "$@"
+  run_agent "$@"
   exit
 fi
 
@@ -316,9 +316,13 @@ agy) title="◆ Antigravity" ;;
 *) title=$agent ;;
 esac
 
+# In this terminal the agent takes this script's place, so the person's own shell
+# is its parent: Ctrl-Z stops it as a job of that shell, and fg brings it back.
+# A script waiting in between would wait for ever on an agent that stops only
+# itself. Its own error stays on screen here anyway.
 if [[ $inline == "true" ]]; then
   [[ $title != "$agent" ]] && printf '\e]2;%s\a' "$title"
-  run_agent here "$agent" "${command[@]}"
+  exec "${command[@]}"
 else
   # A fixed app-id rather than the default org.omarchy.<binary>, so every agent
   # window shares one class for window rules and themes to single out.
