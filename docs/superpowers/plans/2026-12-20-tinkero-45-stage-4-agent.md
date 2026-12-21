@@ -184,3 +184,7 @@ This task triggers `copr-build` for `tinkero`, Fedora 45 only, and for another p
 - Task 5: the provisioning lock is a file in the runtime folder. A login waits 30 s (its limit is 60), a session start 60 s and then still starts its units; a run by hand waits as long as it takes.
 - Task 5: an unreadable `seeded.tsv` is copied aside and its good rows are kept, rather than all of it set aside, so files already seeded are not taken for the user's own.
 - Task 5: `crush run` holds its window like a failed start does, since it ends after its answer; Ctrl-C and a closed window still close it.
+- Task 6: the firewall was opened only while something was installed: for dnf, root's HTTP(S) and the system's DNS; for mise, also the addresses of the hosts it downloads from. Agents started from the picker start right after their installation, in that window.
+- Task 6: all three agents were at their newest, so for `mise up` with the agents running each was first put one version back and started.
+- Task 6: the GNOME comparison has one record before Tinkero and one control (a logout and login), as the noise of stage 3's controls is already in `cmp`.
+- Task 6: opencode's "1 plugin failed" (herdr's plugin in the shape opencode 2.6 no longer loads) is written down as a fail, not fixed: the fix is in the herdr package.
