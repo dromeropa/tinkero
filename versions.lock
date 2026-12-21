@@ -5,7 +5,7 @@
 # Tinkero's own version: the Fedora release it targets, then a counter. release is the RPM's:
 # raise it to build the same version again, and start at 1 with a new version. Provisioning
 # runs again when either changes (the release string is version-release).
-version=45.0
+version=45.1
 release=1
 
 # The Fedora release install.sh accepts. The script carries this number and the tag v<version>

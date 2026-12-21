@@ -1,7 +1,7 @@
 # Tinkero 45, stage 4: the check in a clean VM
 
 **Date:** 2026-12-21. **Plan:** `docs/superpowers/plans/2026-12-20-tinkero-45-stage-4-agent.md`, Task 6.
-**Result: every line passes but opencode's, fixed by ruling and not re-checked in the VM. opencode showed "1 plugin failed" at every start, because herdr's plugin for it no longer loads in opencode 2.6; by a ruling after the check Tinkero no longer installs it (below). What needs a real account is Diego's list at the end.**
+**Result: every line passes. opencode showed "1 plugin failed" at every start, because herdr's plugin for it no longer loads in opencode 2.6; by a ruling after the check Tinkero no longer installs it and takes out the one 45.0 put in, which the fix wave checked in the VM (below). What needs a real account is Diego's list at the end.**
 
 ## What was tested
 

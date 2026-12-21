@@ -25,7 +25,7 @@ The [design](docs/superpowers/specs/2026-12-18-tinkero-45-keep-list-design.md) s
 You need Fedora 45 Workstation on an x86_64 computer, with its own login screen (GDM), and an account that may use `sudo`. In a terminal, as yourself and not as root:
 
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/dromeropa/tinkero/v45.0/install.sh && bash install.sh
+curl -fsSLO https://raw.githubusercontent.com/dromeropa/tinkero/v45.1/install.sh && bash install.sh
 ```
 
 The script first checks the computer and changes nothing. Then it shows what it will do and asks, twice: before it adds the repository and the packages, and before it writes settings into your home folder. `sudo` asks for your password, and `dnf` asks too: whether to enable the repository, perhaps how to treat packages from different sources (press `Enter` for its suggestion), then whether to install the packages it lists, and whether to import the repository's key. A no to any of these stops the script, which says what was done until then. After a no to the question about your settings, choosing Tinkero at the login screen still creates its settings, as it does for any user. A settings file you already have is never overwritten, with one exception: a `~/.config/hypr/hyprland.lua` exactly as Hyprland itself generates it, which nobody has edited, makes room for Tinkero's, and a copy stays beside it.
@@ -119,7 +119,7 @@ The desktop portal asks what to record, and nothing else. The recorder's authors
 
 ## Plugins and the lock screen
 
-The bar, the panels and the lock screen are one program, the shell, and the plugins you add run inside it. A plugin that hangs freezes the lock screen with it. So Tinkero asks the shell every 5 seconds whether it still answers. After about 20 seconds without an answer it starts the shell again, without your plugins for the rest of that session, and says so; `omarchy plugin enable ID` turns one on again. If the lid is closed, or the computer suspended, in the half minute after a plugin hung, the screen cannot lock first and the computer sleeps unlocked. When it wakes, the first shell that answers locks the screen before anything else.
+The bar, the panels and the lock screen are one program, the shell, and the plugins you add run inside it. A plugin that hangs freezes the lock screen with it. So Tinkero asks the shell every 5 seconds whether it still answers. After about 20 seconds without an answer it starts the shell again, without your plugins for the rest of that session, and says so; `omarchy plugin enable ID` turns one on again. If the lid is closed, or the computer suspended, in the half minute after a plugin hung, the screen cannot lock first and the computer sleeps unlocked. When it wakes, the first shell that answers locks the screen, within about a quarter of a minute.
 
 ## What the agents panel asks
 

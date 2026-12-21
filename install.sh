@@ -11,7 +11,7 @@ set -euo pipefail
 copr=${TINKERO_COPR:-dromero/tinkero}
 # The tag this script is fetched from and the Fedora release it installs on. Both belong to the
 # script and are not read from the environment; tests/test-install.sh compares them with versions.lock.
-TINKERO_REF=v45.0
+TINKERO_REF=v45.1
 tinkero_fedora_env=${TINKERO_FEDORA:-}
 TINKERO_FEDORA=45
 # Where the preflight looks for the package. Only a check in a VM, which installs from a repository
