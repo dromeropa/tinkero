@@ -554,10 +554,12 @@ session_mode() {   # FORCE (0|1)
   let_go
   # tinkero-session-end took the block out of gtk.css, which GNOME reads too.
   omarchy-theme-set-glass --set-gtk || say "the glassy look could not be put into gtk.css"
-  # herdr's opencode plugin that 45.0 put in, which opencode 2.6 cannot load. Only a noted one; it
-  # warns itself when it cannot, and once the note is gone a login does nothing here.
-  omarchy-agent-integrate-herdr --drop opencode || true
   start_units
+  # herdr's opencode plugin that 45.0 put in, which opencode 2.6 cannot load. Only a noted one; it
+  # warns itself when it cannot, and once the note is gone a login does nothing here. After the
+  # units, and for 10 seconds at most, so that an uninstall that waits never keeps the lock before
+  # suspend from starting, nor the login from going on.
+  timeout --kill-after=2s 10s omarchy-agent-integrate-herdr --drop opencode || true
   first_session_notices
   return $rc
 }
