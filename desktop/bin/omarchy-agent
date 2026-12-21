@@ -17,6 +17,11 @@ run_agent() {
     ${EPOCHREALTIME/[.,]/} - ${began/[.,]/} < 5000000)); then
     version=$(timeout 5 "$agent" --version </dev/null 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)+[0-9A-Za-z.+-]*' | head -n 1)
     version=${version%.}
+    # An agent that dies with the terminal raw or the mouse reported would have
+    # the next mouse move taken for the key that closes the window: set it right,
+    # mouse reports off, back to the main screen, the cursor shown.
+    stty sane 2>/dev/null
+    [[ -t 2 ]] && printf '\e[?1000l\e[?1002l\e[?1003l\e[?1006l\e[?1049l\e[?25h' >&2
     printf "\n%s %s stopped with an error as it started. If its own message does not help: 'mise up' brings newer versions, and 'omarchy default agent <name>' chooses another agent.\n" \
       "$agent" "${version:-(version unknown)}" >&2
     omarchy-show-done "$status"

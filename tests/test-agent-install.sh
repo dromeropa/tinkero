@@ -5,7 +5,7 @@
 source "$(dirname "$0")/lib.sh"
 d=$(mktmp); R=$ROOT/desktop/bin; export LOG=$d/log REGISTRY=$ROOT/tests/fixtures/mise-registry.tsv
 mkdir -p "$d/bin" "$d/tools"
-for t in awk basename bash cat chmod cmp comm cp cut date dirname env find flock grep head id install jq ln ls mkdir mkfifo mktemp mv paste ps python3 readlink rm sed setsid sleep sort stat tail tee timeout touch tr uname uniq wc xargs; do
+for t in awk basename bash cat chmod cmp comm cp cut date dirname env find flock grep head id install jq ln ls mkdir mkfifo mktemp mv paste ps python3 readlink rm sed setsid sleep sort stat stty tail tee timeout touch tr uname uniq wc xargs; do
   ln -s "$(type -P "$t")" "$d/tools/$t"
 done
 # command, tool in mise's registry
@@ -335,6 +335,15 @@ stub_agent crush 0; out=$(python3 "$d/window.py" 3 omarchy-agent --inline --agen
 assert_contains "$out" "closed " "crush with a prompt, in this terminal: the answer is there already"
 stub_agent crush 3 5.2; out=$(python3 "$d/window.py" 9 omarchy-agent --agent crush)
 assert_contains "$out" "closed " "an error after five seconds is the agent's own business: the window closes"
+# an agent that dies with the terminal raw and the mouse reported: the terminal is set right
+# before the line, so that a mouse move is no key that closes the window at once
+printf '#!/bin/bash\nstty raw -echo; printf "\\e[?1000h\\e[?1006h"; exit 3\n' > "$HOME/.local/share/mise/shims/crush"
+# shellcheck disable=SC2016  # the stub expands these when it runs
+printf '#!/bin/bash\nstty -a </dev/tty | grep -oE -- "(^| )-?icanon" >> "$LOG"\n' > "$d/bin/omarchy-show-done"; chmod +x "$d/bin/omarchy-show-done"
+: > "$LOG"; out=$(python3 "$d/window.py" 2 omarchy-agent --agent crush); rm "$d/bin/omarchy-show-done"
+assert_eq "$(grep icanon "$LOG" | tr -d ' ')" icanon "raw terminal: set sane again before the window waits"
+reset=$'\e[?1000l\e[?1002l\e[?1003l\e[?1006l\e[?1049l\e[?25h'
+assert_contains "${out%%stopped with an error*}" "$reset" "raw terminal: mouse reports off, main screen, cursor shown, before the line"
 printf '#!/bin/bash\nexit 1\n' > "$HOME/.local/share/mise/shims/crush"
 assert_contains "$(python3 "$d/window.py" 2 omarchy-agent --agent crush)" "crush (version unknown) " "broken: says so when it cannot name its version either"
 cp "$d/launch-tui.plain" "$d/bin/omarchy-launch-tui"
