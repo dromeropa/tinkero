@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # omarchy:summary=Install herdr's status and session-restore integration for coding agents
-# omarchy:args=<agent...> | --remove
+# omarchy:args=<agent...> | --remove | --drop opencode
 # omarchy:hidden=true
 
 # omarchy-install-ai-cli runs this once it has installed an agent's package.
@@ -15,6 +15,26 @@
 
 config=${XDG_CONFIG_HOME:-$HOME/.config}
 notes=${XDG_STATE_HOME:-$HOME/.local/state}/tinkero/herdr-integrations
+
+# herdr's plugin for opencode does not load in opencode 2.6, which then says "1 plugin failed" at
+# every start, so opencode gets none. drop_opencode takes out one that Tinkero 45.0 put in and noted,
+# and nothing else; tinkero-provision --session runs it at every login as --drop opencode, which is
+# where an upgraded home reaches it. Without a note it does nothing.
+drop_opencode() {
+  grep -qs $'^opencode\t' "$notes" || return 0
+  if herdr integration uninstall opencode >/dev/null </dev/null; then
+    grep -v $'^opencode\t' "$notes" >"$notes.new" || true
+    mv "$notes.new" "$notes"
+    [[ -s $notes ]] || rm -f "$notes"
+  else
+    echo "Could not take the herdr integration out of opencode; it is in $config/opencode" >&2
+  fi
+}
+
+if [[ ${1:-} == "--drop" ]]; then
+  [[ ${2:-} == "opencode" ]] && drop_opencode
+  exit 0
+fi
 
 if [[ ${1:-} == "--remove" ]]; then
   [[ -f $notes ]] || exit 0
@@ -52,7 +72,11 @@ for agent in "$@"; do
   codex) target=codex dir=${CODEX_HOME:-$HOME/.codex} ;;
   grok) target=grok dir=${GROK_HOME:-$HOME/.grok} ;;
   copilot) target=copilot dir=$HOME/.copilot ;;
-  opencode) target=opencode dir=$config/opencode ;;
+  # None for opencode (drop_opencode, above).
+  opencode)
+    drop_opencode
+    continue
+    ;;
   agy) target=antigravity-cli dir=$HOME/.gemini/config ;;
   cursor-agent) target=cursor dir=$HOME/.cursor ;;
   devin) target=devin dir=$config/devin ;;
