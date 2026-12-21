@@ -251,7 +251,9 @@ while read -r agent _; do
   assert_contains "$(cat "$LOG")" "omarchy-launch-tui --app-id=org.omarchy.agent --title=$title " "$agent: its window has its name"
 
   # it ends with an error as it starts, in its window (whose wait for a key is a stub here)
-  stub_agent "$agent" 3; : > "$LOG"; printf '#!/bin/bash\necho "omarchy-show-done $*" >> "$LOG"\n' > "$d/bin/omarchy-show-done"; chmod +x "$d/bin/omarchy-show-done"
+  stub_agent "$agent" 3; : > "$LOG"
+  # shellcheck disable=SC2016  # the stub expands these when it runs
+  printf '#!/bin/bash\necho "omarchy-show-done $*" >> "$LOG"\n' > "$d/bin/omarchy-show-done"; chmod +x "$d/bin/omarchy-show-done"
   out=$(omarchy-agent --agent "$agent" </dev/null 2>&1); rc=$?; rm "$d/bin/omarchy-show-done"
   assert_eq "$rc" 3 "$agent, broken: its exit status is passed on"
   assert_contains "$out" "error: unknown option" "$agent, broken: its own message is there"
