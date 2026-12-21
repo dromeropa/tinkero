@@ -11,7 +11,8 @@ and each stage has its own plan under `docs/superpowers/plans/`.
   guides that describe its build, are history.
 - Tinkero 45: stage 0 (spike), stage 1 (packages), stage 2 (the desktop) and stage 3 (provisioning,
   GNOME protection, `install.sh`, publishing) are done. 45.0 is in the COPR since 2026-12-20, tagged
-  `v45.0`. Stage 4 (agents, accounts, console) comes next.
+  `v45.0`. Stage 4 (agents, accounts, console) is done too: 45.1 is in the COPR since 2026-12-21,
+  tagged `v45.1`. Stage 5 (the laptop) comes next.
 
 ## The loop
 
