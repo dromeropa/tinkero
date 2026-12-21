@@ -98,6 +98,37 @@ A local 45.1 built from the fix wave (#130), from the clean checkpoint, with the
 
 The virtual screen stays dark after waking (virtio-gpu reports errors), so the lock was read from the shell and from Hyprland, not seen. The clock alarm did not wake the virtual machine; a key did.
 
+## 45.1 published
+
+On 2026-12-21 `tinkero` 45.1-1 was built in the COPR `dromero/tinkero`, for `fedora-45-x86_64` only, as build 11570128, from commit `8e63ef8`, which is tagged `v45.1`. No other package was built. Then two rounds in `tinkero-45-fresh`, each from its clean checkpoint, with no repository of our own in the VM and `TINKERO_REPO_URL` not set. The firewall was Task 6's: closed, and opened only while something was installed. The checkpoint was not changed; pictures and logs are in `~/scratch/tinkero-stage4/t7/`.
+
+**(a) Installed as a stranger would.**
+
+| Check | Result |
+|---|---|
+| The README's command at `v45.1`, word for word, typed in GNOME's terminal, every question answered by hand: yes, the password, yes to the repository, `Enter` for dnf's suggestion, yes to the packages and to the key, the password, yes to the settings | Pass, 107 packages, "provisioned for 45.1-1". `sudo` asked a second time before `tinkero-pam-sync`, because the download took longer than its five minutes |
+| The package comes from the COPR, signed | Pass: dnf names `copr:copr.fedorainfracloud.org:dromero:tinkero` as the source of `tinkero-45.1-1.fc45` and 21 others; rpm shows the COPR's key `61882ff71c79e3bd` |
+| `omarchy-version` | Pass: `45.1-1`. The first login set everything up: the shell answers, no configuration error, no failed unit |
+| The lock | Pass: `Super` + `Ctrl` + `L` locks (secure), a wrong password is refused and counted, the right one opens it and clears the count |
+| A theme | Pass: `Super` + `Ctrl` + `T`, Nord chosen, the desktop changes |
+| One agent from the menu | Pass: Install > AI > CLI > Claude Code, 2.1.353 through mise, "Done! Press any key to close". It was not started; `claude --version` answers. The firewall let only mise's hosts through for the installation and was closed again at once. mise's first try at GitHub was dropped (an address that was not in the window) and its second went through |
+| Logged out in the menu, then GNOME, compared with the record from before the installation | Pass: as in stage 3 and Task 6, only what the README names (the seven programs, GNOME Console as the terminal through `xdg-terminal-exec`, the fonts, Tinkero's files in `/etc` and the COPR's, the agent's launcher, the skills, mise, the settings files, one line in `.bashrc`) and what dnf and the programs wrote for themselves |
+| Removal by the README's steps, from GNOME | Pass: `tinkero-provision --remove` lists what it keeps, `sudo dnf remove tinkero` takes 107 packages, `dnf copr remove` the repository. GNOME and the login screen are as before. What stays in the home folder is what stage 3 found, plus Claude Code's own files under mise |
+| SELinux | Enforcing, no AVC, USER_AVC or SELINUX_ERR, before and after the removal |
+
+**(b) Updated from the published 45.0.**
+
+| Check | Result |
+|---|---|
+| 45.0 from the COPR | `dnf copr enable`, `dnf install tinkero-45.0-1.fc45` (signed with the same key), then what `install.sh` runs after it: `tinkero-pam-sync`, `--tally`, `tinkero-provision --yes` |
+| In the 45.0 session: Nord chosen, a line of the user's own at the end of `~/.config/hypr/bindings.lua`, `~/Work/notes.txt` | Done |
+| `sudo dnf upgrade` in a terminal of the running session | Pass: the password, 13 packages with `tinkero` 45.1-1 from the COPR among them (and `selinux-policy`), "Complete!" |
+| The session goes on | Pass: the same Hyprland and shell as before the upgrade, the shell answers, no failed unit, no configuration error. Tinkero's idle lock came on during the download and opened with the password |
+| The lock | Pass: `Super` + `Ctrl` + `L` locks (secure), a wrong password is refused, the right one opens it |
+| The next login sets up 45.1 | Pass: logged out in the menu and in again; the release is `45.1-1`, the steps ran at that login, the desktop is complete with Nord |
+| The user's files are kept | Pass: `bindings.lua` (counted as "yours"), `notes.txt` and `.bashrc` have the same checksums. The other files in the home folder that changed or came are logs, session and state files, Fcitx's own settings and Tinkero's dconf database |
+| SELinux | Enforcing, no AVC |
+
 ## Left as it is
 
 - The first-login notices ("Welcome to Tinkero", "Set your default agent") are critical: they stay on screen until clicked, also after a restart, and the invitation stays after an agent was chosen in the panel.
