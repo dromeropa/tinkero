@@ -361,24 +361,24 @@ assert_contains "$got" $'binary:   /opt/a b/--dry "run" it\'s' "crash: and its p
 # shellcheck disable=SC2016  # the stubs read their variables when they run
 printf '#!/bin/bash\necho "omarchy-notification-send $*" >> "$LOG"\n' > "$d/bin/omarchy-notification-send"; rm "$d/bin/journalctl"
 # resuming a session after a restart: armed without a unit, started by the Tinkero session itself
-export BOOT=$d/boot_id OMARCHY_BOOT_ID_FILE=$d/boot_id; echo boot-a > "$BOOT"
+export OMARCHY_BOOT_ID_FILE=$d/boot_id; echo boot-a > "$OMARCHY_BOOT_ID_FILE"
 newhome; default codex; stub_agent codex; mkdir -p "$HOME/a dir"
 out=$(cd "$HOME/a dir" && omarchy-agent-resume set --continue --prompt "$dashed" 2>&1); rc=$?
 assert_eq "$rc" 0 "resume: is armed"; assert_contains "$out" "(continue latest)" "resume: and says what"
 assert_eq "$(find "$HOME" -path '*systemd*' | wc -l):$(grep -c systemctl "$LOG")" "0:0" "resume: no unit is written or enabled"
 assert_eq "$(ran omarchy-agent-resume login):$(omarchy-agent-resume --active; echo $?)" ":0" "resume: a login of the same boot opens nothing and leaves it armed"
-echo boot-b > "$BOOT"
+echo boot-b > "$OMARCHY_BOOT_ID_FILE"
 assert_eq "$(ran omarchy-agent-resume login)" "$(codex_got "$dashed" "<resume><--last>")" "resume: the first login of the next boot opens the agent with the whole text"
 assert_eq "$(omarchy-agent-resume --active; echo $?):$(ran omarchy-agent-resume login)" "1:" "resume: once"
 # it keeps 12 hours: a resume armed earlier is dropped with one line in the journal, and opens nothing
-newhome; default codex; stub_agent codex; echo boot-a > "$BOOT"; (cd "$HOME" && omarchy-agent-resume set --prompt hello >/dev/null 2>&1)
+newhome; default codex; stub_agent codex; echo boot-a > "$OMARCHY_BOOT_ID_FILE"; (cd "$HOME" && omarchy-agent-resume set --prompt hello >/dev/null 2>&1)
 f=$HOME/.local/state/omarchy/agent-resume.json
-jq '.armed_epoch -= 43260' "$f" > "$f.x" && mv "$f.x" "$f"; echo boot-b > "$BOOT"
+jq '.armed_epoch -= 43260' "$f" > "$f.x" && mv "$f.x" "$f"; echo boot-b > "$OMARCHY_BOOT_ID_FILE"
 assert_eq "$(ran omarchy-agent-resume login):$(omarchy-agent-resume --active; echo $?)" ":1" "resume, armed over 12 hours ago: nothing opens, and it is dropped"
 assert_eq "$(grep -c '^logger ' "$LOG")" 1 "resume, armed over 12 hours ago: one line in the journal"
 assert_contains "$(cat "$LOG")" "older than 12 hours" "resume, armed over 12 hours ago: the line says why"
-newhome; default codex; stub_agent codex; echo boot-a > "$BOOT"; (cd "$HOME" && omarchy-agent-resume set --prompt hello >/dev/null 2>&1)
-jq '.armed_epoch -= 43140' "$f" > "$f.x" && mv "$f.x" "$f"; echo boot-b > "$BOOT"
+newhome; default codex; stub_agent codex; echo boot-a > "$OMARCHY_BOOT_ID_FILE"; (cd "$HOME" && omarchy-agent-resume set --prompt hello >/dev/null 2>&1)
+jq '.armed_epoch -= 43140' "$f" > "$f.x" && mv "$f.x" "$f"; echo boot-b > "$OMARCHY_BOOT_ID_FILE"
 assert_eq "$(ran omarchy-agent-resume login)" "$(codex_got hello)" "resume, armed under 12 hours ago: it opens"
 # a state that cannot be read is cleared, not kept
 for junk in 'not json' '{"agent":"codex"}' '{"agent":"codex","armed_epoch":"soon","boot_id":"x"}' '[]'; do
@@ -392,7 +392,7 @@ assert_eq "$(grep -rl 'omarchy-agent-resume' "$ROOT/desktop/default" "$ROOT/desk
 assert_eq "$(grep -rl '\[Install\]' "$ROOT/desktop/bin" "$ROOT/bin")" "" "resume: no command of ours writes a unit with [Install]"
 # an old enabled unit, armed or not, is taken away for this user, and only the session's start resumes
 for how in login run off set; do
-  newhome; default codex; stub_agent codex; echo boot-a > "$BOOT"; (cd "$HOME" && omarchy-agent-resume set --prompt hello >/dev/null 2>&1); echo boot-b > "$BOOT"
+  newhome; default codex; stub_agent codex; echo boot-a > "$OMARCHY_BOOT_ID_FILE"; (cd "$HOME" && omarchy-agent-resume set --prompt hello >/dev/null 2>&1); echo boot-b > "$OMARCHY_BOOT_ID_FILE"
   u=$HOME/.config/systemd/user; mkdir -p "$u/graphical-session.target.wants"; : > "$LOG"
   printf '[Unit]\nDescription=old\n[Service]\nExecStart=/bin/true\n[Install]\nWantedBy=graphical-session.target\n' > "$u/omarchy-agent-resume.service"
   ln -s ../omarchy-agent-resume.service "$u/graphical-session.target.wants/omarchy-agent-resume.service"
