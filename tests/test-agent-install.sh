@@ -281,6 +281,15 @@ for code in 0 130 143 129; do
   assert_contains "$out" "closed " "ended with $code: the window closes"
   if grep -q 'mise up' <<<"$out"; then not_ok "ended with $code: no word of it" "$out"; else ok "ended with $code: no word of it"; fi
 done
+# crush run answers a prompt and ends: its window stays until a key, or the answer goes with it
+for code in 0 1; do
+  stub_agent crush $code; out=$(python3 "$d/window.py" 3 omarchy-agent --agent crush --prompt "$dashed")
+  assert_contains "$out" "open " "crush with a prompt, ended with $code: its window stays with the answer"
+done
+stub_agent crush 130; out=$(python3 "$d/window.py" 3 omarchy-agent --agent crush --prompt "$dashed")
+assert_contains "$out" "closed " "crush with a prompt, stopped with Ctrl-C: the window closes"
+stub_agent crush 0; out=$(python3 "$d/window.py" 3 omarchy-agent --inline --agent crush --prompt "$dashed")
+assert_contains "$out" "closed " "crush with a prompt, in this terminal: the answer is there already"
 stub_agent crush 3 5.2; out=$(python3 "$d/window.py" 9 omarchy-agent --agent crush)
 assert_contains "$out" "closed " "an error after five seconds is the agent's own business: the window closes"
 printf '#!/bin/bash\nexit 1\n' > "$HOME/.local/share/mise/shims/crush"
