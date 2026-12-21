@@ -526,6 +526,22 @@ mkdir -p "$HOME/.local/state/omarchy/current"; echo "Tokyo Night" > "$HOME/.loca
 assert_contains "$(cat "$LOG")" "omarchy-theme-set Tokyo Night" "session: a theme set headless at install is applied once inside the session"
 : > "$LOG"; "$T" --session >/dev/null 2>&1
 assert_eq "$(grep -c '^omarchy-theme-set' "$LOG")" 0 "session: and only once"
+# herdr's opencode plugin, which 45.0 put in and opencode 2.6 cannot load: an upgraded home loses it at login
+newhome 53; "$T" --session >/dev/null 2>&1; note=$HOME/.local/state/tinkero/herdr-integrations
+printf 'opencode\t%s\nclaude\t%s\n' "$HOME/.config/opencode" "$HOME/.claude" > "$note"
+: > "$LOG"; "$T" --session >/dev/null 2>&1
+assert_contains "$(cat "$LOG")" "herdr integration uninstall opencode" "session: herdr's opencode integration from 45.0 is taken out at login"
+assert_eq "$(cut -f1 "$note")" "claude" "session: and only its note goes"
+: > "$LOG"; "$T" --session >/dev/null 2>&1
+assert_eq "$(grep -c '^herdr' "$LOG")" 0 "session: the next login does nothing more with herdr"
+printf 'opencode\t%s\n' "$HOME/.config/opencode" > "$note"
+: > "$LOG"; "$T" --session >/dev/null 2>&1 && rc0=0 || rc0=$?
+assert_no_path "$note" "session: with opencode the only note, the notes file goes too"
+printf 'opencode\t%s\n' "$HOME/.config/opencode" > "$note"
+: > "$LOG"; out=$(HERDR_FAILS=opencode "$T" --session 2>&1) && rc=0 || rc=$?
+assert_eq "$rc:$(cut -f1 "$note")" "$rc0:opencode" "session: an uninstall that fails does not change the login's outcome, and the note stays for the next"
+assert_contains "$out" "Could not take the herdr integration out of opencode" "session: and it says so"
+assert_contains "$(cat "$LOG")" "systemctl --user start omarchy-keep.service" "session: the units still start"
 
 # 11. --remove undoes what was written and keeps what the user changed
 export HOME=$d/home8; : > "$LOG"

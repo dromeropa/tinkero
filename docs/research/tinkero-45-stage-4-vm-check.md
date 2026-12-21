@@ -1,7 +1,7 @@
 # Tinkero 45, stage 4: the check in a clean VM
 
 **Date:** 2026-12-21. **Plan:** `docs/superpowers/plans/2026-12-20-tinkero-45-stage-4-agent.md`, Task 6.
-**Result: every line passes. opencode showed "1 plugin failed" at every start, because herdr's plugin for it no longer loads in opencode 2.6; by a ruling after the check Tinkero no longer installs it (below). What needs a real account is Diego's list at the end.**
+**Result: every line passes but opencode's, fixed by ruling and not re-checked in the VM. opencode showed "1 plugin failed" at every start, because herdr's plugin for it no longer loads in opencode 2.6; by a ruling after the check Tinkero no longer installs it (below). What needs a real account is Diego's list at the end.**
 
 ## What was tested
 
@@ -59,7 +59,7 @@ The first try looped: the pretend provider gave two tool calls the same id, and 
 
 **Fail: opencode says "1 plugin failed" at every start** (`opencode-skills.png` before it, `old-agents-running.png`, where opencode 2.6.4 shows it in red: "Plugin failed: /home/tink/.config/opencode/plugins/herdr-agent-state.js"). Its log: "Plugin must export a default definition with an id and an effect or setup function". That file is herdr's own (`herdr integration install opencode`, integration version 10, herdr `0.8.0^13.git0766aa5`), which Tinkero runs when opencode is installed. opencode 2.6 wants another shape of plugin. opencode itself works; herdr cannot show its state. Not fixed here: the fix is a herdr whose opencode plugin has the new shape, which is a change to the herdr package and its COPR build, not to Tinkero's code. Leaving opencode out of `omarchy-agent-integrate-herdr` would hide the message but is a choice of feature, not a small fix.
 
-**Ruling, after this check:** Tinkero no longer installs herdr's opencode integration, and takes out one that 45.0 installed and noted (`omarchy-agent-integrate-herdr`, with a test). opencode's line is fixed by this ruling; it was not checked again in the VM.
+**Ruling, after this check:** Tinkero no longer installs herdr's opencode integration (`omarchy-agent-integrate-herdr`). One that 45.0 installed and noted is taken out at the next login after the upgrade: `tinkero-provision --session` runs `omarchy-agent-integrate-herdr --drop opencode`, which acts only on that note, only warns when it cannot, and does nothing once the note is gone. Both have tests. opencode's line is fixed by this ruling; it was not checked again in the VM.
 
 ## Step 3: the GNOME comparison
 
