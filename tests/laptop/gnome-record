@@ -1,0 +1,205 @@
+#!/usr/bin/env bash
+# gnome-record NAME [--etc]: what GNOME looks like to this user, into
+# ~/.local/state/tinkero-check/NAME/ (mode 0700). Of files it keeps names, modes and hashes,
+# never contents; of settings the values, with those of path, folder, password, recent and history
+# keys hashed; environment values only for a fixed list of names; processes by program name.
+# It writes nothing outside that folder (it builds it as .NAME.part and renames it when whole),
+# sends nothing anywhere, and never replaces a record. --etc asks for sudo first, and adds /etc
+# and the system's units. TINKERO_RECORD_ETC and TINKERO_RECORD_PROC are the tests' seams.
+set -euo pipefail
+export LC_ALL=C
+umask 077
+
+die() { echo "gnome-record: $*" >&2; exit 2; }
+name=${1:-}; etc=
+[[ ${2:-} == --etc ]] && etc=1
+[[ $# -le 2 && ( $# -lt 2 || -n $etc ) ]] || die "usage: gnome-record NAME [--etc]"
+[[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "usage: gnome-record NAME [--etc] (NAME: letters, digits, . _ -)"
+[[ ${XDG_CURRENT_DESKTOP:-} == *GNOME* ]] || die "run this in a GNOME session (XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP:-unset})"
+[[ -z ${DCONF_PROFILE+x} ]] || die "DCONF_PROFILE is set: this shell outlived a Tinkero session; log in to GNOME afresh"
+! pgrep -u "$UID" -x Hyprland >/dev/null 2>&1 || die "Hyprland runs for this user: log out of Tinkero first"
+base=$HOME/.local/state/tinkero-check; final=$base/$name; out=$base/.$name.part
+[[ ! -e $final && ! -L $final ]] || die "a record $name exists already: choose another name ($final)"
+ETC=${TINKERO_RECORD_ETC:-/etc} PROC=${TINKERO_RECORD_PROC:-/proc}
+if [[ -n $etc ]]; then sudo -v || die "--etc needs sudo"; fi
+
+cd "$HOME"
+mkdir -p "$base"; rm -rf "$out"; mkdir "$out"; chmod 0700 "$out"
+# whatever stops the run takes the half-written record with it
+cleanup() { local rc=$?; if ((rc)); then rm -rf "$out"; echo "gnome-record: failed (status $rc), no record kept" >&2; fi; }
+trap cleanup EXIT
+export TINKERO_RECORD_SELF=$$
+
+norm() { sed -E 's/0x[0-9a-f]+/X/g; s/:[0-9]+\.[0-9]+/:N/g; s/[0-9a-f]{12,}/X/g; s/\b[0-9]{3,}\b/N/g'; }
+# NUL-separated entries to one line each: a backslash and a newline in a name are escaped
+lines() { sed -z 's/\\/\\\\/g; s/\n/\\n/g' | sort -z | tr '\0' '\n'; }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+skip=(.cache .ssh .gnupg .pki .secrets .cert .mozilla .thunderbird .var .docker .npm .nvm .bun .ollama
+  .local/share/keyrings .local/share/containers .local/share/libvirt .local/share/Trash
+  .local/share/flatpak .local/state/tinkero-check .config/google-chrome .config/chromium
+  .config/BraveSoftware .config/microsoft-edge .password-store .kube .aws .azure .config/gcloud .m2
+  .local/share/remmina)
+agents=(.claude .codex .agents .hermes .pi .qwen .grok .copilot .gemini .cursor .minimax .omp .kimi-code)
+history=(.bash_history\* .zsh_history .python_history .claude.json\* .wget-hsts .zcompdump\*)
+
+# find expressions: the skipped folders, and in an agent's folder what is not kept
+pskip=(); for s in "${skip[@]}"; do pskip+=(-path "./$s" -o); done
+pskip+=(-name node_modules -o -name .git)
+# An agent's folder keeps, in itself and in its agent/ and config/ (pi, gemini), only its settings,
+# its instructions and the names under skills/ themes/ hooks/
+pagent=(); pkeep=(); psettings=()
+for a in "${agents[@]}"; do
+  pagent+=(-path "./$a/*" -o)
+  for b in "./$a" "./$a/agent" "./$a/config"; do
+    [[ $b == "./$a" ]] || pkeep+=(-path "$b" -o)
+    for n in 'settings*.json' config.toml AGENTS.md CLAUDE.md copilot-instructions.md; do
+      pkeep+=(-path "$b/$n" -o); psettings+=(-path "$b/$n" -o)
+    done
+    for k in skills themes hooks; do pkeep+=(-path "$b/$k" -o -path "$b/$k/*" -o); done
+  done
+done
+# Cursor's extensions: only the theme Tinkero writes there, and the registry it updates
+pkeep+=(-path ./.cursor/extensions -o -path ./.cursor/extensions/extensions.json
+  -o -path ./.cursor/extensions/omarchy-theme -o -path './.cursor/extensions/omarchy-theme/*')
+unset 'pagent[-1]' 'psettings[-1]'
+# Electron's caches: listed in files, not hashed
+pcache=(); for x in Cache 'Code Cache' GPUCache CachedData 'Service Worker' blob_storage logs; do pcache+=(-name "$x" -o); done
+unset 'pcache[-1]'
+phist=(); for x in "${history[@]}"; do phist+=(-name "$x" -o); done; unset 'phist[-1]'
+
+# /etc first, while sudo still holds the password; any failure here fails the run. The
+# redirections are this user's on purpose: the record is theirs.
+# shellcheck disable=SC2024
+if [[ -n $etc ]]; then
+  ex=(-path "$ETC/shadow*" -o -path "$ETC/gshadow*" -o -path "$ETC/ssh/*key*" -o -path "$ETC/NetworkManager/system-connections/*")
+  sudo find "$ETC" -xdev \( "${ex[@]}" \) -printf 'name-only %p\0' > "$out/.etc-names"
+  sudo find "$ETC" -xdev -type l ! \( "${ex[@]}" \) -printf 'l %p -> %l\0' > "$out/.etc-links"
+  sudo find "$ETC" -xdev -type f ! \( "${ex[@]}" \) -print0 > "$out/.etc-list"
+  sudo xargs -0 -r sha256sum -z -- < "$out/.etc-list" > "$out/.etc-sums"
+  [[ -s $out/.etc-sums ]] || exit 1
+  cat "$out/.etc-names" "$out/.etc-links" "$out/.etc-sums" | sed -z -E 's/^([0-9a-f]{64}) [ *]/\1 /' |
+    lines | sort -k2 > "$out/etc"
+  rm -f "$out"/.etc-*
+  sudo systemctl list-units --type=service --state=active,failed --no-legend --plain |
+    awk '{print $1,$4}' | norm | sort > "$out/sys-units"
+fi
+
+# files: hidden entries in full, visible ones by name only
+find . -xdev -mindepth 1 \
+  \( \( "${pskip[@]}" \) -printf '%y %m %p\0' -prune \) -o \
+  \( \( "${pagent[@]}" \) ! \( "${pkeep[@]}" \) -prune \) -o \
+  \( ! -type l ! -readable -printf '%y %m %p UNREADABLE\0' -prune \) -o \
+  \( -path './[!.]*' -printf '%y %m %p\0' -prune \) -o \
+  \( -type l -printf '%y %m %p -> %l\0' \) -o \
+  -printf '%y %m %p\0' 2>/dev/null | lines > "$out/files" || true
+
+# config: the hash of each settings file, history files by name only
+{
+  {
+    find -H ./.config ./.local/share/applications -xdev \( \( "${pskip[@]}" \) -prune \) -o \
+      \( -type d \( "${pcache[@]}" \) -prune \) -o -type f -print0 2>/dev/null || true
+    find . -maxdepth 1 -type f -name '.*' ! \( "${phist[@]}" \) -print0 2>/dev/null || true
+    for a in "${agents[@]}"; do
+      if [[ -d $a && -r $a ]]; then find "./$a" -maxdepth 2 -type f \( "${psettings[@]}" \) -print0 2>/dev/null || true; fi
+    done
+    find ./.cursor/extensions/extensions.json ./.cursor/extensions/omarchy-theme -type f -print0 2>/dev/null || true
+  } | {
+    files=(); while IFS= read -r -d '' p; do
+      if [[ -r $p ]]; then files+=("$p"); else printf 'UNREADABLE %s\0' "$p"; fi
+    done
+    ((${#files[@]})) && printf '%s\0' "${files[@]}" | xargs -0 sha256sum -z -- 2>/dev/null || true
+  }
+  find . -maxdepth 1 \( "${phist[@]}" \) -printf 'name-only %p\0' 2>/dev/null || true
+} | sed -z -E 's/^([0-9a-f]{64}) [ *]/\1 /' | lines | sort -k2 > "$out/config"
+
+# settings, with the values of keys that name places, people or secrets hashed
+private='password|-uri|director|folder|recent|history'
+hashv() { printf 'sha256:%s' "$(printf '%s' "$1" | sha256sum | cut -c1-64)"; }
+p=$out/.profile; echo user-db:user > "$p"
+{ DCONF_PROFILE=$p dconf dump / 2>&1 || true; } | while IFS= read -r l; do
+  k=${l%%=*}
+  if [[ $l == *=* && $l != '['* && ${k,,} =~ $private ]]; then echo "$k=$(hashv "${l#*=}")"; else echo "$l"; fi
+done > "$out/dconf"; rm -f "$p"
+{ gsettings list-recursively 2>/dev/null || true; } | while read -r sc k v; do
+  if [[ ${k,,} =~ $private ]]; then echo "$sc $k $(hashv "$v")"; else echo "$sc $k $v"; fi
+done | sort > "$out/gsettings"
+{
+  for t in x-scheme-handler/http x-scheme-handler/https text/html x-scheme-handler/mailto text/plain \
+    text/x-python application/json inode/directory image/png image/jpeg video/mp4 audio/mpeg \
+    application/pdf application/zip x-scheme-handler/terminal; do
+    echo "$t: $(gio mime "$t" 2>&1 | head -1) | $(xdg-mime query default "$t" 2>&1)"
+  done
+  echo "browser: $(xdg-settings get default-web-browser 2>&1)"
+  if have xdg-terminal-exec; then echo "terminal: $(xdg-terminal-exec --print-id 2>&1)"; else echo "terminal: no xdg-terminal-exec"; fi
+  for u in DESKTOP DOWNLOAD DOCUMENTS; do echo "user-dir $u: $(xdg-user-dir "$u" 2>&1)"; done
+} > "$out/defaults"
+
+# apps: the desktop entries of XDG_DATA_DIRS, their [Desktop Entry] keys that hide or show them
+IFS=: read -ra dirs <<< "${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+for dd in "${dirs[@]}"; do
+  [[ -d $dd/applications ]] || continue
+  find "$dd/applications" -name '*.desktop' -type f -print0 2>/dev/null | sort -z |
+  while IFS= read -r -d '' df; do
+    n='' nd='' hid='' only='' not='' sec=''
+    while IFS= read -r l || [[ -n $l ]]; do
+      case $l in
+        '['*) if [[ $l == '[Desktop Entry]' ]]; then sec=1; elif [[ -n $sec ]]; then break; fi ;;
+        Name=*) [[ -n $sec ]] && n=${l#*=} ;;
+        NoDisplay=*) [[ -n $sec ]] && nd=${l#*=} ;;
+        Hidden=*) [[ -n $sec ]] && hid=${l#*=} ;;
+        OnlyShowIn=*) [[ -n $sec ]] && only=${l#*=} ;;
+        NotShowIn=*) [[ -n $sec ]] && not=${l#*=} ;;
+      esac
+    done < "$df" 2>/dev/null || true
+    id=${df#"$dd/applications/"}
+    echo "$dd ${id//\//-} | $n | NoDisplay=$nd Hidden=$hid OnlyShowIn=$only NotShowIn=$not"
+  done
+done > "$out/apps"
+
+# units and the user manager
+{ systemctl --user list-units --type=service,socket,timer,target,path --state=active,failed --no-legend --plain 2>/dev/null || true; } |
+  awk '{print $1,$3,$4}' | norm | sort > "$out/units"
+{ systemctl list-unit-files --state=enabled --no-legend 2>/dev/null || true; } | awk '{print $1}' | sort > "$out/sys-enabled"
+keep='^(XDG_[A-Za-z0-9_]*|DCONF_PROFILE|PATH|GTK_[A-Za-z0-9_]*|QT_[A-Za-z0-9_]*|XCURSOR_[A-Za-z0-9_]*|GDK_[A-Za-z0-9_]*|XMODIFIERS|[A-Za-z0-9_]*_IM_MODULE|XCOMPOSEFILE|MOZ_[A-Za-z0-9_]*|ELECTRON_[A-Za-z0-9_]*)='
+{ systemctl --user show-environment 2>/dev/null || true; } |
+  while IFS= read -r l; do if [[ $l =~ $keep ]]; then echo "$l"; else echo "${l%%=*}"; fi; done | sort > "$out/manager"
+compgen -e | sort > "$out/env-names"
+
+# processes: program names only
+{ ps -u "$UID" -o pid=,args= 2>/dev/null || true; } |
+  awk '!/gnome-record/ { n = split($2, p, "/"); print p[n] }' |
+  grep -vxE 'ps|awk|sort|uniq|sed|grep|gnome-record' | sort | uniq -c > "$out/procs" || true
+{
+  for q in $(pgrep -u "$UID" 2>/dev/null || true); do
+    env=$( (tr '\0' '\n' < "$PROC/$q/environ") 2>/dev/null | sed -n 's/^TINKERO_RECORD_SELF=//p' || true)
+    [[ $env == "$$" ]] && continue
+    comm=$(cat "$PROC/$q/comm" 2>/dev/null) || continue
+    { grep -zaiE 'tinkero|omarchy|hypr|uwsm' < "$PROC/$q/environ" 2>/dev/null || true; } |
+      sed -z 's/=.*//' | tr '\0' '\n' | awk -v c="$comm" 'NF { print c ": " $0 }' || true
+  done
+} | sort -u > "$out/traces"
+
+# audio, keyring, machine, sessions
+{
+  if have pactl; then
+    pactl info 2>&1 | grep -E 'Default|Server Name'
+    pactl list cards 2>&1 | grep -E 'Name:|Active Profile'
+    pactl list sinks 2>&1 | grep -E 'Name:|Mute:|Volume: f'
+  fi
+  have wpctl && wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>&1
+} > "$out/audio" || true
+find .local/share/keyrings -maxdepth 1 -type f -printf '%f %s %TY-%Tm-%Td %TH:%TM\n' 2>/dev/null | sort > "$out/keyring" || true
+{
+  busctl get-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles ActiveProfile 2>&1
+  nmcli radio 2>&1
+  have rfkill && rfkill -n 2>&1
+  have brightnessctl && brightnessctl -l 2>&1 | head -5
+  loginctl show-user "${USER:-$(id -un)}" -p Linger 2>&1
+  have hostnamectl && hostnamectl --static 2>&1
+  getenforce 2>&1
+} > "$out/machine" || true
+ls /usr/share/wayland-sessions /usr/share/xsessions > "$out/sessions" 2>&1 || true
+
+n=$(wc -l < "$out/files"); mv -T -- "$out" "$final"
+echo "gnome-record: $name in $final ($n entries)"

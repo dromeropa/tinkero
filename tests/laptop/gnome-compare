@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# gnome-compare [--settings] A B: what differs between two records of gnome-record, leaving out
+# the lines tests/laptop/noise matches. A and B are record names under
+# ~/.local/state/tinkero-check/ or paths to record folders. One block per differing record, at most
+# five names per folder and then a count. In files, config and etc only Tinkero's own paths are
+# named; the other changed names are counted per program folder (./.config/Code, ./.grok), never
+# by a deeper name. --settings compares only the settings records.
+# Exit 0: no difference; 1: a difference; 2: a missing record or a wrong call.
+set -euo pipefail
+export LC_ALL=C
+
+die() { echo "gnome-compare: $*" >&2; exit 2; }
+settings=
+[[ ${1:-} == --settings ]] && { settings=1; shift; }
+[[ $# -eq 2 ]] || die "usage: gnome-compare [--settings] A B"
+where() { if [[ $1 == */* ]]; then echo "$1"; else echo "$HOME/.local/state/tinkero-check/$1"; fi; }
+a=$(where "$1") b=$(where "$2")
+for r in "$a" "$b"; do [[ -d $r ]] || die "no record at $r"; done
+here=$(dirname "${BASH_SOURCE[0]}")
+noise=$here/noise
+[[ -f $noise ]] || die "no noise list at $noise"
+# Tinkero's own paths: the words of its names, what it seeds into ~/.config (desktop/config of
+# this checkout), what its commands write elsewhere (the editors' settings, the agents'
+# instructions, icons), the files it adds a line to, and the places of /etc a package touches
+seeded=
+[[ -d $here/../../desktop/config ]] && seeded=$(find "$here/../../desktop/config" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort | sed 's/[.]/\\./g' | paste -sd'|')
+TP="omarchy|tinkero|hypr|uwsm|quickshell|xdg-terminals|mimeapps|autostart"
+TP+="|^\./\.config/(${seeded:+$seeded|}fontconfig|systemd|environment\.d|gtk-[34]\.0|user-dirs\.dirs|dconf)(/|$)"
+TP+="|^\./\.(bashrc|bash_profile|profile|zshrc|zprofile)$|^\./\.local/share/applications(/|$)"
+TP+="|^\./\.(claude|codex|agents|hermes|pi|grok|copilot|qwen|minimax|gemini|omp|cursor|kimi-code)(/|$)|^\./\.agents\.md$"
+TP+="|^\./\.config/(code|vscodium|cursor)/user/|^\./\.local/share/icons(/|$)"
+TP+="|^/etc/(pam\.d|xdg|environment|profile\.d|systemd|dconf|security|gdm|yum\.repos\.d)(/|$)"
+export TP
+
+if [[ -n $settings ]]; then
+  recs=(dconf gsettings defaults apps units sys-enabled manager traces sessions)
+else
+  mapfile -t recs < <({ ls -- "$a"; ls -- "$b"; } | sort -u)
+fi
+
+# drop the noise: every line of the list is an extended regular expression, # starts a comment
+filter() {
+  awk 'NR == FNR { if ($0 !~ /^[[:space:]]*(#|$)/) pat[++n] = $0; next }
+       { c = substr($0, 3); for (i = 1; i <= n; i++) if (c ~ pat[i]) next; print }' "$noise" -
+}
+# fold PATHS: when PATHS is 1 (files, config, etc), name only Tinkero's paths and count the rest;
+# at most five names per folder, then a count; a name shown has all its lines
+fold() {
+  awk -v paths="$1" '
+    BEGIN { tp = tolower(ENVIRON["TP"]) }
+    !paths { print; next }
+    { c = substr($0, 3); i = index(c, " ./"); if (!i) i = index(c, " /")
+      if (!i) { print; next }
+      p = substr(c, i + 1); sub(/ -> .*$/, "", p); sub(/ UNREADABLE$/, "", p)
+      if (tolower(p) !~ tp) { if (!(p in other)) { other[p] = 1; others[app(p)]++ }; next }
+      f = p; sub(/\/[^\/]*$/, "", f)
+      if (!(p in seen)) seen[p] = (++cnt[f] <= 5)
+      if (seen[p]) print; else more[f] = 1 }
+    END { for (f in more) print "  ... " cnt[f] - 5 " more in " f
+          for (f in others) print "  " f ": " others[f] " changed name" (others[f] > 1 ? "s" : "") ", not Tinkero'"'"'s" }
+    # the program folder of a path: ./.config/X, ./.local/share/X, ./.local/state/X, /etc/X, ./.X;
+    # a visible entry of the home is the user'"'"'s own work and is never named
+    function app(p,   q, n) {
+      n = split(p, q, "/")
+      if (q[1] == "") return (n >= 3 ? "/" q[2] "/" q[3] : p)
+      if (q[2] !~ /^\./) return "./(visible)"
+      if (q[2] == ".config" && n >= 3) return "./.config/" q[3]
+      if (q[2] == ".local" && (q[3] == "share" || q[3] == "state") && n >= 4) return "./.local/" q[3] "/" q[4]
+      return "./" q[2]
+    }'
+}
+
+rc=0
+for r in "${recs[@]}"; do
+  if [[ ! -f $a/$r || ! -f $b/$r ]]; then
+    [[ -f $a/$r || -f $b/$r ]] || continue
+    echo "## $r"; [[ -f $a/$r ]] && echo "only in $1" || echo "only in $2"; rc=1; continue
+  fi
+  st=0; raw=$(diff -- "$a/$r" "$b/$r") || st=$?
+  ((st < 2)) || die "cannot compare $r"
+  case $r in files|config|etc) paths=1 ;; *) paths=0 ;; esac
+  x=$(grep '^[<>] ' <<<"$raw" | filter | fold "$paths" | cut -c1-230 || true)
+  [[ -n $x ]] || continue
+  printf '## %s\n%s\n' "$r" "$x"; rc=1
+done
+exit $rc

@@ -16,11 +16,13 @@ Your backup is your own. For this project:
 1. Tinkero's work is merged on GitHub: this checklist, the plan, and the plan's Task 1 (the GNOME
    recorder). The agent shows you `git status` clean and nothing unpushed.
 2. Tell the agent session "going down". It gives you its session id. Write it down, then end the
-   session. Make the backup only after that, or its last messages are not in it.
+   session. Make the backup only after that, or its last messages are not in it. An earlier
+   backup is not enough: run it once more then.
 3. The backup holds, besides your own things:
    - `~/.claude` and `~/.claude.json`: the session, its notes and Claude Code's own settings;
    - `~/.local/share/claude` and `~/.local/bin/claude`, or install Claude Code again;
-   - `~/.gitconfig`, `~/.config/gh` and `~/.config/copr`: for fixes, and for publishing one;
+   - `~/.gitconfig`: for fixes. GitHub's sign-in for `gh` lives in the keyring, so after the
+     install run `gh auth login` again; publishing runs on GitHub and needs nothing local;
    - your zsh files (`~/.zshrc` and the like);
    - `~/scratch/tinkero-final-report`: the report of stages 2 to 4 (6 MB);
    - optional, the test VM: `~/.local/share/libvirt/images` (64 GB), `~/.config/libvirt`,
@@ -66,8 +68,12 @@ terminal, not one that was open before. In `~/ventures/tinkero`:
 From here until Tinkero is installed and line 21 is done, install nothing by hand.
 
 The records stay on the laptop, in `~/.local/state/tinkero-check/`, readable only by you. They hold
-the settings database as text, and of files only names, sizes and hashes. They are never pasted
-into an issue or committed.
+the settings database as text, with the values of path, folder, password, recent and history keys
+replaced by hashes, and of files only names, modes and hashes. A record is never replaced: a name
+used once is refused. The compare names only Tinkero's own paths and counts the rest per program folder (`./.config/Code: 1`); your own folders in `~` count only as `./(visible)`. A file
+reached through a link (a stow-style `~/.config/nvim -> ~/dotfiles/nvim`) is listed as the link and
+not hashed, so a change written through it does not show. They are never pasted into an issue or
+committed.
 
 ## Install Tinkero
 

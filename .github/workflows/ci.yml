@@ -28,7 +28,7 @@ jobs:
           dev build/install-desktop build/fetch-wallpapers build/render-spec build/lib.sh
           ci/gate-arch-leak ci/gate-single-copy ci/gate-name-map ci/gate-branding ci/gate-session-units ci/gate-origin ci/gate-missing-refs ci/check-rpm ci/lib-gate.sh
           branding/render-wallpapers branding/inventory-images branding/contact-sheet
-          tests/run tests/lib.sh tests/test-*.sh tests/fixtures/make-root.sh install.sh tests/fixtures/make-payload.sh
+          tests/run tests/lib.sh tests/test-*.sh tests/laptop/gnome-record tests/laptop/gnome-compare tests/fixtures/make-root.sh install.sh tests/fixtures/make-payload.sh
           desktop/bin/omarchy-pkg-add desktop/bin/omarchy-pkg-drop desktop/bin/omarchy-pkg-missing desktop/bin/omarchy-pkg-present
           desktop/bin/omarchy-setup-security-fingerprint desktop/bin/omarchy-remove-security-fingerprint
           desktop/bin/omarchy-install-ai-cli desktop/bin/omarchy-version desktop/bin/omarchy-cmd-set-default-app desktop/bin/omarchy-cmd-editor-mimetypes
