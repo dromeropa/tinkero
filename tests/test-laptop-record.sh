@@ -81,7 +81,8 @@ mkdir -p "$h/.local/share/odd" "$h/Work/inner" "$h/proj/node_modules" "$h/.confi
   "$h/.codex" "$h/.local/share/applications" "$h/.config/omarchy" "$h/.config/Electron/Cache" \
   "$h/.config/Electron/Code Cache" "$h/.config/Electron/GPUCache" "$h/.pi/agent/skills/s2" "$h/.pi/agent/sessions" \
   "$h/.qwen/projects/proj-q" "$h/.gemini/config" "$h/.gemini/tmp" "$h/.copilot/session-state" "$h/.cursor/projects" \
-  "$h/.config/Code/User" "$h/.grok"
+  "$h/.config/Code/User" "$h/.grok" "$h/.omp/agent/sessions/--home-u-consulting-acme--" "$h/.minimax/projects/mm-p" \
+  "$h/.kimi-code/sessions/km-s" "$h/.cursor/extensions/omarchy-theme/themes" "$h/.cursor/extensions/ms-python.python-1.0"
 touch "$h/.local/share/odd/with space" "$h/.local/share/odd/new"$'\n'"line" "$h/Work/inner/file" \
   "$h/proj/node_modules/nm-a" "$h/.config/x/.git/git-a" "$h/.local/share/p/node_modules/nm-b" \
   "$h/.claude/projects/proj-a" "$h/.claude/.credentials.json" "$h/.claude/skills/s1/SKILL.md" \
@@ -92,6 +93,9 @@ echo '{}' > "$h/.pi/agent/settings.json"; touch "$h/.pi/agent/skills/s2/SKILL.md
   "$h/.qwen/projects/proj-q/chat-q" "$h/.qwen/AGENTS.md" "$h/.gemini/config/AGENTS.md" "$h/.gemini/tmp/tmp-g" \
   "$h/.copilot/copilot-instructions.md" "$h/.copilot/session-state/st-c" "$h/.cursor/projects/cur-p" "$h/.claude/CLAUDE.md"
 echo '{"workbench.colorTheme": "A"}' > "$h/.config/Code/User/settings.json"
+touch "$h/.minimax/AGENTS.md" "$h/.omp/agent/AGENTS.md" "$h/.cursor/extensions/ms-python.python-1.0/package.json"
+echo '[]' > "$h/.cursor/extensions/extensions.json"; echo '{}' > "$h/.cursor/extensions/omarchy-theme/package.json"
+echo '{}' > "$h/.cursor/extensions/omarchy-theme/themes/omarchy-color-theme.json"
 ln -s "$h/nowhere" "$h/.local/share/odd/dangling"
 echo SECRET-CANARY-1 > "$h/.config/app/token"; echo SECRET-CANARY-1 > "$h/.netrc"
 echo 'ls SECRET-CANARY-1' > "$h/.bash_history"
@@ -117,11 +121,11 @@ assert_eq "$(grep -c 'skipped-file' "$f")" 0 "nothing inside a skipped folder is
 assert_eq "$(grep -cE 'nm-a|nm-b|git-a|proj-a|credentials|auth\.json' "$f")" 0 "node_modules, .git and agents' own files are not listed"
 assert_eq "$(grep -cE '\./\.claude/settings\.json$|\./\.codex/config\.toml$|skills/s1/SKILL\.md$' "$f")" 3 "agents' settings and skill names are listed"
 assert_eq "$(grep -c '\./Work' "$f")" 1 "a visible folder is listed by name only"
-assert_eq "$(grep -cE 'sess-p|proj-q|chat-q|tmp-g|st-c|cur-p|projects' "$f")" 0 "the other agents' folders keep their own names out"
-for n in .pi/agent/settings.json .pi/agent/skills/s2/SKILL.md .qwen/AGENTS.md .gemini/config/AGENTS.md .copilot/copilot-instructions.md .claude/CLAUDE.md; do
+assert_eq "$(grep -cE 'sess-p|proj-q|chat-q|tmp-g|st-c|cur-p|projects|consulting|mm-p|km-s|sessions|ms-python' "$f")" 0 "the other agents' folders keep their own names out"
+for n in .minimax/AGENTS.md .omp/agent/AGENTS.md .cursor/extensions/omarchy-theme/themes/omarchy-color-theme.json .pi/agent/settings.json .pi/agent/skills/s2/SKILL.md .qwen/AGENTS.md .gemini/config/AGENTS.md .copilot/copilot-instructions.md .claude/CLAUDE.md; do
   assert_eq "$(grep -c " \./$n$" "$f")" 1 "agents: $n is listed"
 done
-for n in .pi/agent/settings.json .gemini/config/AGENTS.md .claude/CLAUDE.md .copilot/copilot-instructions.md; do
+for n in .cursor/extensions/extensions.json .cursor/extensions/omarchy-theme/package.json .cursor/extensions/omarchy-theme/themes/omarchy-color-theme.json .pi/agent/settings.json .gemini/config/AGENTS.md .claude/CLAUDE.md .copilot/copilot-instructions.md; do
   assert_eq "$(grep -cE "^[0-9a-f]{64} \./$n$" "$state/a/config")" 1 "agents: $n is hashed"
 done
 c=$state/a/config
@@ -162,6 +166,7 @@ echo "color-scheme='prefer-dark'" >> "$data/dconf"; touch "$h/.config/omarchy/ne
 # instructions, an icon
 echo '{"workbench.colorTheme": "B"}' > "$h/.config/Code/User/settings.json"; echo x > "$h/.grok/AGENTS.md"
 mkdir -p "$h/.local/share/icons/hicolor/48x48/apps"; touch "$h/.local/share/icons/hicolor/48x48/apps/tui.png"
+mkdir "$h/AcmeClient-contract"; echo x > "$h/.kimi-code/AGENTS.md"
 run -- c
 cmp_ a c
 assert_eq "$rc" 1 "a difference: status 1"
@@ -172,6 +177,9 @@ assert_contains "$out" "./.config/app: 1 changed name, not Tinkero's" "which it 
 assert_contains "$(sed -n '/^## config/,/^## /p' <<<"$out")" ".config/Code/User/settings.json" "names VS Code's settings"
 assert_contains "$out" "./.grok/AGENTS.md" "names an agent's instructions"
 assert_contains "$out" "icons/hicolor/48x48/apps/tui.png" "names a new icon"
+assert_contains "$out" "./.kimi-code/AGENTS.md" "names kimi-code's instructions"
+assert_eq "$(grep -c AcmeClient <<<"$out")" 0 "never names a visible entry of the home"
+assert_contains "$out" "./(visible): 1 changed name, not Tinkero's" "but counts it"
 cmp_ --settings a c
 assert_eq "$rc" 1 "--settings: status 1"
 assert_contains "$out" "prefer-dark" "--settings names the dconf change"
