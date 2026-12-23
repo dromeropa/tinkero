@@ -27,7 +27,7 @@ seeded=
 TP="omarchy|tinkero|hypr|uwsm|quickshell|xdg-terminals|mimeapps|autostart"
 TP+="|^\./\.config/(${seeded:+$seeded|}fontconfig|systemd|environment\.d|gtk-[34]\.0|user-dirs\.dirs|dconf)(/|$)"
 TP+="|^\./\.(bashrc|bash_profile|profile|zshrc|zprofile)$|^\./\.local/share/applications(/|$)"
-TP+="|^\./\.(claude|codex|agents|hermes|pi|grok|copilot|qwen|minimax|gemini|omp|cursor)(/|$)|^\./\.agents\.md$"
+TP+="|^\./\.(claude|codex|agents|hermes|pi|grok|copilot|qwen|minimax|gemini|omp|cursor|kimi-code)(/|$)|^\./\.agents\.md$"
 TP+="|^\./\.config/(code|vscodium|cursor)/user/|^\./\.local/share/icons(/|$)"
 TP+="|^/etc/(pam\.d|xdg|environment|profile\.d|systemd|dconf|security|gdm|yum\.repos\.d)(/|$)"
 export TP
@@ -58,10 +58,12 @@ fold() {
       if (seen[p]) print; else more[f] = 1 }
     END { for (f in more) print "  ... " cnt[f] - 5 " more in " f
           for (f in others) print "  " f ": " others[f] " changed name" (others[f] > 1 ? "s" : "") ", not Tinkero'"'"'s" }
-    # the program folder of a path: ./.config/X, ./.local/share/X, ./.local/state/X, /etc/X, ./.X
+    # the program folder of a path: ./.config/X, ./.local/share/X, ./.local/state/X, /etc/X, ./.X;
+    # a visible entry of the home is the user'"'"'s own work and is never named
     function app(p,   q, n) {
       n = split(p, q, "/")
       if (q[1] == "") return (n >= 3 ? "/" q[2] "/" q[3] : p)
+      if (q[2] !~ /^\./) return "./(visible)"
       if (q[2] == ".config" && n >= 3) return "./.config/" q[3]
       if (q[2] == ".local" && (q[3] == "share" || q[3] == "state") && n >= 4) return "./.local/" q[3] "/" q[4]
       return "./" q[2]

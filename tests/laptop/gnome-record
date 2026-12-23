@@ -40,7 +40,7 @@ skip=(.cache .ssh .gnupg .pki .secrets .cert .mozilla .thunderbird .var .docker 
   .local/share/flatpak .local/state/tinkero-check .config/google-chrome .config/chromium
   .config/BraveSoftware .config/microsoft-edge .password-store .kube .aws .azure .config/gcloud .m2
   .local/share/remmina)
-agents=(.claude .codex .agents .hermes .pi .qwen .grok .copilot .gemini .cursor)
+agents=(.claude .codex .agents .hermes .pi .qwen .grok .copilot .gemini .cursor .minimax .omp .kimi-code)
 history=(.bash_history\* .zsh_history .python_history .claude.json\* .wget-hsts .zcompdump\*)
 
 # find expressions: the skipped folders, and in an agent's folder what is not kept
@@ -59,7 +59,10 @@ for a in "${agents[@]}"; do
     for k in skills themes hooks; do pkeep+=(-path "$b/$k" -o -path "$b/$k/*" -o); done
   done
 done
-unset 'pagent[-1]' 'pkeep[-1]' 'psettings[-1]'
+# Cursor's extensions: only the theme Tinkero writes there, and the registry it updates
+pkeep+=(-path ./.cursor/extensions -o -path ./.cursor/extensions/extensions.json
+  -o -path ./.cursor/extensions/omarchy-theme -o -path './.cursor/extensions/omarchy-theme/*')
+unset 'pagent[-1]' 'psettings[-1]'
 # Electron's caches: listed in files, not hashed
 pcache=(); for x in Cache 'Code Cache' GPUCache CachedData 'Service Worker' blob_storage logs; do pcache+=(-name "$x" -o); done
 unset 'pcache[-1]'
@@ -100,6 +103,7 @@ find . -xdev -mindepth 1 \
     for a in "${agents[@]}"; do
       if [[ -d $a && -r $a ]]; then find "./$a" -maxdepth 2 -type f \( "${psettings[@]}" \) -print0 2>/dev/null || true; fi
     done
+    find ./.cursor/extensions/extensions.json ./.cursor/extensions/omarchy-theme -type f -print0 2>/dev/null || true
   } | {
     files=(); while IFS= read -r -d '' p; do
       if [[ -r $p ]]; then files+=("$p"); else printf 'UNREADABLE %s\0' "$p"; fi
