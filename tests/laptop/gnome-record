@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # gnome-record NAME [--etc]: what GNOME looks like to this user, into
 # ~/.local/state/tinkero-check/NAME/ (mode 0700). Of files it keeps names, modes and hashes,
-# never contents; environment values only for a fixed list of names; processes by program name.
-# It writes nothing outside that folder and sends nothing anywhere. --etc asks for sudo itself
-# and adds /etc and the system's units.
+# never contents; of settings the values, with those of path, folder, password, recent and history
+# keys hashed; environment values only for a fixed list of names; processes by program name.
+# It writes nothing outside that folder (it builds it as .NAME.part and renames it when whole),
+# sends nothing anywhere, and never replaces a record. --etc asks for sudo first, and adds /etc
+# and the system's units. TINKERO_RECORD_ETC and TINKERO_RECORD_PROC are the tests' seams.
 set -euo pipefail
 export LC_ALL=C
 umask 077
@@ -16,11 +18,17 @@ name=${1:-}; etc=
 [[ ${XDG_CURRENT_DESKTOP:-} == *GNOME* ]] || die "run this in a GNOME session (XDG_CURRENT_DESKTOP=${XDG_CURRENT_DESKTOP:-unset})"
 [[ -z ${DCONF_PROFILE+x} ]] || die "DCONF_PROFILE is set: this shell outlived a Tinkero session; log in to GNOME afresh"
 ! pgrep -u "$UID" -x Hyprland >/dev/null 2>&1 || die "Hyprland runs for this user: log out of Tinkero first"
+base=$HOME/.local/state/tinkero-check; final=$base/$name; out=$base/.$name.part
+[[ ! -e $final && ! -L $final ]] || die "a record $name exists already: choose another name ($final)"
+ETC=${TINKERO_RECORD_ETC:-/etc} PROC=${TINKERO_RECORD_PROC:-/proc}
+if [[ -n $etc ]]; then sudo -v || die "--etc needs sudo"; fi
 
 cd "$HOME"
-out=$HOME/.local/state/tinkero-check/$name
-mkdir -p "$HOME/.local/state/tinkero-check"
-rm -rf "$out"; mkdir "$out"; chmod 0700 "$out"
+mkdir -p "$base"; rm -rf "$out"; mkdir "$out"; chmod 0700 "$out"
+# whatever stops the run takes the half-written record with it
+cleanup() { local rc=$?; if ((rc)); then rm -rf "$out"; echo "gnome-record: failed (status $rc), no record kept" >&2; fi; }
+trap cleanup EXIT
+export TINKERO_RECORD_SELF=$$
 
 norm() { sed -E 's/0x[0-9a-f]+/X/g; s/:[0-9]+\.[0-9]+/:N/g; s/[0-9a-f]{12,}/X/g; s/\b[0-9]{3,}\b/N/g'; }
 # NUL-separated entries to one line each: a backslash and a newline in a name are escaped
@@ -30,7 +38,8 @@ have() { command -v "$1" >/dev/null 2>&1; }
 skip=(.cache .ssh .gnupg .pki .secrets .cert .mozilla .thunderbird .var .docker .npm .nvm .bun .ollama
   .local/share/keyrings .local/share/containers .local/share/libvirt .local/share/Trash
   .local/share/flatpak .local/state/tinkero-check .config/google-chrome .config/chromium
-  .config/BraveSoftware .config/microsoft-edge)
+  .config/BraveSoftware .config/microsoft-edge .password-store .kube .aws .azure .config/gcloud .m2
+  .local/share/remmina)
 agents=(.claude .codex .agents .hermes .pi)
 history=(.bash_history\* .zsh_history .python_history .claude.json\* .wget-hsts .zcompdump\*)
 
@@ -47,36 +56,66 @@ unset 'pagent[-1]' 'pkeep[-1]'
 psettings=(); for a in "${agents[@]}"; do
   psettings+=(-path "./$a/settings*.json" -o -path "./$a/config.toml" -o -path "./$a/AGENTS.md" -o)
 done; unset 'psettings[-1]'
+# Electron's caches: listed in files, not hashed
+pcache=(); for x in Cache 'Code Cache' GPUCache CachedData 'Service Worker' blob_storage logs; do pcache+=(-name "$x" -o); done
+unset 'pcache[-1]'
 phist=(); for x in "${history[@]}"; do phist+=(-name "$x" -o); done; unset 'phist[-1]'
+
+# /etc first, while sudo still holds the password; any failure here fails the run. The
+# redirections are this user's on purpose: the record is theirs.
+# shellcheck disable=SC2024
+if [[ -n $etc ]]; then
+  ex=(-path "$ETC/shadow*" -o -path "$ETC/gshadow*" -o -path "$ETC/ssh/*key*" -o -path "$ETC/NetworkManager/system-connections/*")
+  sudo find "$ETC" -xdev \( "${ex[@]}" \) -printf 'name-only %p\0' > "$out/.etc-names"
+  sudo find "$ETC" -xdev -type l ! \( "${ex[@]}" \) -printf 'l %p -> %l\0' > "$out/.etc-links"
+  sudo find "$ETC" -xdev -type f ! \( "${ex[@]}" \) -print0 > "$out/.etc-list"
+  sudo xargs -0 -r sha256sum -z -- < "$out/.etc-list" > "$out/.etc-sums"
+  [[ -s $out/.etc-sums ]] || exit 1
+  cat "$out/.etc-names" "$out/.etc-links" "$out/.etc-sums" | sed -z -E 's/^([0-9a-f]{64}) [ *]/\1 /' |
+    lines | sort -k2 > "$out/etc"
+  rm -f "$out"/.etc-*
+  sudo systemctl list-units --type=service --state=active,failed --no-legend --plain |
+    awk '{print $1,$4}' | norm | sort > "$out/sys-units"
+fi
 
 # files: hidden entries in full, visible ones by name only
 find . -xdev -mindepth 1 \
   \( \( "${pskip[@]}" \) -printf '%y %m %p\0' -prune \) -o \
+  \( ! -type l ! -readable -printf '%y %m %p UNREADABLE\0' -prune \) -o \
   \( -path './[!.]*' -printf '%y %m %p\0' -prune \) -o \
   \( \( "${pagent[@]}" \) ! \( "${pkeep[@]}" \) -prune \) -o \
-  \( ! -type l ! -readable -printf '%y %m %p UNREADABLE\0' -prune \) -o \
   \( -type l -printf '%y %m %p -> %l\0' \) -o \
   -printf '%y %m %p\0' 2>/dev/null | lines > "$out/files" || true
 
 # config: the hash of each settings file, history files by name only
 {
   {
-    find -H ./.config ./.local/share/applications -xdev \( \( "${pskip[@]}" \) -prune \) -o -type f -print0 2>/dev/null || true
-    find . -maxdepth 1 -type f -name '.*' ! \( "${phist[@]}" \) -print0
-    find . -mindepth 2 -maxdepth 2 -type f \( "${psettings[@]}" \) -print0
+    find -H ./.config ./.local/share/applications -xdev \( \( "${pskip[@]}" \) -prune \) -o \
+      \( -type d \( "${pcache[@]}" \) -prune \) -o -type f -print0 2>/dev/null || true
+    find . -maxdepth 1 -type f -name '.*' ! \( "${phist[@]}" \) -print0 2>/dev/null || true
+    for a in "${agents[@]}"; do
+      if [[ -d $a && -r $a ]]; then find "./$a" -maxdepth 1 -type f \( "${psettings[@]}" \) -print0 2>/dev/null || true; fi
+    done
   } | {
     files=(); while IFS= read -r -d '' p; do
       if [[ -r $p ]]; then files+=("$p"); else printf 'UNREADABLE %s\0' "$p"; fi
     done
     ((${#files[@]})) && printf '%s\0' "${files[@]}" | xargs -0 sha256sum -z -- 2>/dev/null || true
   }
-  find . -maxdepth 1 \( "${phist[@]}" \) -printf 'name-only %p\0'
+  find . -maxdepth 1 \( "${phist[@]}" \) -printf 'name-only %p\0' 2>/dev/null || true
 } | sed -z -E 's/^([0-9a-f]{64}) [ *]/\1 /' | lines | sort -k2 > "$out/config"
 
-# settings
-p=$(mktemp); echo user-db:user > "$p"
-DCONF_PROFILE=$p dconf dump / > "$out/dconf" 2>&1 || true; rm -f "$p"
-{ gsettings list-recursively 2>/dev/null || true; } | sort > "$out/gsettings"
+# settings, with the values of keys that name places, people or secrets hashed
+private='password|-uri|director|folder|recent|history'
+hashv() { printf 'sha256:%s' "$(printf '%s' "$1" | sha256sum | cut -c1-64)"; }
+p=$out/.profile; echo user-db:user > "$p"
+{ DCONF_PROFILE=$p dconf dump / 2>&1 || true; } | while IFS= read -r l; do
+  k=${l%%=*}
+  if [[ $l == *=* && $l != '['* && ${k,,} =~ $private ]]; then echo "$k=$(hashv "${l#*=}")"; else echo "$l"; fi
+done > "$out/dconf"; rm -f "$p"
+{ gsettings list-recursively 2>/dev/null || true; } | while read -r sc k v; do
+  if [[ ${k,,} =~ $private ]]; then echo "$sc $k $(hashv "$v")"; else echo "$sc $k $v"; fi
+done | sort > "$out/gsettings"
 {
   for t in x-scheme-handler/http x-scheme-handler/https text/html x-scheme-handler/mailto text/plain \
     text/x-python application/json inode/directory image/png image/jpeg video/mp4 audio/mpeg \
@@ -125,10 +164,11 @@ compgen -e | sort > "$out/env-names"
   grep -vxE 'ps|awk|sort|uniq|sed|grep|gnome-record' | sort | uniq -c > "$out/procs" || true
 {
   for q in $(pgrep -u "$UID" 2>/dev/null || true); do
-    [[ $q == "$$" ]] && continue
-    comm=$(cat "/proc/$q/comm" 2>/dev/null) || continue
-    tr '\0' '\n' < "/proc/$q/environ" 2>/dev/null | grep -iE 'tinkero|omarchy|hypr|uwsm' |
-      sed -E 's/=.*//' | awk -v c="$comm" '{ print c ": " $0 }' || true
+    env=$( (tr '\0' '\n' < "$PROC/$q/environ") 2>/dev/null | sed -n 's/^TINKERO_RECORD_SELF=//p' || true)
+    [[ $env == "$$" ]] && continue
+    comm=$(cat "$PROC/$q/comm" 2>/dev/null) || continue
+    { grep -zaiE 'tinkero|omarchy|hypr|uwsm' < "$PROC/$q/environ" 2>/dev/null || true; } |
+      sed -z 's/=.*//' | tr '\0' '\n' | awk -v c="$comm" 'NF { print c ": " $0 }' || true
   done
 } | sort -u > "$out/traces"
 
@@ -153,17 +193,5 @@ find .local/share/keyrings -maxdepth 1 -type f -printf '%f %s %TY-%Tm-%Td %TH:%T
 } > "$out/machine" || true
 ls /usr/share/wayland-sessions /usr/share/xsessions > "$out/sessions" 2>&1 || true
 
-if [[ -n $etc ]]; then
-  echo "gnome-record: --etc reads /etc with sudo" >&2
-  sudo -v
-  ex=(-path '/etc/shadow*' -o -path '/etc/gshadow*' -o -path '/etc/ssh/*key*' -o -path '/etc/NetworkManager/system-connections/*')
-  {
-    sudo find /etc -xdev \( "${ex[@]}" \) -printf 'name-only %p\0'
-    sudo find /etc -xdev -type l -printf 'l %p -> %l\0'
-    sudo find /etc -xdev -type f ! \( "${ex[@]}" \) -print0 | sudo xargs -0 -r sha256sum -z -- 2>/dev/null || true
-  } | sed -z -E 's/^([0-9a-f]{64}) [ *]/\1 /' | lines | sort -k2 > "$out/etc"
-  { sudo systemctl list-units --type=service --state=active,failed --no-legend --plain || true; } |
-    awk '{print $1,$4}' | norm | sort > "$out/sys-units"
-fi
-
-echo "gnome-record: $name in $out ($(wc -l < "$out/files") entries)"
+n=$(wc -l < "$out/files"); mv -T -- "$out" "$final"
+echo "gnome-record: $name in $final ($n entries)"

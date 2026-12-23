@@ -68,8 +68,12 @@ terminal, not one that was open before. In `~/ventures/tinkero`:
 From here until Tinkero is installed and line 21 is done, install nothing by hand.
 
 The records stay on the laptop, in `~/.local/state/tinkero-check/`, readable only by you. They hold
-the settings database as text, and of files only names, sizes and hashes. They are never pasted
-into an issue or committed.
+the settings database as text, with the values of path, folder, password, recent and history keys
+replaced by hashes, and of files only names, modes and hashes. A record is never replaced: a name
+used once is refused. The compare names only Tinkero's own paths and counts the rest. A file
+reached through a link (a stow-style `~/.config/nvim -> ~/dotfiles/nvim`) is listed as the link and
+not hashed, so a change written through it does not show. They are never pasted into an issue or
+committed.
 
 ## Install Tinkero
 

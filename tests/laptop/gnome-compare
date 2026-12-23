@@ -2,7 +2,8 @@
 # gnome-compare [--settings] A B: what differs between two records of gnome-record, leaving out
 # the lines tests/laptop/noise matches. A and B are record names under
 # ~/.local/state/tinkero-check/ or paths to record folders. One block per differing record, at most
-# five names per folder and then a count. --settings compares only the settings records.
+# five names per folder and then a count. In files, config and etc only Tinkero's own paths are
+# named; the other changed names are counted. --settings compares only the settings records.
 # Exit 0: no difference; 1: a difference; 2: a missing record or a wrong call.
 set -euo pipefail
 export LC_ALL=C
@@ -14,8 +15,19 @@ settings=
 where() { if [[ $1 == */* ]]; then echo "$1"; else echo "$HOME/.local/state/tinkero-check/$1"; fi; }
 a=$(where "$1") b=$(where "$2")
 for r in "$a" "$b"; do [[ -d $r ]] || die "no record at $r"; done
-noise=$(dirname "${BASH_SOURCE[0]}")/noise
+here=$(dirname "${BASH_SOURCE[0]}")
+noise=$here/noise
 [[ -f $noise ]] || die "no noise list at $noise"
+# Tinkero's own paths: the words of its names, what it seeds into ~/.config (desktop/config of
+# this checkout), the files it adds a line to, and the places of /etc a package or session touches
+seeded=
+[[ -d $here/../../desktop/config ]] && seeded=$(find "$here/../../desktop/config" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort | sed 's/[.]/\\./g' | paste -sd'|')
+TP="omarchy|tinkero|hypr|uwsm|quickshell|xdg-terminals|mimeapps|autostart"
+TP+="|^\./\.config/(${seeded:+$seeded|}fontconfig|systemd|environment\.d|gtk-[34]\.0|user-dirs\.dirs|dconf)(/|$)"
+TP+="|^\./\.(bashrc|bash_profile|profile|zshrc|zprofile)$|^\./\.local/share/applications(/|$)"
+TP+="|^\./\.(claude|codex|agents|hermes|pi)(/|$)"
+TP+="|^/etc/(pam\.d|xdg|environment|profile\.d|systemd|dconf|security|gdm|yum\.repos\.d)(/|$)"
+export TP
 
 if [[ -n $settings ]]; then
   recs=(dconf gsettings defaults apps units sys-enabled manager traces sessions)
@@ -28,15 +40,21 @@ filter() {
   awk 'NR == FNR { if ($0 !~ /^[[:space:]]*(#|$)/) pat[++n] = $0; next }
        { c = substr($0, 3); for (i = 1; i <= n; i++) if (c ~ pat[i]) next; print }' "$noise" -
 }
-# at most five names per folder, then a count
+# fold PATHS: when PATHS is 1 (files, config, etc), name only Tinkero's paths and count the rest;
+# at most five names per folder, then a count; a name shown has all its lines
 fold() {
-  awk '{ c = substr($0, 3); i = index(c, " ./"); if (!i) i = index(c, " /")
-         if (!i) { print; next }
-         p = substr(c, i + 1); sub(/ -> .*$/, "", p); sub(/ UNREADABLE$/, "", p)
-         f = p; sub(/\/[^\/]*$/, "", f)
-         if (!(p in seen)) { seen[p] = 1; cnt[f]++ }
-         if (cnt[f] <= 5) print; else more[f] = 1 }
-       END { for (f in more) print "  ... " cnt[f] - 5 " more in " f }'
+  awk -v paths="$1" '
+    BEGIN { tp = tolower(ENVIRON["TP"]) }
+    !paths { print; next }
+    { c = substr($0, 3); i = index(c, " ./"); if (!i) i = index(c, " /")
+      if (!i) { print; next }
+      p = substr(c, i + 1); sub(/ -> .*$/, "", p); sub(/ UNREADABLE$/, "", p)
+      if (tolower(p) !~ tp) { if (!(p in other)) { other[p] = 1; others++ }; next }
+      f = p; sub(/\/[^\/]*$/, "", f)
+      if (!(p in seen)) seen[p] = (++cnt[f] <= 5)
+      if (seen[p]) print; else more[f] = 1 }
+    END { for (f in more) print "  ... " cnt[f] - 5 " more in " f
+          if (others) print "  " others " other changed name" (others > 1 ? "s" : "") ", not Tinkero'"'"'s paths" }'
 }
 
 rc=0
@@ -45,7 +63,10 @@ for r in "${recs[@]}"; do
     [[ -f $a/$r || -f $b/$r ]] || continue
     echo "## $r"; [[ -f $a/$r ]] && echo "only in $1" || echo "only in $2"; rc=1; continue
   fi
-  x=$(diff -- "$a/$r" "$b/$r" | grep '^[<>] ' | filter | fold | cut -c1-230 || true)
+  st=0; raw=$(diff -- "$a/$r" "$b/$r") || st=$?
+  ((st < 2)) || die "cannot compare $r"
+  case $r in files|config|etc) paths=1 ;; *) paths=0 ;; esac
+  x=$(grep '^[<>] ' <<<"$raw" | filter | fold "$paths" | cut -c1-230 || true)
   [[ -n $x ]] || continue
   printf '## %s\n%s\n' "$r" "$x"; rc=1
 done
