@@ -34,9 +34,11 @@ Your backup is your own. For this project:
 The down time ends at step 4. The big restore comes after it.
 
 1. Install Fedora 45 Workstation. Keep the user name `dromero`.
-2. `sudo dnf install git gh zsh` and make zsh your shell again (`chsh -s /usr/bin/zsh`).
-3. Restore only the small set from step 3 above (under 1 GB), and the repo at
-   `~/ventures/tinkero` (or `git clone https://github.com/dromeropa/tinkero ~/ventures/tinkero`).
+2. `sudo dnf install git gh zsh`.
+3. Restore only the small set from step 3 above (about 3 GB; less if you install Claude Code
+   again instead of restoring it), and the repo at `~/ventures/tinkero` (or
+   `git clone https://github.com/dromeropa/tinkero ~/ventures/tinkero`). Then make zsh your shell
+   again: `chsh -s /usr/bin/zsh`, and log out and in.
 4. Start the session again:
    ```bash
    cd ~/ventures/tinkero && claude --continue
@@ -45,8 +47,9 @@ The down time ends at step 4. The big restore comes after it.
    back, start `claude` there and say "stage 5, install day, step 5": the plan and this file have
    everything.
 5. Restore the rest of your home.
-6. Install the NVIDIA driver from RPM Fusion and voxtype's own RPM, your usual way, and switch your
-   voxtype unit on again if it was. Then `sudo dnf upgrade` and a restart. In GNOME, dictation works.
+6. `sudo dnf upgrade` and a restart. Then install the NVIDIA driver from RPM Fusion, voxtype's own
+   RPM and Blender (`sudo dnf install blender`), your usual way, switch your voxtype unit on again
+   if it was, and restart. In GNOME, dictation works.
 7. Do not install Tinkero yet. The GNOME baseline comes first.
 
 ## The GNOME baseline (15 minutes, together)
@@ -54,11 +57,13 @@ The down time ends at step 4. The big restore comes after it.
 Only when the restore is finished and nothing else is being installed. Each time in a new GNOME
 terminal, not one that was open before. In `~/ventures/tinkero`:
 
-1. `tests/laptop/gnome-record before-1 --etc` (asks for your password, to read `/etc`)
-2. Log out and in. `tests/laptop/gnome-record before-2`
-3. Restart. `tests/laptop/gnome-record before-3 --etc`
-4. The keyring: `secret-tool store --label=tinkero-check tinkero probe` and type a made-up word.
+1. The keyring: `secret-tool store --label=tinkero-check tinkero probe` and type a made-up word.
    `secret-tool lookup tinkero probe` shows it. Your browser is signed in to something.
+2. `tests/laptop/gnome-record before-1 --etc` (asks for your password, to read `/etc`)
+3. Log out and in. `tests/laptop/gnome-record before-2`
+4. Restart. `tests/laptop/gnome-record before-3 --etc`
+
+From here until Tinkero is installed and line 21 is done, install nothing by hand.
 
 The records stay on the laptop, in `~/.local/state/tinkero-check/`, readable only by you. They hold
 the settings database as text, and of files only names, sizes and hashes. They are never pasted
@@ -96,8 +101,7 @@ Each line: do it, and say Pass, or what you saw instead.
 11. Dictation: `Alt` + `Space`, speak, `Alt` + `Space` again. The bubble floats over the windows
     and the text arrives. While the bubble is up, `nvidia-smi` shows voxtype on the NVIDIA card.
     Your voxtype unit and its settings are as you left them.
-12. `sudo dnf install blender` (yours to run), then `switcherooctl launch blender`: `nvidia-smi`
-    shows Blender on the NVIDIA card.
+12. `switcherooctl launch blender`: `nvidia-smi` shows Blender on the NVIDIA card.
 
 **The laptop's own parts (10 minutes)**
 13. The power panel shows the battery; a power profile can be chosen.
