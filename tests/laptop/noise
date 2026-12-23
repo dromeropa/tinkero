@@ -1,0 +1,26 @@
+# What GNOME changes by itself between two records: gnome-compare leaves out every diff line one
+# of these extended regular expressions matches. From the VM's control runs of stage 3. Add to it
+# only what an untouched GNOME was seen to change.
+# the user manager's own variables
+^XDG_SESSION_ID=
+^XDG_ACTIVATION_TOKEN=
+MANAGERPIDFDID
+# services and state files GNOME and Fedora change on their own
+virtqemud
+passim
+flatpak-system-helper
+WebAppProvider
+grub-boot-success
+session-active-history\.json
+gvfs-metadata/
+config/ibus/bus/
+share/epiphany/
+contacts\.db
+ibus-typing-booster/debug\.log
+share/icc/edid
+nautilus/tags/meta\.db
+cups/subscriptions\.conf
+Xwaylandauth
+glycin-loaders
+bwrap --unshare
+recently-used\.xbel

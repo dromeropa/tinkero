@@ -106,3 +106,6 @@ The checklist's "Before you wipe" and "Install day", in that order. Done when Di
 - [ ] Results document, `docs/guides/workflow.md` (stage 5 done) and the design's Status line, through a PR with `Closes #N`.
 
 ## Deviations
+- Task 1: `files` keeps type, mode and name, no size: what a file holds shows in `config`, and sizes of state files would only add noise.
+- Task 1: the unreadable-file assertions skip when the test runs as root (CI does), since root reads everything; they were run as a user in the container.
+- Task 1: `ci.yml` ShellChecks `tests/laptop/gnome-record` and `gnome-compare`, which its globs did not reach.

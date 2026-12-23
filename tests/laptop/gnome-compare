@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# gnome-compare [--settings] A B: what differs between two records of gnome-record, leaving out
+# the lines tests/laptop/noise matches. A and B are record names under
+# ~/.local/state/tinkero-check/ or paths to record folders. One block per differing record, at most
+# five names per folder and then a count. --settings compares only the settings records.
+# Exit 0: no difference; 1: a difference; 2: a missing record or a wrong call.
+set -euo pipefail
+export LC_ALL=C
+
+die() { echo "gnome-compare: $*" >&2; exit 2; }
+settings=
+[[ ${1:-} == --settings ]] && { settings=1; shift; }
+[[ $# -eq 2 ]] || die "usage: gnome-compare [--settings] A B"
+where() { if [[ $1 == */* ]]; then echo "$1"; else echo "$HOME/.local/state/tinkero-check/$1"; fi; }
+a=$(where "$1") b=$(where "$2")
+for r in "$a" "$b"; do [[ -d $r ]] || die "no record at $r"; done
+noise=$(dirname "${BASH_SOURCE[0]}")/noise
+[[ -f $noise ]] || die "no noise list at $noise"
+
+if [[ -n $settings ]]; then
+  recs=(dconf gsettings defaults apps units sys-enabled manager traces sessions)
+else
+  mapfile -t recs < <({ ls -- "$a"; ls -- "$b"; } | sort -u)
+fi
+
+# drop the noise: every line of the list is an extended regular expression, # starts a comment
+filter() {
+  awk 'NR == FNR { if ($0 !~ /^[[:space:]]*(#|$)/) pat[++n] = $0; next }
+       { c = substr($0, 3); for (i = 1; i <= n; i++) if (c ~ pat[i]) next; print }' "$noise" -
+}
+# at most five names per folder, then a count
+fold() {
+  awk '{ c = substr($0, 3); i = index(c, " ./"); if (!i) i = index(c, " /")
+         if (!i) { print; next }
+         p = substr(c, i + 1); sub(/ -> .*$/, "", p); sub(/ UNREADABLE$/, "", p)
+         f = p; sub(/\/[^\/]*$/, "", f)
+         if (!(p in seen)) { seen[p] = 1; cnt[f]++ }
+         if (cnt[f] <= 5) print; else more[f] = 1 }
+       END { for (f in more) print "  ... " cnt[f] - 5 " more in " f }'
+}
+
+rc=0
+for r in "${recs[@]}"; do
+  if [[ ! -f $a/$r || ! -f $b/$r ]]; then
+    [[ -f $a/$r || -f $b/$r ]] || continue
+    echo "## $r"; [[ -f $a/$r ]] && echo "only in $1" || echo "only in $2"; rc=1; continue
+  fi
+  x=$(diff -- "$a/$r" "$b/$r" | grep '^[<>] ' | filter | fold | cut -c1-230 || true)
+  [[ -n $x ]] || continue
+  printf '## %s\n%s\n' "$r" "$x"; rc=1
+done
+exit $rc
