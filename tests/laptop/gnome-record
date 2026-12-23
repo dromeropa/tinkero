@@ -40,22 +40,26 @@ skip=(.cache .ssh .gnupg .pki .secrets .cert .mozilla .thunderbird .var .docker 
   .local/share/flatpak .local/state/tinkero-check .config/google-chrome .config/chromium
   .config/BraveSoftware .config/microsoft-edge .password-store .kube .aws .azure .config/gcloud .m2
   .local/share/remmina)
-agents=(.claude .codex .agents .hermes .pi)
+agents=(.claude .codex .agents .hermes .pi .qwen .grok .copilot .gemini .cursor)
 history=(.bash_history\* .zsh_history .python_history .claude.json\* .wget-hsts .zcompdump\*)
 
 # find expressions: the skipped folders, and in an agent's folder what is not kept
 pskip=(); for s in "${skip[@]}"; do pskip+=(-path "./$s" -o); done
 pskip+=(-name node_modules -o -name .git)
-pagent=(); pkeep=()
+# An agent's folder keeps, in itself and in its agent/ and config/ (pi, gemini), only its settings,
+# its instructions and the names under skills/ themes/ hooks/
+pagent=(); pkeep=(); psettings=()
 for a in "${agents[@]}"; do
   pagent+=(-path "./$a/*" -o)
-  pkeep+=(-path "./$a/settings*.json" -o -path "./$a/config.toml" -o -path "./$a/AGENTS.md" -o)
-  for k in skills themes hooks; do pkeep+=(-path "./$a/$k" -o -path "./$a/$k/*" -o); done
+  for b in "./$a" "./$a/agent" "./$a/config"; do
+    [[ $b == "./$a" ]] || pkeep+=(-path "$b" -o)
+    for n in 'settings*.json' config.toml AGENTS.md CLAUDE.md copilot-instructions.md; do
+      pkeep+=(-path "$b/$n" -o); psettings+=(-path "$b/$n" -o)
+    done
+    for k in skills themes hooks; do pkeep+=(-path "$b/$k" -o -path "$b/$k/*" -o); done
+  done
 done
-unset 'pagent[-1]' 'pkeep[-1]'
-psettings=(); for a in "${agents[@]}"; do
-  psettings+=(-path "./$a/settings*.json" -o -path "./$a/config.toml" -o -path "./$a/AGENTS.md" -o)
-done; unset 'psettings[-1]'
+unset 'pagent[-1]' 'pkeep[-1]' 'psettings[-1]'
 # Electron's caches: listed in files, not hashed
 pcache=(); for x in Cache 'Code Cache' GPUCache CachedData 'Service Worker' blob_storage logs; do pcache+=(-name "$x" -o); done
 unset 'pcache[-1]'
@@ -81,9 +85,9 @@ fi
 # files: hidden entries in full, visible ones by name only
 find . -xdev -mindepth 1 \
   \( \( "${pskip[@]}" \) -printf '%y %m %p\0' -prune \) -o \
+  \( \( "${pagent[@]}" \) ! \( "${pkeep[@]}" \) -prune \) -o \
   \( ! -type l ! -readable -printf '%y %m %p UNREADABLE\0' -prune \) -o \
   \( -path './[!.]*' -printf '%y %m %p\0' -prune \) -o \
-  \( \( "${pagent[@]}" \) ! \( "${pkeep[@]}" \) -prune \) -o \
   \( -type l -printf '%y %m %p -> %l\0' \) -o \
   -printf '%y %m %p\0' 2>/dev/null | lines > "$out/files" || true
 
@@ -94,7 +98,7 @@ find . -xdev -mindepth 1 \
       \( -type d \( "${pcache[@]}" \) -prune \) -o -type f -print0 2>/dev/null || true
     find . -maxdepth 1 -type f -name '.*' ! \( "${phist[@]}" \) -print0 2>/dev/null || true
     for a in "${agents[@]}"; do
-      if [[ -d $a && -r $a ]]; then find "./$a" -maxdepth 1 -type f \( "${psettings[@]}" \) -print0 2>/dev/null || true; fi
+      if [[ -d $a && -r $a ]]; then find "./$a" -maxdepth 2 -type f \( "${psettings[@]}" \) -print0 2>/dev/null || true; fi
     done
   } | {
     files=(); while IFS= read -r -d '' p; do

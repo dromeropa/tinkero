@@ -3,7 +3,8 @@
 # the lines tests/laptop/noise matches. A and B are record names under
 # ~/.local/state/tinkero-check/ or paths to record folders. One block per differing record, at most
 # five names per folder and then a count. In files, config and etc only Tinkero's own paths are
-# named; the other changed names are counted. --settings compares only the settings records.
+# named; the other changed names are counted per program folder (./.config/Code, ./.grok), never
+# by a deeper name. --settings compares only the settings records.
 # Exit 0: no difference; 1: a difference; 2: a missing record or a wrong call.
 set -euo pipefail
 export LC_ALL=C
@@ -19,13 +20,15 @@ here=$(dirname "${BASH_SOURCE[0]}")
 noise=$here/noise
 [[ -f $noise ]] || die "no noise list at $noise"
 # Tinkero's own paths: the words of its names, what it seeds into ~/.config (desktop/config of
-# this checkout), the files it adds a line to, and the places of /etc a package or session touches
+# this checkout), what its commands write elsewhere (the editors' settings, the agents'
+# instructions, icons), the files it adds a line to, and the places of /etc a package touches
 seeded=
 [[ -d $here/../../desktop/config ]] && seeded=$(find "$here/../../desktop/config" -mindepth 1 -maxdepth 1 -printf '%f\n' | sort | sed 's/[.]/\\./g' | paste -sd'|')
 TP="omarchy|tinkero|hypr|uwsm|quickshell|xdg-terminals|mimeapps|autostart"
 TP+="|^\./\.config/(${seeded:+$seeded|}fontconfig|systemd|environment\.d|gtk-[34]\.0|user-dirs\.dirs|dconf)(/|$)"
 TP+="|^\./\.(bashrc|bash_profile|profile|zshrc|zprofile)$|^\./\.local/share/applications(/|$)"
-TP+="|^\./\.(claude|codex|agents|hermes|pi)(/|$)"
+TP+="|^\./\.(claude|codex|agents|hermes|pi|grok|copilot|qwen|minimax|gemini|omp|cursor)(/|$)|^\./\.agents\.md$"
+TP+="|^\./\.config/(code|vscodium|cursor)/user/|^\./\.local/share/icons(/|$)"
 TP+="|^/etc/(pam\.d|xdg|environment|profile\.d|systemd|dconf|security|gdm|yum\.repos\.d)(/|$)"
 export TP
 
@@ -49,12 +52,20 @@ fold() {
     { c = substr($0, 3); i = index(c, " ./"); if (!i) i = index(c, " /")
       if (!i) { print; next }
       p = substr(c, i + 1); sub(/ -> .*$/, "", p); sub(/ UNREADABLE$/, "", p)
-      if (tolower(p) !~ tp) { if (!(p in other)) { other[p] = 1; others++ }; next }
+      if (tolower(p) !~ tp) { if (!(p in other)) { other[p] = 1; others[app(p)]++ }; next }
       f = p; sub(/\/[^\/]*$/, "", f)
       if (!(p in seen)) seen[p] = (++cnt[f] <= 5)
       if (seen[p]) print; else more[f] = 1 }
     END { for (f in more) print "  ... " cnt[f] - 5 " more in " f
-          if (others) print "  " others " other changed name" (others > 1 ? "s" : "") ", not Tinkero'"'"'s paths" }'
+          for (f in others) print "  " f ": " others[f] " changed name" (others[f] > 1 ? "s" : "") ", not Tinkero'"'"'s" }
+    # the program folder of a path: ./.config/X, ./.local/share/X, ./.local/state/X, /etc/X, ./.X
+    function app(p,   q, n) {
+      n = split(p, q, "/")
+      if (q[1] == "") return (n >= 3 ? "/" q[2] "/" q[3] : p)
+      if (q[2] == ".config" && n >= 3) return "./.config/" q[3]
+      if (q[2] == ".local" && (q[3] == "share" || q[3] == "state") && n >= 4) return "./.local/" q[3] "/" q[4]
+      return "./" q[2]
+    }'
 }
 
 rc=0
